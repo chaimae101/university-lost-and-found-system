@@ -1,0 +1,42 @@
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Java / Maven
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+
+# JavaScript
+**/node_modules/
+**/dist/
+**/.vite/
+**/coverage/
+
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Local database and uploaded/private files
+mysql-data/
+**/uploads/
+**/private-evidence/
+*.sql.gz
+
+# IDE, OS, and logs
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+
+# Test/build output and temporary data
+coverage/
+build/
+tmp/
+temp/
