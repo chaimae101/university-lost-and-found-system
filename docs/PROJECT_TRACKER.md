@@ -28,7 +28,7 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 | Database | Flyway V1 and V2 applied successfully to fresh schema `lost_found_clean_verification` on MySQL 8.4.13. It contains 26 application tables, 42 foreign-key relationships, 85 indexes (14 non-primary unique), 20 CHECK constraints, Flyway history, and expected reference rows. |
 | Application | Minimal Spring Boot JDBC/Flyway foundation connects to MySQL. No lost-and-found business API workflows or frontend are implemented. |
 | Tests | Eight static migration-contract tests, Compose validation, and seven Spring/MySQL integration tests pass on the clean verification schema. |
-| Git | The unrelated workspace root is not a Git repository. The isolated project folder is initialized on `main` with `origin`; 18 intended files are staged, with no commit or push yet. The nested Sokoban repository is unrelated and is not reused. |
+| Git | The unrelated workspace root is not a Git repository. The isolated project repository is on `main` with `origin`; foundation commit `b7a9c2c` is local only. The nested Sokoban repository is unrelated and is not reused. |
 | GitHub | `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`) and verified as `chaimae101`; HTTPS is active. The private repo is under that account. No files have been pushed. |
 | Build/database tools | Node 24 and Docker CLI are installed. Active `JAVA_HOME` is Java 8, though JDK 26 is also installed. Maven is not installed. Docker Desktop is running. A separate local MySQL already occupied port 3306; the project container uses port 3307 and its own named volume. |
 | Project files | The workspace root contains unrelated thesis and cloud-computing work. This tracker is placed in a new, separate project folder; those files were not moved or changed. |
@@ -319,14 +319,14 @@ At least five unit tests should exercise password/validation rules, match score 
 
 ## 8. Git, GitHub, and submission plan
 
-- Git is installed; a local repository and `origin` remote are configured for the verified foundation milestone. No files have been pushed.
+- Git is installed; the verified foundation milestone is committed locally as `b7a9c2c` (`feat(database): add verified MySQL foundation and tests`) on `main`, with `origin` configured. No files have been pushed.
 - The requested owner is the user's personal account, [`chaimae101`](https://github.com/chaimae101). `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`); invoking it by full path confirmed the active account and HTTPS protocol.
 - Created and verified the **private** repository `https://github.com/chaimae101/university-lost-and-found-system`. It belongs to `chaimae101`; no source files have been pushed.
 - The proposed project directory and initial file list were shown before creation. Keep all pushes behind the separate first-push file/diff/secrets review and user approval. Never make the repository public or force-push without approval.
 - Candidate initial upload is limited to `.env.example`, `.gitattributes`, `.gitignore`, `README.md`, `compose.yaml`, `backend/pom.xml`, `backend/src/main/java/edu/university/lostfound/LostAndFoundApplication.java`, `backend/src/main/resources/application.yml`, `backend/src/test/java/edu/university/lostfound/DatabaseFoundationTest.java`, `database/README.md`, both `database/migrations/` SQL files, `database/schema.sql`, `database/seed.sql`, `database/sync_snapshots.py`, `database/test_migrations.py`, `docs/PROJECT_TRACKER.md`, and `docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`. Reconfirm the staged list before pushing.
-- A preliminary scan found no common GitHub/cloud key or private-key patterns; the local ignored `.env` was deliberately excluded. A final staged-file scan is recorded before first push.
+- The final staged-file scan found no `.env`, private evidence, dependencies/build output, common GitHub/cloud key, or private-key pattern. `.env` and `backend/target/` are excluded by `.gitignore`. Scan results and the exact file list must be shown again before the first push for user approval.
 - Once the partner's GitHub username is provided, invite that account as a collaborator on the private repository; do not guess the username or grant access to another account.
-- Before the first push, show the exact staged file list and review the diff for `.env`, secrets, credentials, private evidence, and generated/private data; push only after the user approves that review.
+- Before the first push, show the exact committed file list, clean Git status, and secret-scan result; push only after the user approves that review.
 - Use `main` for stable releases and feature branches (optionally `develop` if both students can maintain it). Commit real, reviewed milestones only; push only completed, tested changes.
 - Keep secrets and `.env` files out of Git; commit `.env.example`, migrations, tests, diagrams, and documentation.
 - Build toward 20+ meaningful commits through actual work (requirements/design, schema, auth, report CRUD, search, uploads, matching, claims, custody/handover, notifications/WebSocket, analytics, UI, tests, docs, deployment). Do not manufacture history or student contributions.
