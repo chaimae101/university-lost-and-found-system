@@ -1,0 +1,320 @@
+package edu.university.lostfound;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@SpringBootTest
+class DatabaseFoundationTest {
+
+    private static final String SCHEMA_NAME = "lost_found";
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private TransactionTemplate transactions;
+    private Fixture fixture;
+
+    @BeforeEach
+    void createIsolatedFixture() {
+        transactions = new TransactionTemplate(transactionManager);
+        fixture = createFixture();
+    }
+
+    @AfterEach
+    void removeFixture() {
+        if (fixture == null) {
+            return;
+        }
+        jdbc.update("DELETE FROM handover_records WHERE found_report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", fixture.claimId());
+        jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", fixture.claimId());
+        jdbc.update("DELETE FROM claims WHERE claim_id = ?", fixture.claimId());
+        jdbc.update("DELETE FROM custody_events WHERE found_report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM item_state_history WHERE found_report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM found_report_details WHERE report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM report_status_history WHERE report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM item_images WHERE report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM item_reports WHERE report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM user_roles WHERE user_id IN (?, ?)",
+                fixture.reporterId(), fixture.claimantId());
+        jdbc.update("DELETE FROM users WHERE user_id IN (?, ?)",
+                fixture.reporterId(), fixture.claimantId());
+    }
+
+    @Test
+    void applicationConnectsToMySqlAndFlywayAppliedBothMigrations() {
+        String version = jdbc.queryForObject("SELECT VERSION()", String.class);
+        assertNotNull(version);
+        assertTrue(version.startsWith("8.4."), "Expected MySQL 8.4, got " + version);
+
+        Integer applied = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
+                Integer.class);
+        assertEquals(2, applied);
+    }
+
+    @Test
+    void schemaContainsExpectedTablesForeignKeysAndIndexes() {
+        Integer applicationTables = jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = DATABASE()
+                  AND table_type = 'BASE TABLE'
+                  AND table_name <> 'flyway_schema_history'
+                """,
+                Integer.class);
+        assertEquals(26, applicationTables);
+
+        Integer foreignKeys = jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.key_column_usage
+                WHERE table_schema = DATABASE()
+                  AND referenced_table_name IS NOT NULL
+                """,
+                Integer.class);
+        assertTrue(foreignKeys >= 20, "Expected enforced foreign keys, got " + foreignKeys);
+
+        assertIndexExists("handover_records", "uq_handover_one_completed_per_item", "BTREE");
+        assertIndexExists("item_reports", "ft_reports_public_text", "FULLTEXT");
+        assertIndexExists("item_reports", "ix_reports_public_search", "BTREE");
+    }
+
+    @Test
+    void referenceSeedDataHasRequiredRolesCategoriesAndSafekeepingArrangements() {
+        assertEquals(3, countRows("roles"));
+        assertEquals(6, countRows("categories"));
+        assertEquals(3, countRows("storage_arrangements"));
+        assertEquals(5, countRows("match_factor_types"));
+        assertEquals(8, countRows("system_settings"));
+        assertEquals(1, countRows("admin_bootstrap_state"));
+        assertEquals(2, countRows("users"), "Only this test's fixture users should exist");
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM user_roles ur
+                JOIN roles r ON r.role_id = ur.role_id
+                WHERE r.role_code = 'ADMIN'
+                """,
+                Integer.class),
+                "Reference seeds must not create an administrator account");
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM storage_arrangements WHERE arrangement_code = 'FINDER_HELD'",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM storage_arrangements WHERE arrangement_code = 'UNATTENDED_COLLECTION_POINT'",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'",
+                Integer.class));
+    }
+
+    @Test
+    void foreignKeyAndCheckConstraintsRejectInvalidRows() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update(
+                        "INSERT INTO lost_report_details (report_id, recovery_status) VALUES (?, 'OPEN')",
+                        Long.MAX_VALUE));
+
+        UncategorizedSQLException checkViolation = assertThrows(
+                UncategorizedSQLException.class,
+                () -> jdbc.update(
+                        "UPDATE found_report_details SET found_item_status = 'NOT_A_REAL_STATE' WHERE report_id = ?",
+                        fixture.reportId()));
+        assertEquals(3819, checkViolation.getSQLException().getErrorCode());
+
+        assertThrows(DuplicateKeyException.class,
+                () -> jdbc.update(
+                        "INSERT INTO users (email, password_hash, display_name) VALUES (?, ?, ?)",
+                        "reporter-" + fixture.token() + "@example.test",
+                        "test-only-not-a-login-hash",
+                        "Duplicate email fixture"));
+    }
+
+    @Test
+    void onlyOneCompletedHandoverCanBeRecordedForAnItem() {
+        insertCompletedHandover();
+
+        assertThrows(DuplicateKeyException.class, this::insertCompletedHandover);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM handover_records WHERE found_report_id = ? AND outcome = 'COMPLETED'",
+                Integer.class,
+                fixture.reportId()));
+    }
+
+    @Test
+    void concurrentCompletedHandoversAllowExactlyOneWinner() throws Exception {
+        CyclicBarrier startTogether = new CyclicBarrier(2);
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Boolean> attempt = () -> {
+                try {
+                    transactions.executeWithoutResult(status -> {
+                        try {
+                            startTogether.await(10, TimeUnit.SECONDS);
+                        } catch (Exception exception) {
+                            throw new IllegalStateException("Concurrent test did not synchronize", exception);
+                        }
+                        insertCompletedHandover();
+                    });
+                    return true;
+                } catch (DuplicateKeyException expectedLoser) {
+                    return false;
+                }
+            };
+
+            Future<Boolean> first = workers.submit(attempt);
+            Future<Boolean> second = workers.submit(attempt);
+            int successes = (first.get(20, TimeUnit.SECONDS) ? 1 : 0)
+                    + (second.get(20, TimeUnit.SECONDS) ? 1 : 0);
+
+            assertEquals(1, successes, "Exactly one concurrent completion should commit");
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM handover_records WHERE found_report_id = ? AND outcome = 'COMPLETED'",
+                    Integer.class,
+                    fixture.reportId()));
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    @Test
+    void transactionRollbackRestoresStateAndRemovesHistory() {
+        assertThrows(RollbackProbeException.class, () ->
+                transactions.executeWithoutResult(status -> {
+                    jdbc.update(
+                            "UPDATE found_report_details SET found_item_status = 'RETURNED' WHERE report_id = ?",
+                            fixture.reportId());
+                    jdbc.update(
+                            """
+                            INSERT INTO item_state_history
+                                (found_report_id, from_state, to_state, changed_by, reason)
+                            VALUES (?, 'AVAILABLE', 'RETURNED', ?, 'rollback verification')
+                            """,
+                            fixture.reportId(),
+                            fixture.reporterId());
+                    throw new RollbackProbeException();
+                }));
+
+        assertEquals("AVAILABLE", jdbc.queryForObject(
+                "SELECT found_item_status FROM found_report_details WHERE report_id = ?",
+                String.class,
+                fixture.reportId()));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM item_state_history WHERE found_report_id = ?",
+                Integer.class,
+                fixture.reportId()));
+    }
+
+    private Fixture createFixture() {
+        String token = UUID.randomUUID().toString();
+        long reporterId = insertUser("reporter-" + token + "@example.test", "Test Reporter");
+        long claimantId = insertUser("claimant-" + token + "@example.test", "Test Claimant");
+        long categoryId = jdbc.queryForObject(
+                "SELECT category_id FROM categories WHERE category_code = 'OTHER'",
+                Long.class);
+
+        jdbc.update(
+                """
+                INSERT INTO item_reports
+                    (report_kind, reporter_id, category_id, title, public_description, publication_status)
+                VALUES ('FOUND', ?, ?, 'Database test item', 'Synthetic fixture only', 'PUBLISHED')
+                """,
+                reporterId,
+                categoryId);
+        long reportId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+
+        jdbc.update(
+                "INSERT INTO found_report_details (report_id, found_item_status) VALUES (?, 'AVAILABLE')",
+                reportId);
+        jdbc.update(
+                """
+                INSERT INTO claims (found_report_id, claimant_id, status, private_submission)
+                VALUES (?, ?, 'APPROVED', 'Synthetic database-test details; not real evidence')
+                """,
+                reportId,
+                claimantId);
+        long claimId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+
+        return new Fixture(token, reporterId, claimantId, reportId, claimId);
+    }
+
+    private long insertUser(String email, String displayName) {
+        jdbc.update(
+                "INSERT INTO users (email, password_hash, display_name) VALUES (?, ?, ?)",
+                email,
+                "test-only-not-a-login-hash",
+                displayName);
+        return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    private void insertCompletedHandover() {
+        jdbc.update(
+                """
+                INSERT INTO handover_records
+                    (found_report_id, claim_id, recorded_by, outcome, completed_at, completion_notes)
+                VALUES (?, ?, ?, 'COMPLETED', CURRENT_TIMESTAMP(6), 'Synthetic constraint test')
+                """,
+                fixture.reportId(),
+                fixture.claimId(),
+                fixture.reporterId());
+    }
+
+    private int countRows(String table) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+    }
+
+    private void assertIndexExists(String table, String index, String type) {
+        Integer count = jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.statistics
+                WHERE table_schema = DATABASE()
+                  AND table_name = ?
+                  AND index_name = ?
+                  AND index_type = ?
+                """,
+                Integer.class,
+                table,
+                index,
+                type);
+        assertTrue(count > 0, "Missing " + type + " index " + index + " on " + table);
+    }
+
+    private record Fixture(
+            String token,
+            long reporterId,
+            long claimantId,
+            long reportId,
+            long claimId) {
+    }
+
+    private static final class RollbackProbeException extends RuntimeException {
+    }
+}

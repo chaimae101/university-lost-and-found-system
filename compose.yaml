@@ -1,0 +1,57 @@
+name: university-lost-and-found
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-lost_found}
+      MYSQL_USER: ${MYSQL_USER:-lost_found_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - lost_found_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password=$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  migrate:
+    image: flyway/flyway:11
+    profiles: ["migration"]
+    command: ["-connectRetries=60", "migrate"]
+    environment:
+      FLYWAY_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
+      FLYWAY_USER: ${MYSQL_USER:-lost_found_app}
+      FLYWAY_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+    volumes:
+      - ./database/migrations:/flyway/sql:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  backend-test:
+    image: maven:3.9.12-eclipse-temurin-21
+    profiles: ["test"]
+    working_dir: /workspace/backend
+    command: ["mvn", "--batch-mode", "test"]
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
+      DB_USERNAME: ${MYSQL_USER:-lost_found_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - ./backend:/workspace/backend
+      - ./database/migrations:/workspace/database/migrations:ro
+      - maven_cache:/root/.m2
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  lost_found_mysql_data:
+  maven_cache:

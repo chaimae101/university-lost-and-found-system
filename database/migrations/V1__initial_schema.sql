@@ -1,0 +1,459 @@
+-- University Lost and Found Management System
+-- MySQL 8.4 / InnoDB. All application timestamps are stored as UTC.
+-- Never add passwords, private evidence, or environment-specific secrets here.
+
+CREATE TABLE roles (
+    role_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    role_code VARCHAR(32) NOT NULL,
+    display_name VARCHAR(80) NOT NULL,
+    PRIMARY KEY (role_id),
+    UNIQUE KEY uq_roles_code (role_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE users (
+    user_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    email VARCHAR(254) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    display_name VARCHAR(120) NOT NULL,
+    affiliation_status VARCHAR(24) NOT NULL DEFAULT 'UNVERIFIED',
+    account_status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (user_id),
+    UNIQUE KEY uq_users_email (email),
+    KEY ix_users_status_created (account_status, created_at),
+    CONSTRAINT chk_users_affiliation
+        CHECK (affiliation_status IN ('UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED')),
+    CONSTRAINT chk_users_account_status
+        CHECK (account_status IN ('ACTIVE', 'SUSPENDED', 'CLOSED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE user_roles (
+    user_id BIGINT UNSIGNED NOT NULL,
+    role_id BIGINT UNSIGNED NOT NULL,
+    assigned_by BIGINT UNSIGNED NULL,
+    assigned_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (user_id, role_id),
+    KEY ix_user_roles_role (role_id),
+    KEY ix_user_roles_assigned_by (assigned_by),
+    CONSTRAINT fk_user_roles_user
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_user_roles_role
+        FOREIGN KEY (role_id) REFERENCES roles (role_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_user_roles_assigner
+        FOREIGN KEY (assigned_by) REFERENCES users (user_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE categories (
+    category_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    category_code VARCHAR(48) NOT NULL,
+    display_name VARCHAR(100) NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (category_id),
+    UNIQUE KEY uq_categories_code (category_code),
+    UNIQUE KEY uq_categories_display_name (display_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE campus_locations (
+    location_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    location_code VARCHAR(64) NOT NULL,
+    display_name VARCHAR(120) NOT NULL,
+    building_name VARCHAR(120) NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (location_id),
+    UNIQUE KEY uq_campus_locations_code (location_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE storage_arrangements (
+    arrangement_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    arrangement_code VARCHAR(48) NOT NULL,
+    display_name VARCHAR(120) NOT NULL,
+    instructions TEXT NULL,
+    requires_custodian BOOLEAN NOT NULL DEFAULT FALSE,
+    requires_storage_location BOOLEAN NOT NULL DEFAULT FALSE,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (arrangement_id),
+    UNIQUE KEY uq_storage_arrangements_code (arrangement_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE storage_locations (
+    storage_location_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    location_code VARCHAR(64) NOT NULL,
+    display_name VARCHAR(120) NOT NULL,
+    campus_location_id BIGINT UNSIGNED NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (storage_location_id),
+    UNIQUE KEY uq_storage_locations_code (location_code),
+    KEY ix_storage_locations_campus (campus_location_id),
+    CONSTRAINT fk_storage_locations_campus
+        FOREIGN KEY (campus_location_id) REFERENCES campus_locations (location_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE item_reports (
+    report_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    report_kind VARCHAR(8) NOT NULL,
+    reporter_id BIGINT UNSIGNED NOT NULL,
+    category_id BIGINT UNSIGNED NOT NULL,
+    event_location_id BIGINT UNSIGNED NULL,
+    title VARCHAR(160) NOT NULL,
+    public_description TEXT NOT NULL,
+    occurred_at DATETIME(6) NULL,
+    publication_status VARCHAR(24) NOT NULL DEFAULT 'SUBMITTED',
+    expires_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (report_id),
+    UNIQUE KEY uq_item_reports_id_kind (report_id, report_kind),
+    KEY ix_reports_public_search (report_kind, publication_status, created_at, report_id),
+    KEY ix_reports_category_status (category_id, publication_status, report_kind),
+    KEY ix_reports_event_location (event_location_id, occurred_at),
+    KEY ix_reports_reporter_status (reporter_id, publication_status, created_at),
+    FULLTEXT KEY ft_reports_public_text (title, public_description),
+    CONSTRAINT fk_reports_reporter
+        FOREIGN KEY (reporter_id) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_reports_category
+        FOREIGN KEY (category_id) REFERENCES categories (category_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_reports_event_location
+        FOREIGN KEY (event_location_id) REFERENCES campus_locations (location_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_reports_kind
+        CHECK (report_kind IN ('LOST', 'FOUND')),
+    CONSTRAINT chk_reports_publication_status
+        CHECK (publication_status IN (
+            'SUBMITTED', 'IN_REVIEW', 'PUBLISHED', 'REJECTED',
+            'WITHDRAWN', 'EXPIRED', 'ARCHIVED'
+        )),
+    CONSTRAINT chk_reports_expiry
+        CHECK (expires_at IS NULL OR expires_at > created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE lost_report_details (
+    report_id BIGINT UNSIGNED NOT NULL,
+    recovery_status VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+    private_identifiers TEXT NULL,
+    PRIMARY KEY (report_id),
+    CONSTRAINT fk_lost_details_report
+        FOREIGN KEY (report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_lost_recovery_status
+        CHECK (recovery_status IN ('OPEN', 'RECOVERED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE found_report_details (
+    report_id BIGINT UNSIGNED NOT NULL,
+    found_item_status VARCHAR(32) NOT NULL DEFAULT 'AWAITING_STORAGE',
+    PRIMARY KEY (report_id),
+    CONSTRAINT fk_found_details_report
+        FOREIGN KEY (report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_found_item_status
+        CHECK (found_item_status IN (
+            'AWAITING_STORAGE', 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 'RETURNED'
+        ))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE report_status_history (
+    history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    report_id BIGINT UNSIGNED NOT NULL,
+    from_status VARCHAR(24) NULL,
+    to_status VARCHAR(24) NOT NULL,
+    changed_by BIGINT UNSIGNED NULL,
+    reason VARCHAR(500) NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (history_id),
+    KEY ix_report_history_timeline (report_id, changed_at, history_id),
+    KEY ix_report_history_actor (changed_by, changed_at),
+    CONSTRAINT fk_report_history_report
+        FOREIGN KEY (report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_report_history_actor
+        FOREIGN KEY (changed_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_report_history_status
+        CHECK (to_status IN (
+            'SUBMITTED', 'IN_REVIEW', 'PUBLISHED', 'REJECTED',
+            'WITHDRAWN', 'EXPIRED', 'ARCHIVED'
+        ))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE item_state_history (
+    history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    found_report_id BIGINT UNSIGNED NOT NULL,
+    from_state VARCHAR(32) NULL,
+    to_state VARCHAR(32) NOT NULL,
+    changed_by BIGINT UNSIGNED NULL,
+    reason VARCHAR(500) NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (history_id),
+    KEY ix_item_state_timeline (found_report_id, changed_at, history_id),
+    CONSTRAINT fk_item_state_found_report
+        FOREIGN KEY (found_report_id) REFERENCES found_report_details (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_item_state_actor
+        FOREIGN KEY (changed_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_item_state
+        CHECK (to_state IN (
+            'AWAITING_STORAGE', 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 'RETURNED'
+        ))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE custody_events (
+    custody_event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    found_report_id BIGINT UNSIGNED NOT NULL,
+    arrangement_id BIGINT UNSIGNED NOT NULL,
+    storage_location_id BIGINT UNSIGNED NULL,
+    custodian_user_id BIGINT UNSIGNED NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    event_type VARCHAR(24) NOT NULL,
+    notes VARCHAR(1000) NULL,
+    occurred_at DATETIME(6) NOT NULL,
+    recorded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (custody_event_id),
+    KEY ix_custody_current_lookup (found_report_id, occurred_at, custody_event_id),
+    KEY ix_custody_arrangement (arrangement_id, occurred_at),
+    KEY ix_custody_location (storage_location_id, occurred_at),
+    KEY ix_custody_custodian (custodian_user_id, occurred_at),
+    CONSTRAINT fk_custody_found_report
+        FOREIGN KEY (found_report_id) REFERENCES found_report_details (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_custody_arrangement
+        FOREIGN KEY (arrangement_id) REFERENCES storage_arrangements (arrangement_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_custody_storage_location
+        FOREIGN KEY (storage_location_id) REFERENCES storage_locations (storage_location_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_custody_custodian
+        FOREIGN KEY (custodian_user_id) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_custody_recorder
+        FOREIGN KEY (recorded_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_custody_event_type
+        CHECK (event_type IN ('REPORTED', 'DEPOSITED', 'TRANSFERRED', 'RELEASED', 'COLLECTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE match_factor_types (
+    factor_code VARCHAR(32) NOT NULL,
+    display_name VARCHAR(80) NOT NULL,
+    PRIMARY KEY (factor_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE match_suggestions (
+    suggestion_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    lost_report_id BIGINT UNSIGNED NOT NULL,
+    found_report_id BIGINT UNSIGNED NOT NULL,
+    algorithm_version VARCHAR(40) NOT NULL,
+    score_snapshot DECIMAL(5,2) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (suggestion_id),
+    UNIQUE KEY uq_match_pair_version (lost_report_id, found_report_id, algorithm_version),
+    UNIQUE KEY uq_match_suggestion_report_pair (suggestion_id, lost_report_id, found_report_id),
+    KEY ix_match_lost_rank (lost_report_id, score_snapshot, created_at),
+    KEY ix_match_found_rank (found_report_id, score_snapshot, created_at),
+    CONSTRAINT fk_match_lost_report
+        FOREIGN KEY (lost_report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_match_found_report
+        FOREIGN KEY (found_report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_match_not_same_report
+        CHECK (lost_report_id <> found_report_id),
+    CONSTRAINT chk_match_score_range
+        CHECK (score_snapshot >= 0 AND score_snapshot <= 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE match_factors (
+    suggestion_id BIGINT UNSIGNED NOT NULL,
+    factor_code VARCHAR(32) NOT NULL,
+    contribution_points DECIMAL(6,2) NOT NULL,
+    explanation_code VARCHAR(64) NOT NULL,
+    PRIMARY KEY (suggestion_id, factor_code),
+    KEY ix_match_factors_code (factor_code),
+    CONSTRAINT fk_match_factor_suggestion
+        FOREIGN KEY (suggestion_id) REFERENCES match_suggestions (suggestion_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_match_factor_type
+        FOREIGN KEY (factor_code) REFERENCES match_factor_types (factor_code) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE match_dismissals (
+    suggestion_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    dismissed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (suggestion_id, user_id),
+    KEY ix_match_dismissals_user (user_id, dismissed_at),
+    CONSTRAINT fk_match_dismissal_suggestion
+        FOREIGN KEY (suggestion_id) REFERENCES match_suggestions (suggestion_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_match_dismissal_user
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE claims (
+    claim_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    found_report_id BIGINT UNSIGNED NOT NULL,
+    claimant_id BIGINT UNSIGNED NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+    private_submission TEXT NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (claim_id),
+    UNIQUE KEY uq_claim_id_found_report (claim_id, found_report_id),
+    KEY ix_claims_item_status (found_report_id, status, created_at),
+    KEY ix_claims_claimant_status (claimant_id, status, created_at),
+    CONSTRAINT fk_claims_found_report
+        FOREIGN KEY (found_report_id) REFERENCES found_report_details (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_claims_claimant
+        FOREIGN KEY (claimant_id) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_claim_status
+        CHECK (status IN (
+            'PENDING', 'UNDER_REVIEW', 'ADDITIONAL_INFO_REQUESTED',
+            'APPROVED', 'REJECTED', 'CANCELLED'
+        ))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE claim_evidence (
+    evidence_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    claim_id BIGINT UNSIGNED NOT NULL,
+    uploaded_by BIGINT UNSIGNED NOT NULL,
+    object_key VARCHAR(512) NOT NULL,
+    media_type VARCHAR(100) NOT NULL,
+    size_bytes BIGINT UNSIGNED NOT NULL,
+    sha256_hex CHAR(64) NOT NULL,
+    uploaded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (evidence_id),
+    UNIQUE KEY uq_claim_evidence_object_key (object_key),
+    KEY ix_claim_evidence_claim (claim_id, uploaded_at),
+    CONSTRAINT fk_claim_evidence_claim
+        FOREIGN KEY (claim_id) REFERENCES claims (claim_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_claim_evidence_uploader
+        FOREIGN KEY (uploaded_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_claim_evidence_size
+        CHECK (size_bytes > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE claim_status_history (
+    history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    claim_id BIGINT UNSIGNED NOT NULL,
+    from_status VARCHAR(32) NULL,
+    to_status VARCHAR(32) NOT NULL,
+    changed_by BIGINT UNSIGNED NULL,
+    decision_reason VARCHAR(1000) NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (history_id),
+    KEY ix_claim_history_timeline (claim_id, changed_at, history_id),
+    KEY ix_claim_history_actor (changed_by, changed_at),
+    CONSTRAINT fk_claim_history_claim
+        FOREIGN KEY (claim_id) REFERENCES claims (claim_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_claim_history_actor
+        FOREIGN KEY (changed_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_claim_history_status
+        CHECK (to_status IN (
+            'PENDING', 'UNDER_REVIEW', 'ADDITIONAL_INFO_REQUESTED',
+            'APPROVED', 'REJECTED', 'CANCELLED'
+        ))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE item_images (
+    image_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    report_id BIGINT UNSIGNED NOT NULL,
+    uploaded_by BIGINT UNSIGNED NOT NULL,
+    object_key VARCHAR(512) NOT NULL,
+    media_type VARCHAR(100) NOT NULL,
+    size_bytes BIGINT UNSIGNED NOT NULL,
+    sha256_hex CHAR(64) NOT NULL,
+    alt_text VARCHAR(250) NULL,
+    uploaded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (image_id),
+    UNIQUE KEY uq_item_images_object_key (object_key),
+    KEY ix_item_images_report (report_id, uploaded_at),
+    CONSTRAINT fk_item_images_report
+        FOREIGN KEY (report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_item_images_uploader
+        FOREIGN KEY (uploaded_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_item_image_size
+        CHECK (size_bytes > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE handover_records (
+    handover_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    found_report_id BIGINT UNSIGNED NOT NULL,
+    claim_id BIGINT UNSIGNED NOT NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    outcome VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED',
+    scheduled_at DATETIME(6) NULL,
+    completed_at DATETIME(6) NULL,
+    collection_instructions VARCHAR(1000) NULL,
+    completion_notes VARCHAR(1000) NULL,
+    completed_report_id BIGINT UNSIGNED
+        GENERATED ALWAYS AS (
+            CASE WHEN outcome = 'COMPLETED' THEN found_report_id ELSE NULL END
+        ) STORED,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (handover_id),
+    UNIQUE KEY uq_handover_one_completed_per_item (completed_report_id),
+    KEY ix_handover_item_schedule (found_report_id, outcome, scheduled_at),
+    KEY ix_handover_claim (claim_id),
+    CONSTRAINT fk_handover_found_report
+        FOREIGN KEY (found_report_id) REFERENCES found_report_details (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_handover_claim_item
+        FOREIGN KEY (claim_id, found_report_id) REFERENCES claims (claim_id, found_report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_handover_recorder
+        FOREIGN KEY (recorded_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_handover_outcome
+        CHECK (outcome IN ('SCHEDULED', 'CANCELLED', 'COMPLETED')),
+    CONSTRAINT chk_handover_completion_time
+        CHECK (
+            (outcome = 'COMPLETED' AND completed_at IS NOT NULL)
+            OR (outcome <> 'COMPLETED' AND completed_at IS NULL)
+        )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE notifications (
+    notification_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    recipient_id BIGINT UNSIGNED NOT NULL,
+    event_type VARCHAR(48) NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    body VARCHAR(500) NOT NULL,
+    report_id BIGINT UNSIGNED NULL,
+    claim_id BIGINT UNSIGNED NULL,
+    suggestion_id BIGINT UNSIGNED NULL,
+    read_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (notification_id),
+    KEY ix_notifications_inbox (recipient_id, read_at, created_at),
+    CONSTRAINT fk_notifications_recipient
+        FOREIGN KEY (recipient_id) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notifications_report
+        FOREIGN KEY (report_id) REFERENCES item_reports (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notifications_claim
+        FOREIGN KEY (claim_id) REFERENCES claims (claim_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notifications_suggestion
+        FOREIGN KEY (suggestion_id) REFERENCES match_suggestions (suggestion_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_notification_single_resource
+        CHECK (
+            (report_id IS NOT NULL) + (claim_id IS NOT NULL) + (suggestion_id IS NOT NULL) = 1
+        )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE audit_logs (
+    audit_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    actor_id BIGINT UNSIGNED NULL,
+    action_code VARCHAR(64) NOT NULL,
+    resource_type VARCHAR(48) NOT NULL,
+    resource_id BIGINT UNSIGNED NULL,
+    event_summary VARCHAR(1000) NULL,
+    occurred_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (audit_id),
+    KEY ix_audit_timeline (occurred_at, audit_id),
+    KEY ix_audit_actor (actor_id, occurred_at),
+    KEY ix_audit_resource (resource_type, resource_id, occurred_at),
+    CONSTRAINT fk_audit_actor
+        FOREIGN KEY (actor_id) REFERENCES users (user_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE system_settings (
+    setting_key VARCHAR(100) NOT NULL,
+    setting_value VARCHAR(500) NOT NULL,
+    updated_by BIGINT UNSIGNED NULL,
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (setting_key),
+    CONSTRAINT fk_system_settings_updater
+        FOREIGN KEY (updated_by) REFERENCES users (user_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE admin_bootstrap_state (
+    singleton_id TINYINT UNSIGNED NOT NULL,
+    completed_at DATETIME(6) NULL,
+    completed_by BIGINT UNSIGNED NULL,
+    PRIMARY KEY (singleton_id),
+    CONSTRAINT chk_admin_bootstrap_singleton CHECK (singleton_id = 1),
+    CONSTRAINT fk_admin_bootstrap_user
+        FOREIGN KEY (completed_by) REFERENCES users (user_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
