@@ -5,6 +5,10 @@ MySQL 8.4/InnoDB is the approved relational database. Flyway migration scripts i
 - `V1__initial_schema.sql`: tables, keys, constraints, and indexes.
 - `V2__reference_data.sql`: role, category, safekeeping-arrangement, and matching-factor reference rows plus non-secret settings.
 - `V3__token_revocation.sql`: revoked JWT identifier metadata, without storing bearer tokens or signing secrets.
+- `V4__report_private_details_and_custody_policy.sql`: private found-item identifiers and configurable reporter custody permissions.
+- `V5__reported_location_description.sql`: preserves reporter-entered locations when no canonical campus location exists.
+- `V6__lost_recovery_history.sql`: records auditable lost-item recovery transitions.
+- `V4__report_private_details_and_custody_policy.sql`: confidential identifying details for found reports and configurable reporter-custodian rules.
 - `schema.sql` and `seed.sql`: generated snapshots for the course deliverable. `schema.sql` combines DDL migrations; `seed.sql` contains V2 reference rows. Refresh them with `python database/sync_snapshots.py` from the repository root.
 
 Run the local MySQL service with `docker compose up -d mysql`, then apply the canonical migrations with `docker compose --profile migration run --rm migrate`. Run `docker compose --profile test run --rm backend-test` to exercise the schema, seeded data, database connection, transaction rollback, and handover uniqueness tests. These checks passed on MySQL 8.4.13 using the isolated `lost_found_clean_verification` schema.

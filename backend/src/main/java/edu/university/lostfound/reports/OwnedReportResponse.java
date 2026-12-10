@@ -1,0 +1,19 @@
+package edu.university.lostfound.reports;
+
+import java.time.LocalDateTime;
+
+public record OwnedReportResponse(
+        long reportId,
+        String reportKind,
+        long categoryId,
+        String title,
+        String publicDescription,
+        LocalDateTime occurredAt,
+        Long eventLocationId,
+        String eventLocationDescription,
+        String publicationStatus,
+        String privateIdentifiers,
+        String recoveryStatus,
+        String foundItemStatus,
+        String storageArrangementCode) {
+}

@@ -48,11 +48,11 @@ The model separates account, role, category, location, report, claim, match, cus
 | `users` | Account/profile data; unique normalized email; password hash only. |
 | `roles`, `user_roles` | Extensible roles and a many-to-many user-role assignment. |
 | `categories`, `campus_locations` | Configurable categories and campus places. |
-| `item_reports` | Common report identity, kind, reporter, category, event location/date, public title/description, publication status, timestamps and optional expiry. |
-| `lost_report_details` | One-to-one with a lost report; confidential identifiers and recovery status. Access is restricted. |
-| `found_report_details` | One-to-one with a found report; current found-item availability status. |
-| `report_status_history`, `item_state_history` | Append-only state transitions with actor, reason, and timestamp. |
-| `storage_arrangements`, `storage_locations`, `custody_events` | Configurable arrangement types and locations; append-only custody, deposit, transfer, release, and collection events. |
+| `item_reports` | Common report identity, kind, reporter, category, optional canonical event location, reporter-entered location description/date, public title/description, publication status, timestamps and optional expiry. |
+| `lost_report_details`, `lost_recovery_history` | One-to-one lost-report details with confidential identifiers and current recovery status; append-only recovery transitions. Access to private details is restricted. |
+| `found_report_details` | One-to-one with a found report; current found-item availability status and confidential identifying details. |
+| `report_status_history`, `item_state_history`, `lost_recovery_history` | Append-only publication, found-item availability, and lost-item recovery transitions with actor, reason, and timestamp. |
+| `storage_arrangements`, `storage_locations`, `custody_events` | Configurable arrangement types and locations, including whether the reporter may be temporary custodian; append-only custody, deposit, transfer, release, and collection events. |
 | `item_images` | Public item image metadata and non-guessable object key; no image binary in SQL. |
 | `match_suggestions` | One suggested lost/found report pair with immutable score snapshot, algorithm version, and creation time; unique pair/version constraint. |
 | `match_factor_types`, `match_factors` | Reference names and one row per score factor (e.g. category, name, keywords, date, location), contribution, and explanation. |
@@ -113,6 +113,7 @@ erDiagram
         bigint reporter_id FK
         bigint category_id FK
         bigint event_location_id FK
+        varchar event_location_description
         varchar title
         text public_description
         varchar publication_status
@@ -124,9 +125,18 @@ erDiagram
         text private_identifiers
         varchar recovery_status
     }
+    LOST_RECOVERY_HISTORY {
+        bigint history_id PK
+        bigint lost_report_id FK
+        bigint changed_by FK
+        varchar from_status
+        varchar to_status
+        datetime changed_at
+    }
     FOUND_REPORT_DETAILS {
         bigint report_id PK, FK
         varchar found_item_status
+        text private_identifiers
     }
     REPORT_STATUS_HISTORY {
         bigint history_id PK
@@ -148,6 +158,9 @@ erDiagram
         bigint arrangement_id PK
         varchar arrangement_code UK
         varchar display_name
+        boolean requires_custodian
+        boolean reporter_may_be_custodian
+        boolean requires_storage_location
         boolean active
     }
     STORAGE_LOCATIONS {
@@ -273,6 +286,7 @@ erDiagram
     ITEM_REPORTS ||--o| LOST_REPORT_DETAILS : lost_subtype
     ITEM_REPORTS ||--o| FOUND_REPORT_DETAILS : found_subtype
     ITEM_REPORTS ||--o{ REPORT_STATUS_HISTORY : has
+    LOST_REPORT_DETAILS ||--o{ LOST_RECOVERY_HISTORY : has
     FOUND_REPORT_DETAILS ||--o{ ITEM_STATE_HISTORY : has
     STORAGE_ARRANGEMENTS ||--o{ CUSTODY_EVENTS : describes
     STORAGE_LOCATIONS ||--o{ CUSTODY_EVENTS : locates

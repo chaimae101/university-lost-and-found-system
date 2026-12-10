@@ -475,3 +475,44 @@ CREATE TABLE revoked_tokens (
     CONSTRAINT chk_revoked_token_expiry
         CHECK (expires_at > revoked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+-- Keep identifying details private for both lost and found reports.
+ALTER TABLE found_report_details
+    ADD COLUMN private_identifiers TEXT NULL AFTER found_item_status;
+
+-- A finder may be the temporary custodian for a finder-held arrangement.
+-- Other arrangements require staff/location confirmation as configured.
+ALTER TABLE storage_arrangements
+    ADD COLUMN reporter_may_be_custodian BOOLEAN NOT NULL DEFAULT FALSE
+        AFTER requires_custodian;
+
+UPDATE storage_arrangements
+SET reporter_may_be_custodian = TRUE
+WHERE arrangement_code = 'FINDER_HELD';
+
+-- Preserve the reporter's location wording even when the campus has not
+-- configured a matching canonical location record yet.
+ALTER TABLE item_reports
+    ADD COLUMN event_location_description VARCHAR(200) NOT NULL DEFAULT 'Not specified'
+        AFTER event_location_id,
+    DROP INDEX ft_reports_public_text,
+    ADD FULLTEXT KEY ft_reports_public_text (title, public_description, event_location_description);
+
+CREATE TABLE lost_recovery_history (
+    history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    lost_report_id BIGINT UNSIGNED NOT NULL,
+    from_status VARCHAR(16) NULL,
+    to_status VARCHAR(16) NOT NULL,
+    changed_by BIGINT UNSIGNED NULL,
+    reason VARCHAR(500) NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (history_id),
+    KEY ix_lost_recovery_timeline (lost_report_id, changed_at, history_id),
+    KEY ix_lost_recovery_actor (changed_by, changed_at),
+    CONSTRAINT fk_lost_recovery_report
+        FOREIGN KEY (lost_report_id) REFERENCES lost_report_details (report_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_lost_recovery_actor
+        FOREIGN KEY (changed_by) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_lost_recovery_history_status
+        CHECK (to_status IN ('OPEN', 'RECOVERED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

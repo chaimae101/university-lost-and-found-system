@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** verified database foundation and authentication endpoints. Report, search, claims, storage, analytics, notifications, and frontend modules are not implemented yet.
+**Current stage:** verified database, authentication, and report/search backend modules. Claims, storage operations, remaining analytics/notifications, and frontend are still in progress.
 
 ## Planned stack
 
@@ -24,6 +24,27 @@ A university-focused web application for reporting and finding items, suggesting
 | `GET` | `/api/v1/admin/me` | Administrator-only profile route used to verify role authorization. |
 
 State-changing browser requests must send the `X-XSRF-TOKEN` header matching the CSRF cookie. The API also accepts a standard bearer token for non-browser clients. JWT signatures, issuer, expiration, and revocation are checked. The signing key is supplied through environment configuration and is not stored in SQL or returned by the API.
+
+## Implemented report endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/reports/lost` | Create a lost report with separate private identifying details. |
+| `POST` | `/api/v1/reports/found` | Create a found report and its configured initial safekeeping state. |
+| `GET` | `/api/v1/items` | Public combined search with kind, keyword, category, location, date, sort, and pagination filters. |
+| `GET` | `/api/v1/items/{reportId}` | Read a published report without confidential details. |
+| `GET` | `/api/v1/reports/mine` | List the signed-in user's reports. |
+| `GET` | `/api/v1/reports/{reportId}` | Read the owner's report, including their private details. |
+| `PUT` | `/api/v1/reports/{reportId}` | Edit an eligible own report; active claims/handover block restricted edits. |
+| `DELETE` | `/api/v1/reports/{reportId}` | Soft-withdraw an eligible own report and preserve history. |
+| `POST` | `/api/v1/reports/{reportId}/recovery` | Mark an own lost item recovered and write recovery history. |
+| `GET` | `/api/v1/admin/reports` | View the paginated moderation queue. |
+| `GET` | `/api/v1/admin/reports/{reportId}` | View report details for moderation, including private identifiers. |
+| `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | Apply an allowed moderation transition with a reason. |
+| `GET` | `/api/v1/categories` | List active categories. |
+| `GET` | `/api/v1/locations` | List configured campus locations. |
+
+Public item responses do not include private identifiers. Public search returns published reports only and excludes lost reports marked recovered.
 
 The original course materials and approved design decisions are tracked in [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md). The revised relational model and diagrams are in [`docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).
 
@@ -101,6 +122,6 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V3 are verified on a clean MySQL 8.4.13 schema. The Maven suite reports 21 passing tests (database foundation, authentication integration, and authentication unit tests); nine static migration/design checks also pass.
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, and one-time administrator setup are implemented. The Maven suite passes 21 tests (7 database integration, 8 authentication HTTP integration, 6 authentication unit); nine static migration/design checks also pass. Report workflows, frontend, and deployment remain in progress.
+- Flyway migrations V1–V6 are applied and verified on MySQL 8.4.13. The Maven suite reports 25 passing tests across database, authentication, and report modules; 12 static migration/design checks also pass.
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, one-time administrator setup, and report CRUD/search/moderation are implemented. Claims, frontend, and deployment remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
