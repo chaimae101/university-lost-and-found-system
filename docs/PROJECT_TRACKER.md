@@ -28,8 +28,8 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 | Database | Flyway V1-V6 are applied on MySQL 8.4.13. Clean schema: 28 tables, 45 FKs, 91 indexes, 22 CHECK constraints; V4-V6 add found-private details, reporter location text, and recovery history. |
 | Application | Authentication and report CRUD/moderation/search are implemented and tested. Frontend, user/category administration, claims, and later modules remain. |
 | Tests | 12 static migration/design checks and 26 Maven tests pass (7 DB foundation, 8 auth integration, 6 auth unit, 5 report/profile/reference-data integration). |
-| Git | The workspace root is unrelated and not a Git repo. The isolated project repository is on `main` with `origin`; report milestone `a78522b` is pushed, and the tested profile/reference-data milestone is ready for final review. |
-| GitHub | `gh` is installed outside PATH and verified as `chaimae101` over HTTPS. The repository is private under that account; `origin/main` contains seven verified commits. |
+| Git | The workspace root is unrelated and not a Git repo. The isolated project repository is on `main` with `origin`; profile/reference-data milestone `807e13c` is pushed and the working tree is clean. |
+| GitHub | `gh` is installed outside PATH and verified as `chaimae101` over HTTPS. The repository is private under that account; `origin/main` contains eight verified commits. |
 | Build/database tools | Node 24 and Docker CLI are installed. Active `JAVA_HOME` is Java 8, though JDK 26 is also installed. Maven is not installed. Docker Desktop is running. A separate local MySQL already occupied port 3306; the project container uses port 3307 and its own named volume. |
 | Project files | The workspace root contains unrelated thesis and cloud-computing work. This tracker is placed in a new, separate project folder; those files were not moved or changed. |
 
@@ -302,7 +302,7 @@ The approved foundation is verified. Continue with the backend incrementally; do
 - [x] Add and run at least 5 meaningful unit tests (6 authentication unit tests currently pass).
 - [ ] Deploy frontend, API, persistent MySQL, and persistent file storage; obtain and externally verify the public HTTPS URL.
 - [ ] Finish README, SRS, design/test reports, screenshots, presentation, source ZIP, and live-demo rehearsal.
-- [x] Create and verify the private repository under `chaimae101`; foundation commits are pushed.
+- [x] Create and verify the private repository under `chaimae101`; all completed milestones to date are pushed.
 - [ ] Invite the partner only after the user provides their GitHub username.
 - [x] Review intended files/diff and scan for `.env`, secrets, credentials, private evidence, and unintended data before the first push.
 - [ ] Continue reviewing each milestone diff and scanning for secrets before pushes.
@@ -329,9 +329,9 @@ At least five unit tests should exercise password/validation rules, match score 
 
 ## 8. Git, GitHub, and submission plan
 
-- Git is installed; foundation commits b7a9c2c, 26db0dd, b333ad5, auth commit ba0243e, tracker commits, and report milestone a78522b are pushed to origin/main. The profile/reference-data milestone is in progress locally.
+- Git is installed; foundation commits b7a9c2c, 26db0dd, b333ad5, auth commit ba0243e, tracker commits, report milestone a78522b, and profile/reference-data milestone 807e13c are pushed to origin/main.
 - The requested owner is the user's personal account, [`chaimae101`](https://github.com/chaimae101). `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`); invoking it by full path confirmed the active account and HTTPS protocol.
-- Created and verified the private repository https://github.com/chaimae101/university-lost-and-found-system under chaimae101; the foundation/auth commits are pushed.
+- Created and verified the private repository https://github.com/chaimae101/university-lost-and-found-system under chaimae101; all milestones through 807e13c are pushed.
 - The project directory and initial file list were reviewed before creation. Continue reviewing diffs and secret scans before every push. Never make the repository public or force-push without approval.
 - Auth push ba0243e added token revocation, authentication, user/admin authorization, tests, and setup documentation.
 - Previous milestone pushes passed staged-file secret/path review. `.env`, `backend/target/`, private evidence, dependencies, and build outputs are not tracked.
