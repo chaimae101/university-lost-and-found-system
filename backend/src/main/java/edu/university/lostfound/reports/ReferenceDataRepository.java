@@ -1,0 +1,139 @@
+package edu.university.lostfound.reports;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class ReferenceDataRepository {
+
+    private final JdbcTemplate jdbc;
+
+    public ReferenceDataRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<CategoryResponse> findCategories(boolean activeOnly) {
+        String sql = """
+                SELECT category_id, category_code, display_name, active
+                FROM categories
+                """ + (activeOnly ? "WHERE active = TRUE\n" : "") + "ORDER BY display_name, category_id";
+        return jdbc.query(sql, (resultSet, rowNumber) -> new CategoryResponse(
+                resultSet.getLong("category_id"),
+                resultSet.getString("category_code"),
+                resultSet.getString("display_name"),
+                resultSet.getBoolean("active")));
+    }
+
+    public Optional<CategoryResponse> findCategory(long categoryId) {
+        return jdbc.query(
+                        """
+                        SELECT category_id, category_code, display_name, active
+                        FROM categories
+                        WHERE category_id = ?
+                        """,
+                        (resultSet, rowNumber) -> new CategoryResponse(
+                                resultSet.getLong("category_id"),
+                                resultSet.getString("category_code"),
+                                resultSet.getString("display_name"),
+                                resultSet.getBoolean("active")),
+                        categoryId)
+                .stream()
+                .findFirst();
+    }
+
+    public long createCategory(String code, String displayName, boolean active) {
+        jdbc.update(
+                "INSERT INTO categories (category_code, display_name, active) VALUES (?, ?, ?)",
+                code,
+                displayName,
+                active);
+        return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    public void updateCategory(long categoryId, String code, String displayName, boolean active) {
+        jdbc.update(
+                """
+                UPDATE categories
+                SET category_code = ?, display_name = ?, active = ?
+                WHERE category_id = ?
+                """,
+                code,
+                displayName,
+                active,
+                categoryId);
+    }
+
+    public void deactivateCategory(long categoryId) {
+        jdbc.update("UPDATE categories SET active = FALSE WHERE category_id = ?", categoryId);
+    }
+
+    public List<CampusLocationResponse> findLocations(boolean activeOnly) {
+        String sql = """
+                SELECT location_id, location_code, display_name, building_name, active
+                FROM campus_locations
+                """ + (activeOnly ? "WHERE active = TRUE\n" : "") + "ORDER BY display_name, location_id";
+        return jdbc.query(sql, (resultSet, rowNumber) -> new CampusLocationResponse(
+                resultSet.getLong("location_id"),
+                resultSet.getString("location_code"),
+                resultSet.getString("display_name"),
+                resultSet.getString("building_name"),
+                resultSet.getBoolean("active")));
+    }
+
+    public Optional<CampusLocationResponse> findLocation(long locationId) {
+        return jdbc.query(
+                        """
+                        SELECT location_id, location_code, display_name, building_name, active
+                        FROM campus_locations
+                        WHERE location_id = ?
+                        """,
+                        (resultSet, rowNumber) -> new CampusLocationResponse(
+                                resultSet.getLong("location_id"),
+                                resultSet.getString("location_code"),
+                                resultSet.getString("display_name"),
+                                resultSet.getString("building_name"),
+                                resultSet.getBoolean("active")),
+                        locationId)
+                .stream()
+                .findFirst();
+    }
+
+    public long createLocation(String code, String displayName, String buildingName, boolean active) {
+        jdbc.update(
+                """
+                INSERT INTO campus_locations (location_code, display_name, building_name, active)
+                VALUES (?, ?, ?, ?)
+                """,
+                code,
+                displayName,
+                buildingName,
+                active);
+        return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    public void updateLocation(
+            long locationId,
+            String code,
+            String displayName,
+            String buildingName,
+            boolean active) {
+        jdbc.update(
+                """
+                UPDATE campus_locations
+                SET location_code = ?, display_name = ?, building_name = ?, active = ?
+                WHERE location_id = ?
+                """,
+                code,
+                displayName,
+                buildingName,
+                active,
+                locationId);
+    }
+
+    public void deactivateLocation(long locationId) {
+        jdbc.update("UPDATE campus_locations SET active = FALSE WHERE location_id = ?", locationId);
+    }
+}
