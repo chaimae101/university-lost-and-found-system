@@ -28,8 +28,8 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 | Database | Flyway V1–V3 applied successfully to fresh schema `lost_found_clean_verification` on MySQL 8.4.13. It contains 27 application tables, 43 foreign-key relationships, 88 indexes, 21 CHECK constraints, Flyway history, and expected reference rows. |
 | Application | Spring Boot registration/login/logout, BCrypt/JWT, CSRF, role authorization, token revocation, current-user routes, and one-time administrator bootstrap are implemented and tested. Local API starts on loopback; report/search and frontend modules remain. |
 | Tests | Nine static migration/design checks and 21 Maven tests pass (7 database foundation, 8 authentication integration, 6 authentication unit). |
-| Git | The unrelated workspace root is not a Git repository. The isolated project repository is on `main` with `origin`; the three foundation commits are pushed. Authentication changes are tested in the local working tree for the next milestone commit/push. The nested Sokoban repository is unrelated and is not reused. |
-| GitHub | `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`) and verified as `chaimae101`; HTTPS is active. The repository is private under that account. Foundation pushed; current auth work is local. |
+| Git | The unrelated workspace root is not a Git repository. The isolated project repository is on `main` with `origin`; foundation and authentication commits are pushed, and the working tree is clean. The nested Sokoban repository is unrelated and is not reused. |
+| GitHub | `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`) and verified as `chaimae101`; HTTPS is active. The repository is private under that account; `origin/main` contains four verified commits. |
 | Build/database tools | Node 24 and Docker CLI are installed. Active `JAVA_HOME` is Java 8, though JDK 26 is also installed. Maven is not installed. Docker Desktop is running. A separate local MySQL already occupied port 3306; the project container uses port 3307 and its own named volume. |
 | Project files | The workspace root contains unrelated thesis and cloud-computing work. This tracker is placed in a new, separate project folder; those files were not moved or changed. |
 
@@ -326,12 +326,12 @@ At least five unit tests should exercise password/validation rules, match score 
 
 ## 8. Git, GitHub, and submission plan
 
-- Git is installed; foundation commits `b7a9c2c`, `26db0dd`, and `b333ad5` are pushed to `origin/main`. Auth changes are tested locally and will be committed/pushed as the next milestone.
+- Git is installed; foundation commits `b7a9c2c`, `26db0dd`, and `b333ad5` plus auth milestone `ba0243e` are pushed to `origin/main`.
 - The requested owner is the user's personal account, [`chaimae101`](https://github.com/chaimae101). `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`); invoking it by full path confirmed the active account and HTTPS protocol.
-- Created and verified the **private** repository `https://github.com/chaimae101/university-lost-and-found-system`. It belongs to `chaimae101`; the three foundation commits are pushed.
+- Created and verified the **private** repository `https://github.com/chaimae101/university-lost-and-found-system`. It belongs to `chaimae101`; all four current commits are pushed.
 - The project directory and initial file list were reviewed before creation. Continue reviewing diffs and secret scans before every push. Never make the repository public or force-push without approval.
-- The foundation push contained the reviewed project docs, SQL migrations/snapshots, Compose configuration, and DB verification harness. Authentication files are part of the current unpushed milestone.
-- The foundation push scan found no `.env`, private evidence, dependencies/build output, common GitHub/cloud key, or private-key pattern. `.env` and `backend/target/` are excluded by `.gitignore`; repeat the scan for the auth milestone.
+- The authentication push added the V3 token revocation migration, auth services/controllers/security configuration, tests, and synchronized docs.
+- Both milestone pushes passed staged-file secret/path review. `.env`, `backend/target/`, private evidence, dependencies, and build outputs are not tracked.
 - Once the partner's GitHub username is provided, invite that account as a collaborator on the private repository; do not guess the username or grant access to another account.
 - Before each milestone push, review the exact committed file list, clean Git status, and secret-scan result; push completed and tested work.
 - Use `main` for stable releases and feature branches (optionally `develop` if both students can maintain it). Commit real, reviewed milestones only; push only completed, tested changes.
