@@ -36,8 +36,12 @@ Additional rules:
 2. A pending claim does not itself reserve an item. On approval, a transaction checks that the item remains available, approves the claim, sets the found-item state to `RESERVED_FOR_COLLECTION`, and records both histories and an audit entry.
 3. Approval is not collection. Only a physical handover confirmation sets the found-item state to `RETURNED`.
 4. A single completed handover is allowed per found report. In MySQL, use a nullable generated `completed_report_id` on `handover_records`, populated only for completed outcomes, with a unique index. Incomplete/cancelled attempts retain a `NULL` value; InnoDB's unique index permits multiple `NULL` values. Also validate the transition in a transaction.
-5. The latest `custody_events` row is the source of the current arrangement, custodian, and storage location. Do not copy a second “current custodian” value into another table.
+5. The latest `custody_events` row is the source of the current arrangement, custodian, and storage location. Do not copy a second “current custodian” value into another table. Safekeeping edits append custody events; availability transitions are separately recorded in `item_state_history`.
 6. Safekeeping arrangement is distinct from the current physical location and custodian. The supported arrangement types are finder-held, unattended collection point, and designated office; locations and operating rules are configurable.
+7. An active-claim unique generated key prevents one user from maintaining multiple pending/review/requested/approved claims for the same found item. Rejected and cancelled claims may be resubmitted. Claimant responses to requests for more information are append-only.
+8. A report owner cannot claim their own found item. An administrator who is the claimant or the found-report owner cannot review that claim.
+9. Safekeeping administration can move availability between `AWAITING_STORAGE` and `AVAILABLE` only. Claim approval owns `RESERVED_FOR_COLLECTION`; the physical handover workflow will own `RETURNED`.
+10. Private claim files are content-validated and stored outside the public web root. MySQL holds only opaque keys and metadata; downloads are authorized by claim owner or administrator. The local filesystem provider is for development only.
 
 ## 3. Proposed normalized relational model
 
@@ -57,7 +61,7 @@ The model separates account, role, category, location, report, claim, match, cus
 | `match_suggestions` | One suggested lost/found report pair with immutable score snapshot, algorithm version, and creation time; unique pair/version constraint. |
 | `match_factor_types`, `match_factors` | Reference names and one row per score factor (e.g. category, name, keywords, date, location), contribution, and explanation. |
 | `match_dismissals` | User-specific dismissal of a suggestion; unique `(suggestion_id, user_id)`. |
-| `claims`, `claim_evidence`, `claim_status_history` | Claim submissions, confidential evidence references, decision actor/reason, and history. |
+| `claims`, `claim_evidence`, `claim_status_history`, `claimant_responses` | Claim submissions, confidential evidence metadata, decision actor/reason/history, and append-only claimant replies. A generated nullable key enforces one active claim per claimant and item. |
 | `handover_records` | Collection arrangements and attempted/completed handovers; generated unique key enforces one successful handover per found report. |
 | `notifications` | In-app notifications scoped to one recipient. |
 | `revoked_tokens` | JWT identifier (`jti`), owning user, and expiry for server-side logout/revocation. The JWT itself and signing secret are never stored. |
@@ -207,6 +211,7 @@ erDiagram
         bigint found_report_id FK
         bigint claimant_id FK
         varchar status
+        bigint active_claimant_id "generated nullable unique"
         text private_submission
         datetime created_at
     }
@@ -226,6 +231,13 @@ erDiagram
         varchar to_status
         text decision_reason
         datetime changed_at
+    }
+    CLAIMANT_RESPONSES {
+        bigint response_id PK
+        bigint claim_id FK
+        bigint claimant_id FK
+        text response_text
+        datetime created_at
     }
     ITEM_IMAGES {
         bigint image_id PK
@@ -304,6 +316,7 @@ erDiagram
     USERS ||--o{ CLAIMS : submits
     CLAIMS ||--o{ CLAIM_EVIDENCE : supported_by
     CLAIMS ||--o{ CLAIM_STATUS_HISTORY : has
+    CLAIMS ||--o{ CLAIMANT_RESPONSES : receives
     FOUND_REPORT_DETAILS ||--o{ HANDOVER_RECORDS : handover_history
     CLAIMS o|--o{ HANDOVER_RECORDS : authorizes
     USERS ||--o{ NOTIFICATIONS : receives
