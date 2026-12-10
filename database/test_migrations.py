@@ -45,6 +45,9 @@ class MigrationContractTests(unittest.TestCase):
                 "V1__initial_schema.sql",
                 "V2__reference_data.sql",
                 "V3__token_revocation.sql",
+                "V4__report_private_details_and_custody_policy.sql",
+                "V5__reported_location_description.sql",
+                "V6__lost_recovery_history.sql",
             ],
         )
 
@@ -105,6 +108,29 @@ class MigrationContractTests(unittest.TestCase):
             self.assertIn(expected, migration)
         self.assertNotIn("token_value", migration)
         self.assertNotIn("jwt_secret", migration.lower())
+
+    def test_found_private_details_and_reporter_custody_policy_are_migrated(self):
+        migration = (
+            MIGRATIONS / "V4__report_private_details_and_custody_policy.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("ADD COLUMN private_identifiers TEXT NULL", migration)
+        self.assertIn("ADD COLUMN reporter_may_be_custodian", migration)
+        self.assertIn("WHERE arrangement_code = 'FINDER_HELD'", migration)
+
+    def test_reporter_location_text_is_migrated_and_searchable(self):
+        migration = (MIGRATIONS / "V5__reported_location_description.sql").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("event_location_description VARCHAR(200)", migration)
+        self.assertIn("FULLTEXT KEY ft_reports_public_text", migration)
+
+    def test_lost_recovery_status_has_a_foreign_key_history(self):
+        migration = (MIGRATIONS / "V6__lost_recovery_history.sql").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("CREATE TABLE lost_recovery_history", migration)
+        self.assertIn("REFERENCES lost_report_details (report_id)", migration)
+        self.assertIn("CHECK (to_status IN ('OPEN', 'RECOVERED'))", migration)
 
     def test_erd_entities_match_migration_tables(self):
         schema = "\n".join(

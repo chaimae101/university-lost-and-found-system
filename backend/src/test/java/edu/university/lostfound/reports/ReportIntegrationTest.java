@@ -1,0 +1,639 @@
+package edu.university.lostfound.reports;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.HttpCookie;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import edu.university.lostfound.auth.AuthUser;
+import edu.university.lostfound.auth.AuthUserResponse;
+import edu.university.lostfound.auth.LoginRequest;
+import edu.university.lostfound.auth.RegisterRequest;
+import edu.university.lostfound.auth.UserRepository;
+import edu.university.lostfound.security.JwtTokenService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class ReportIntegrationTest {
+
+    private static final String TEST_PASSWORD = "Report Test Password 62!";
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtTokenService jwtTokens;
+
+    private String emailPrefix;
+    private final List<String> testEmails = new ArrayList<>();
+    private BrowserSession reporter;
+    private BrowserSession admin;
+    private String adminBearer;
+    private long categoryOther;
+    private long categoryKeys;
+    private long campusLocationId;
+    private long storageLocationId;
+
+    @BeforeEach
+    void createReportActorsAndLocations() throws Exception {
+        emailPrefix = "report-it-" + UUID.randomUUID();
+        testEmails.clear();
+
+        String reporterEmail = newEmail("reporter");
+        reporter = newBrowser();
+        String csrf = fetchCsrf(reporter);
+        assertEquals(201, postJson(
+                reporter,
+                "/api/v1/auth/register",
+                csrf,
+                new RegisterRequest(reporterEmail, "Report Test User", TEST_PASSWORD),
+                null).statusCode());
+        csrf = fetchCsrf(reporter);
+        assertEquals(200, postJson(
+                reporter,
+                "/api/v1/auth/login",
+                csrf,
+                new LoginRequest(reporterEmail, TEST_PASSWORD),
+                null).statusCode());
+
+        String adminEmail = newEmail("moderator");
+        long adminId = users.create(
+                adminEmail,
+                passwordEncoder.encode(TEST_PASSWORD),
+                "Report Test Moderator");
+        users.assignRole(adminId, "USER", null);
+        users.assignRole(adminId, "ADMIN", adminId);
+        AuthUser adminAccount = users.findById(adminId).orElseThrow();
+        adminBearer = jwtTokens.issue(adminAccount).value();
+        admin = newBrowser();
+        fetchCsrf(admin);
+
+        categoryOther = jdbc.queryForObject(
+                "SELECT category_id FROM categories WHERE category_code = 'OTHER'",
+                Long.class);
+        categoryKeys = jdbc.queryForObject(
+                "SELECT category_id FROM categories WHERE category_code = 'KEYS'",
+                Long.class);
+
+        String suffix = UUID.randomUUID().toString();
+        jdbc.update(
+                "INSERT INTO campus_locations (location_code, display_name) VALUES (?, ?)",
+                "REPORT-TEST-" + suffix,
+                "Report Test Campus Area");
+        campusLocationId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        jdbc.update(
+                """
+                INSERT INTO storage_locations (location_code, display_name, campus_location_id)
+                VALUES (?, ?, ?)
+                """,
+                "REPORT-TEST-STORAGE-" + suffix,
+                "Report Test Collection Point",
+                campusLocationId);
+        storageLocationId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    @AfterEach
+    void removeReportFixtures() {
+        for (String email : testEmails) {
+            List<Long> userIds = jdbc.queryForList(
+                    "SELECT user_id FROM users WHERE email = ?",
+                    Long.class,
+                    email);
+            for (Long userId : userIds) {
+                List<Long> reportIds = jdbc.queryForList(
+                        "SELECT report_id FROM item_reports WHERE reporter_id = ?",
+                        Long.class,
+                        userId);
+                for (Long reportId : reportIds) {
+                    jdbc.update(
+                            "DELETE FROM audit_logs WHERE resource_type = 'REPORT' AND resource_id = ?",
+                            reportId);
+                    jdbc.update("DELETE FROM notifications WHERE report_id = ?", reportId);
+                    jdbc.update("DELETE FROM handover_records WHERE found_report_id = ?", reportId);
+                    jdbc.update("DELETE FROM claim_evidence WHERE claim_id IN (SELECT claim_id FROM claims WHERE found_report_id = ?)",
+                            reportId);
+                    jdbc.update("DELETE FROM claim_status_history WHERE claim_id IN (SELECT claim_id FROM claims WHERE found_report_id = ?)",
+                            reportId);
+                    jdbc.update("DELETE FROM claims WHERE found_report_id = ?", reportId);
+                    jdbc.update("DELETE FROM item_images WHERE report_id = ?", reportId);
+                    jdbc.update("DELETE FROM custody_events WHERE found_report_id = ?", reportId);
+                    jdbc.update("DELETE FROM item_state_history WHERE found_report_id = ?", reportId);
+                    jdbc.update("DELETE FROM lost_recovery_history WHERE lost_report_id = ?", reportId);
+                    jdbc.update("DELETE FROM report_status_history WHERE report_id = ?", reportId);
+                    jdbc.update("DELETE FROM found_report_details WHERE report_id = ?", reportId);
+                    jdbc.update("DELETE FROM lost_report_details WHERE report_id = ?", reportId);
+                    jdbc.update("DELETE FROM item_reports WHERE report_id = ?", reportId);
+                }
+
+                jdbc.update("DELETE FROM audit_logs WHERE actor_id = ?", userId);
+                jdbc.update("DELETE FROM revoked_tokens WHERE user_id = ?", userId);
+                jdbc.update(
+                        """
+                        UPDATE admin_bootstrap_state
+                        SET completed_at = NULL, completed_by = NULL
+                        WHERE singleton_id = 1 AND completed_by = ?
+                        """,
+                        userId);
+                jdbc.update(
+                        "DELETE FROM user_roles WHERE user_id = ? OR assigned_by = ?",
+                        userId,
+                        userId);
+                jdbc.update("DELETE FROM users WHERE user_id = ?", userId);
+            }
+        }
+        jdbc.update("DELETE FROM storage_locations WHERE storage_location_id = ?", storageLocationId);
+        jdbc.update("DELETE FROM campus_locations WHERE location_id = ?", campusLocationId);
+    }
+
+    @Test
+    void lostReportPrivateFieldsRemainOwnerOnlyAndRecoveryIsAudited() throws Exception {
+        LostReportRequest request = lostRequest(
+                "Blue wallet",
+                "Blue leather wallet with a small stitched corner.",
+                categoryOther,
+                campusLocationId,
+                "North Library entrance",
+                LocalDateTime.now(ZoneOffset.UTC).minusDays(1),
+                "A tiny star is engraved inside the fold.");
+        HttpResponse<String> created = postJson(
+                reporter,
+                "/api/v1/reports/lost",
+                fetchCsrf(reporter),
+                request,
+                null);
+        assertEquals(201, created.statusCode(), created.body());
+        OwnedReportResponse own = objectMapper.readValue(created.body(), OwnedReportResponse.class);
+        assertEquals("SUBMITTED", own.publicationStatus());
+        assertEquals("A tiny star is engraved inside the fold.", own.privateIdentifiers());
+        assertEquals("OPEN", own.recoveryStatus());
+
+        HttpResponse<String> moderationQueue = send(
+                admin,
+                "GET",
+                "/api/v1/admin/reports?kind=LOST&status=SUBMITTED",
+                null,
+                null,
+                adminBearer);
+        assertEquals(200, moderationQueue.statusCode(), moderationQueue.body());
+        assertTrue(moderationQueue.body().contains(Long.toString(own.reportId())));
+        HttpResponse<String> moderatorDetails = send(
+                admin,
+                "GET",
+                "/api/v1/admin/reports/" + own.reportId(),
+                null,
+                null,
+                adminBearer);
+        assertEquals(200, moderatorDetails.statusCode(), moderatorDetails.body());
+        assertTrue(moderatorDetails.body().contains("tiny star"));
+
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + own.reportId()).statusCode());
+        HttpResponse<String> published = patchJson(
+                admin,
+                "/api/v1/admin/reports/" + own.reportId() + "/moderation",
+                fetchCsrf(admin),
+                new ModerationRequest("PUBLISHED", "Report details reviewed"),
+                adminBearer);
+        assertEquals(204, published.statusCode(), published.body());
+
+        HttpResponse<String> publicView = get(newBrowser(), "/api/v1/items/" + own.reportId());
+        assertEquals(200, publicView.statusCode(), publicView.body());
+        assertFalse(publicView.body().contains("tiny star"));
+        assertFalse(publicView.body().contains("privateIdentifiers"));
+
+        RecoveryRequest recovered = new RecoveryRequest("Owner found the item.");
+        HttpResponse<String> recovery = postJson(
+                reporter,
+                "/api/v1/reports/" + own.reportId() + "/recovery",
+                fetchCsrf(reporter),
+                recovered,
+                null);
+        assertEquals(200, recovery.statusCode(), recovery.body());
+        assertEquals("RECOVERED", objectMapper.readValue(recovery.body(), OwnedReportResponse.class).recoveryStatus());
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + own.reportId()).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lost_recovery_history WHERE lost_report_id = ? AND to_status = 'RECOVERED'",
+                Integer.class,
+                own.reportId()));
+
+        assertEquals(409, postJson(
+                reporter,
+                "/api/v1/reports/" + own.reportId() + "/recovery",
+                fetchCsrf(reporter),
+                recovered,
+                null).statusCode());
+    }
+
+    @Test
+    void foundReportSupportsDistinctSafekeepingAndHidesPrivateIdentifiers() throws Exception {
+        FoundReportRequest finderHeld = foundRequest(
+                "Silver key ring",
+                "Three keys attached to a plain silver ring.",
+                categoryKeys,
+                campusLocationId,
+                "East Lecture Hall",
+                "FINDER_HELD",
+                null,
+                "One key has a tiny blue mark.");
+        HttpResponse<String> finderCreated = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                finderHeld,
+                null);
+        assertEquals(201, finderCreated.statusCode(), finderCreated.body());
+        OwnedReportResponse finderReport = objectMapper.readValue(finderCreated.body(), OwnedReportResponse.class);
+        assertEquals("AVAILABLE", finderReport.foundItemStatus());
+        assertEquals("FINDER_HELD", finderReport.storageArrangementCode());
+
+        FoundReportRequest tableHeld = foundRequest(
+                "Red notebook",
+                "Red notebook left near the science building.",
+                categoryOther,
+                campusLocationId,
+                "Science Building",
+                "UNATTENDED_COLLECTION_POINT",
+                storageLocationId,
+                "The inside cover has a handwritten note.");
+        HttpResponse<String> tableCreated = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                tableHeld,
+                null);
+        assertEquals(201, tableCreated.statusCode(), tableCreated.body());
+        OwnedReportResponse tableReport = objectMapper.readValue(tableCreated.body(), OwnedReportResponse.class);
+        assertEquals("AVAILABLE", tableReport.foundItemStatus());
+        assertEquals("UNATTENDED_COLLECTION_POINT", tableReport.storageArrangementCode());
+
+        FoundReportRequest officeAwaiting = foundRequest(
+                "Black umbrella",
+                "Black folding umbrella found near the main entrance.",
+                categoryOther,
+                campusLocationId,
+                "Main Entrance",
+                "DESIGNATED_OFFICE",
+                storageLocationId,
+                "A name is written on the inner tag.");
+        HttpResponse<String> officeCreated = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                officeAwaiting,
+                null);
+        assertEquals(201, officeCreated.statusCode(), officeCreated.body());
+        OwnedReportResponse officeReport = objectMapper.readValue(officeCreated.body(), OwnedReportResponse.class);
+        assertEquals("AWAITING_STORAGE", officeReport.foundItemStatus());
+        assertEquals("DESIGNATED_OFFICE", officeReport.storageArrangementCode());
+
+        HttpResponse<String> published = patchJson(
+                admin,
+                "/api/v1/admin/reports/" + finderReport.reportId() + "/moderation",
+                fetchCsrf(admin),
+                new ModerationRequest("PUBLISHED", "Reviewed"),
+                adminBearer);
+        assertEquals(204, published.statusCode());
+        HttpResponse<String> publicItem = get(newBrowser(), "/api/v1/items/" + finderReport.reportId());
+        assertEquals(200, publicItem.statusCode());
+        assertFalse(publicItem.body().contains("tiny blue mark"));
+        assertFalse(publicItem.body().contains("privateIdentifiers"));
+
+        String ownedReports = reports();
+        assertTrue(ownedReports.contains("Silver key ring"));
+        assertTrue(ownedReports.contains("Red notebook"));
+        assertTrue(ownedReports.contains("Black umbrella"));
+    }
+
+    @Test
+    void combinedFiltersAndPaginationReturnOnlyMatchingPublishedReports() throws Exception {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
+        OwnedReportResponse first = createAndPublishLost(
+                "Blue wallet A",
+                "Blue wallet found in a fabric bag.",
+                categoryOther,
+                "North Library lobby",
+                now.minusHours(20));
+        OwnedReportResponse second = createAndPublishLost(
+                "Blue wallet B",
+                "Blue wallet with a brass clasp.",
+                categoryOther,
+                "North Library second floor",
+                now.minusHours(4));
+        createAndPublishLost(
+                "Black keys",
+                "A ring of black keys.",
+                categoryKeys,
+                "Science Building",
+                now.minusHours(2));
+
+        String query = "/api/v1/items?kind=LOST"
+                + "&keyword=" + urlEncode("blue wallet")
+                + "&categoryId=" + categoryOther
+                + "&location=" + urlEncode("North Library")
+                + "&from=" + urlEncode(now.minusDays(2).toString())
+                + "&to=" + urlEncode(now.toString())
+                + "&sort=createdAt&direction=DESC&page=0&size=1";
+        HttpResponse<String> firstPage = get(newBrowser(), query);
+        assertEquals(200, firstPage.statusCode(), firstPage.body());
+        JsonNode firstPageJson = objectMapper.readTree(firstPage.body());
+        assertEquals(2, firstPageJson.path("totalItems").asInt());
+        assertEquals(2, firstPageJson.path("totalPages").asInt());
+        assertEquals(1, firstPageJson.path("content").size());
+        long pageZeroId = firstPageJson.path("content").get(0).path("reportId").asLong();
+        assertTrue(pageZeroId == first.reportId() || pageZeroId == second.reportId());
+        assertFalse(firstPage.body().contains("privateIdentifiers"));
+
+        HttpResponse<String> secondPage = get(newBrowser(), query.replace("page=0", "page=1"));
+        assertEquals(200, secondPage.statusCode(), secondPage.body());
+        assertEquals(1, objectMapper.readTree(secondPage.body()).path("content").size());
+        long pageOneId = objectMapper.readTree(secondPage.body()).path("content").get(0).path("reportId").asLong();
+        assertTrue(pageOneId == first.reportId() || pageOneId == second.reportId());
+        assertTrue(pageOneId != pageZeroId);
+    }
+
+    @Test
+    void ownersCanEditAndWithdrawTheirOwnReportsButCannotReadOtherPrivateDetails() throws Exception {
+        OwnedReportResponse report = createLost(
+                "Green scarf",
+                "Green knitted scarf with a short fringe.",
+                categoryOther,
+                "Gym entrance",
+                LocalDateTime.now(ZoneOffset.UTC).minusDays(1),
+                "A small repair is on the left end.");
+        BrowserSession stranger = registerAndLogin(newEmail("stranger"));
+
+        assertEquals(404, get(stranger, "/api/v1/reports/" + report.reportId()).statusCode());
+        UpdateReportRequest update = new UpdateReportRequest(
+                "Green wool scarf",
+                "Green wool scarf with a short fringe.",
+                categoryOther,
+                campusLocationId,
+                "Gym entrance",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(2),
+                "A small repair is on the left end.",
+                null,
+                null);
+        HttpResponse<String> changed = putJson(
+                reporter,
+                "/api/v1/reports/" + report.reportId(),
+                fetchCsrf(reporter),
+                update,
+                null);
+        assertEquals(200, changed.statusCode(), changed.body());
+        assertTrue(changed.body().contains("Green wool scarf"));
+        assertTrue(changed.body().contains("small repair"));
+
+        HttpResponse<String> strangerEdit = putJson(
+                stranger,
+                "/api/v1/reports/" + report.reportId(),
+                fetchCsrf(stranger),
+                update,
+                null);
+        assertEquals(404, strangerEdit.statusCode());
+
+        HttpResponse<String> withdrawn = delete(
+                reporter,
+                "/api/v1/reports/" + report.reportId(),
+                fetchCsrf(reporter));
+        assertEquals(204, withdrawn.statusCode());
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + report.reportId()).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM item_reports WHERE report_id = ? AND publication_status = 'WITHDRAWN'",
+                Integer.class,
+                report.reportId()));
+    }
+
+    private OwnedReportResponse createLost(
+            String title,
+            String description,
+            long categoryId,
+            String location,
+            LocalDateTime occurredAt,
+            String privateIdentifiers) throws Exception {
+        HttpResponse<String> response = postJson(
+                reporter,
+                "/api/v1/reports/lost",
+                fetchCsrf(reporter),
+                lostRequest(title, description, categoryId, campusLocationId, location, occurredAt, privateIdentifiers),
+                null);
+        assertEquals(201, response.statusCode(), response.body());
+        return objectMapper.readValue(response.body(), OwnedReportResponse.class);
+    }
+
+    private OwnedReportResponse createAndPublishLost(
+            String title,
+            String description,
+            long categoryId,
+            String location,
+            LocalDateTime occurredAt) throws Exception {
+        OwnedReportResponse report = createLost(title, description, categoryId, location, occurredAt, "Private test detail");
+        HttpResponse<String> moderated = patchJson(
+                admin,
+                "/api/v1/admin/reports/" + report.reportId() + "/moderation",
+                fetchCsrf(admin),
+                new ModerationRequest("PUBLISHED", "Test report reviewed"),
+                adminBearer);
+        assertEquals(204, moderated.statusCode(), moderated.body());
+        return report;
+    }
+
+    private FoundReportRequest foundRequest(
+            String title,
+            String description,
+            long categoryId,
+            Long locationId,
+            String location,
+            String arrangementCode,
+            Long storageLocationId,
+            String privateIdentifiers) {
+        return new FoundReportRequest(
+                title,
+                description,
+                categoryId,
+                locationId,
+                location,
+                LocalDateTime.now(ZoneOffset.UTC).minusMinutes(30),
+                arrangementCode,
+                storageLocationId,
+                privateIdentifiers);
+    }
+
+    private LostReportRequest lostRequest(
+            String title,
+            String description,
+            long categoryId,
+            Long locationId,
+            String location,
+            LocalDateTime occurredAt,
+            String privateIdentifiers) {
+        return new LostReportRequest(
+                title,
+                description,
+                categoryId,
+                locationId,
+                location,
+                occurredAt,
+                privateIdentifiers);
+    }
+
+    private BrowserSession registerAndLogin(String email) throws Exception {
+        testEmails.add(email);
+        BrowserSession browser = newBrowser();
+        HttpResponse<String> registered = postJson(
+                browser,
+                "/api/v1/auth/register",
+                fetchCsrf(browser),
+                new RegisterRequest(email, "Report Test User", TEST_PASSWORD),
+                null);
+        assertEquals(201, registered.statusCode(), registered.body());
+        HttpResponse<String> login = postJson(
+                browser,
+                "/api/v1/auth/login",
+                fetchCsrf(browser),
+                new LoginRequest(email, TEST_PASSWORD),
+                null);
+        assertEquals(200, login.statusCode(), login.body());
+        return browser;
+    }
+
+    private String reports() throws Exception {
+        return get(reporter, "/api/v1/reports/mine?kind=FOUND").body();
+    }
+
+    private String newEmail(String label) {
+        String email = emailPrefix + "-" + label + "@example.test";
+        testEmails.add(email);
+        return email;
+    }
+
+    private String urlEncode(String value) {
+        return java.net.URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private BrowserSession newBrowser() {
+        CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+        HttpClient client = HttpClient.newBuilder()
+                .cookieHandler(cookies)
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
+        return new BrowserSession(client, cookies);
+    }
+
+    private String fetchCsrf(BrowserSession browser) throws Exception {
+        HttpResponse<String> response = send(browser, "GET", "/api/v1/auth/csrf", null, null, null);
+        assertEquals(204, response.statusCode());
+        return browser.cookies().getCookieStore().getCookies().stream()
+                .filter(cookie -> "XSRF-TOKEN".equals(cookie.getName()))
+                .map(HttpCookie::getValue)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("CSRF cookie was not set."));
+    }
+
+    private HttpResponse<String> get(BrowserSession browser, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(uri(path))
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+        return browser.client().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postJson(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            Object body,
+            String bearerToken) throws Exception {
+        return send(browser, "POST", path, csrf, objectMapper.writeValueAsString(body), bearerToken);
+    }
+
+    private HttpResponse<String> putJson(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            Object body,
+            String bearerToken) throws Exception {
+        return send(browser, "PUT", path, csrf, objectMapper.writeValueAsString(body), bearerToken);
+    }
+
+    private HttpResponse<String> patchJson(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            Object body,
+            String bearerToken) throws Exception {
+        return send(browser, "PATCH", path, csrf, objectMapper.writeValueAsString(body), bearerToken);
+    }
+
+    private HttpResponse<String> delete(
+            BrowserSession browser,
+            String path,
+            String csrf) throws Exception {
+        return send(browser, "DELETE", path, csrf, null, null);
+    }
+
+    private HttpResponse<String> send(
+            BrowserSession browser,
+            String method,
+            String path,
+            String csrf,
+            String body,
+            String bearerToken) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri(path))
+                .header("Accept", "application/json");
+        if (body != null) {
+            request.header("Content-Type", "application/json")
+                    .method(method, HttpRequest.BodyPublishers.ofString(body));
+        } else {
+            request.method(method, HttpRequest.BodyPublishers.noBody());
+        }
+        if (csrf != null) {
+            request.header("X-XSRF-TOKEN", csrf);
+        }
+        if (bearerToken != null) {
+            request.header("Authorization", "Bearer " + bearerToken);
+        }
+        return browser.client().send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private URI uri(String path) {
+        return URI.create("http://127.0.0.1:" + port + path);
+    }
+
+    private record BrowserSession(HttpClient client, CookieManager cookies) {
+    }
+}

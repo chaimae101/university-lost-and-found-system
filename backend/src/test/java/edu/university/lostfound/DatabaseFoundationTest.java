@@ -77,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(3, applied);
+        assertEquals(6, applied);
     }
 
     @Test
@@ -91,7 +91,7 @@ class DatabaseFoundationTest {
                   AND table_name <> 'flyway_schema_history'
                 """,
                 Integer.class);
-        assertEquals(27, applicationTables);
+        assertEquals(28, applicationTables);
 
         Integer foreignKeys = jdbc.queryForObject(
                 """
@@ -107,6 +107,10 @@ class DatabaseFoundationTest {
         assertIndexExists("item_reports", "ft_reports_public_text", "FULLTEXT");
         assertIndexExists("item_reports", "ix_reports_public_search", "BTREE");
         assertIndexExists("revoked_tokens", "ix_revoked_tokens_expiry", "BTREE");
+        assertIndexExists("lost_recovery_history", "ix_lost_recovery_timeline", "BTREE");
+        assertColumnExists("found_report_details", "private_identifiers");
+        assertColumnExists("storage_arrangements", "reporter_may_be_custodian");
+        assertColumnExists("item_reports", "event_location_description");
     }
 
     @Test
@@ -135,6 +139,12 @@ class DatabaseFoundationTest {
                 Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM storage_arrangements
+                WHERE arrangement_code = 'FINDER_HELD' AND reporter_may_be_custodian = TRUE
+                """,
                 Integer.class));
     }
 
@@ -308,6 +318,21 @@ class DatabaseFoundationTest {
                 index,
                 type);
         assertTrue(count > 0, "Missing " + type + " index " + index + " on " + table);
+    }
+
+    private void assertColumnExists(String table, String column) {
+        Integer count = jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = DATABASE()
+                  AND table_name = ?
+                  AND column_name = ?
+                """,
+                Integer.class,
+                table,
+                column);
+        assertTrue(count > 0, "Missing column " + column + " on " + table);
     }
 
     private record Fixture(
