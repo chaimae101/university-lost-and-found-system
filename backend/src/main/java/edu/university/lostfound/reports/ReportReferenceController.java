@@ -2,7 +2,6 @@ package edu.university.lostfound.reports;
 
 import java.util.List;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,40 +10,30 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class ReportReferenceController {
 
-    private final JdbcTemplate jdbc;
+    private final ReferenceDataService referenceData;
 
-    public ReportReferenceController(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public ReportReferenceController(ReferenceDataService referenceData) {
+        this.referenceData = referenceData;
     }
 
     @GetMapping("/categories")
     public List<CategoryOption> categories() {
-        return jdbc.query(
-                """
-                SELECT category_id, category_code, display_name
-                FROM categories
-                WHERE active = TRUE
-                ORDER BY display_name
-                """,
-                (resultSet, rowNumber) -> new CategoryOption(
-                        resultSet.getLong("category_id"),
-                        resultSet.getString("category_code"),
-                        resultSet.getString("display_name")));
+        return referenceData.categories(true).stream()
+                .map(category -> new CategoryOption(
+                        category.categoryId(),
+                        category.code(),
+                        category.displayName()))
+                .toList();
     }
 
     @GetMapping("/locations")
     public List<LocationOption> locations() {
-        return jdbc.query(
-                """
-                SELECT location_id, location_code, display_name
-                FROM campus_locations
-                WHERE active = TRUE
-                ORDER BY display_name
-                """,
-                (resultSet, rowNumber) -> new LocationOption(
-                        resultSet.getLong("location_id"),
-                        resultSet.getString("location_code"),
-                        resultSet.getString("display_name")));
+        return referenceData.locations(true).stream()
+                .map(location -> new LocationOption(
+                        location.locationId(),
+                        location.code(),
+                        location.displayName()))
+                .toList();
     }
 
     public record CategoryOption(long categoryId, String code, String displayName) {

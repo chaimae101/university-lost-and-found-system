@@ -77,6 +77,19 @@ public class UserAccountService {
                         "Authentication is required."));
     }
 
+    @Transactional
+    public AuthUserResponse updateProfile(long userId, UpdateProfileRequest request) {
+        AuthUser current = getActiveUser(userId);
+        String displayName = request.displayName().trim();
+        if (!current.displayName().equals(displayName) && !users.updateDisplayName(userId, displayName)) {
+            throw new AuthApiException(
+                    HttpStatus.UNAUTHORIZED,
+                    "INVALID_TOKEN",
+                    "Authentication is required.");
+        }
+        return AuthUserResponse.from(getActiveUser(userId));
+    }
+
     static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }

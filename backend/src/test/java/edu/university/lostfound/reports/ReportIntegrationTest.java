@@ -69,6 +69,8 @@ class ReportIntegrationTest {
     private long categoryKeys;
     private long campusLocationId;
     private long storageLocationId;
+    private final List<Long> createdCategoryIds = new ArrayList<>();
+    private final List<Long> createdCampusLocationIds = new ArrayList<>();
 
     @BeforeEach
     void createReportActorsAndLocations() throws Exception {
@@ -177,8 +179,135 @@ class ReportIntegrationTest {
                 jdbc.update("DELETE FROM users WHERE user_id = ?", userId);
             }
         }
+        for (Long categoryId : createdCategoryIds) {
+            jdbc.update("DELETE FROM categories WHERE category_id = ?", categoryId);
+        }
+        createdCategoryIds.clear();
+        for (Long locationId : createdCampusLocationIds) {
+            jdbc.update("DELETE FROM campus_locations WHERE location_id = ?", locationId);
+        }
+        createdCampusLocationIds.clear();
         jdbc.update("DELETE FROM storage_locations WHERE storage_location_id = ?", storageLocationId);
         jdbc.update("DELETE FROM campus_locations WHERE location_id = ?", campusLocationId);
+    }
+
+    @Test
+    void administratorsCanManageReferenceDataAndUsersCanEditTheirOwnProfile() throws Exception {
+        assertEquals(403, get(reporter, "/api/v1/admin/categories").statusCode());
+        assertEquals(200, get(admin, "/api/v1/admin/categories", adminBearer).statusCode());
+
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        String categoryName = "Integration Category " + suffix;
+        String updatedCategoryName = "Updated Integration Category " + suffix;
+        HttpResponse<String> categoryCreated = postJson(
+                admin,
+                "/api/v1/admin/categories",
+                fetchCsrf(admin),
+                new CategoryRequest("it_" + suffix, categoryName, false),
+                adminBearer);
+        assertEquals(201, categoryCreated.statusCode(), categoryCreated.body());
+        CategoryResponse category = objectMapper.readValue(categoryCreated.body(), CategoryResponse.class);
+        createdCategoryIds.add(category.categoryId());
+        assertEquals("IT_" + suffix, category.code());
+        assertFalse(category.active());
+        assertFalse(get(newBrowser(), "/api/v1/categories").body().contains(categoryName));
+
+        HttpResponse<String> categoryUpdated = putJson(
+                admin,
+                "/api/v1/admin/categories/" + category.categoryId(),
+                fetchCsrf(admin),
+                new CategoryRequest("it_" + suffix, updatedCategoryName, true),
+                adminBearer);
+        assertEquals(200, categoryUpdated.statusCode(), categoryUpdated.body());
+        assertTrue(get(newBrowser(), "/api/v1/categories").body().contains(updatedCategoryName));
+        assertEquals(200, putJson(
+                admin,
+                "/api/v1/admin/categories/" + category.categoryId(),
+                fetchCsrf(admin),
+                new CategoryRequest("it_" + suffix, updatedCategoryName, true),
+                adminBearer).statusCode());
+
+        assertEquals(204, delete(
+                admin,
+                "/api/v1/admin/categories/" + category.categoryId(),
+                fetchCsrf(admin),
+                adminBearer).statusCode());
+        assertEquals(204, delete(
+                admin,
+                "/api/v1/admin/categories/" + category.categoryId(),
+                fetchCsrf(admin),
+                adminBearer).statusCode());
+        assertFalse(get(newBrowser(), "/api/v1/categories").body().contains(updatedCategoryName));
+        assertEquals(404, get(
+                admin,
+                "/api/v1/admin/categories/999999999",
+                adminBearer).statusCode());
+
+        HttpResponse<String> locationCreated = postJson(
+                admin,
+                "/api/v1/admin/locations",
+                fetchCsrf(admin),
+                new LocationRequest("it_" + suffix, "Integration Building", "Test Wing", true),
+                adminBearer);
+        assertEquals(201, locationCreated.statusCode(), locationCreated.body());
+        CampusLocationResponse location = objectMapper.readValue(
+                locationCreated.body(),
+                CampusLocationResponse.class);
+        createdCampusLocationIds.add(location.locationId());
+        assertEquals("IT_" + suffix, location.code());
+        assertEquals("Test Wing", location.buildingName());
+
+        HttpResponse<String> locationUpdated = putJson(
+                admin,
+                "/api/v1/admin/locations/" + location.locationId(),
+                fetchCsrf(admin),
+                new LocationRequest("it_" + suffix, "Updated Integration Building", null, true),
+                adminBearer);
+        assertEquals(200, locationUpdated.statusCode(), locationUpdated.body());
+        assertTrue(get(newBrowser(), "/api/v1/locations").body().contains("Updated Integration Building"));
+        assertEquals(200, putJson(
+                admin,
+                "/api/v1/admin/locations/" + location.locationId(),
+                fetchCsrf(admin),
+                new LocationRequest("it_" + suffix, "Updated Integration Building", null, true),
+                adminBearer).statusCode());
+
+        assertEquals(204, delete(
+                admin,
+                "/api/v1/admin/locations/" + location.locationId(),
+                fetchCsrf(admin),
+                adminBearer).statusCode());
+        assertEquals(204, delete(
+                admin,
+                "/api/v1/admin/locations/" + location.locationId(),
+                fetchCsrf(admin),
+                adminBearer).statusCode());
+        assertFalse(get(newBrowser(), "/api/v1/locations").body().contains("Updated Integration Building"));
+        assertEquals(404, get(admin, "/api/v1/admin/locations/999999999", adminBearer).statusCode());
+
+        HttpResponse<String> profile = get(reporter, "/api/v1/users/me");
+        assertEquals(200, profile.statusCode(), profile.body());
+        HttpResponse<String> updatedProfile = putJson(
+                reporter,
+                "/api/v1/users/me",
+                fetchCsrf(reporter),
+                new edu.university.lostfound.auth.UpdateProfileRequest("  Updated Reporter Name  "),
+                null);
+        assertEquals(200, updatedProfile.statusCode(), updatedProfile.body());
+        assertTrue(updatedProfile.body().contains("\"displayName\":\"Updated Reporter Name\""));
+        assertFalse(updatedProfile.body().contains("passwordHash"));
+        assertEquals(200, putJson(
+                reporter,
+                "/api/v1/users/me",
+                fetchCsrf(reporter),
+                new edu.university.lostfound.auth.UpdateProfileRequest("Updated Reporter Name"),
+                null).statusCode());
+        assertEquals(403, putJson(
+                reporter,
+                "/api/v1/admin/categories/" + category.categoryId(),
+                fetchCsrf(reporter),
+                new CategoryRequest("it_" + suffix, "Forbidden Update", true),
+                null).statusCode());
     }
 
     @Test
@@ -572,6 +701,10 @@ class ReportIntegrationTest {
         return browser.client().send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> get(BrowserSession browser, String path, String bearerToken) throws Exception {
+        return send(browser, "GET", path, null, null, bearerToken);
+    }
+
     private HttpResponse<String> postJson(
             BrowserSession browser,
             String path,
@@ -588,6 +721,14 @@ class ReportIntegrationTest {
             Object body,
             String bearerToken) throws Exception {
         return send(browser, "PUT", path, csrf, objectMapper.writeValueAsString(body), bearerToken);
+    }
+
+    private HttpResponse<String> delete(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            String bearerToken) throws Exception {
+        return send(browser, "DELETE", path, csrf, null, bearerToken);
     }
 
     private HttpResponse<String> patchJson(

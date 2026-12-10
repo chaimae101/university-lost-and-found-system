@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** verified database, authentication, and report/search backend modules. Claims, storage operations, remaining analytics/notifications, and frontend are still in progress.
+**Current stage:** verified database, authentication, report/search, profile, and category/location administration APIs. Claims, storage operations, remaining analytics/notifications, and frontend are still in progress.
 
 ## Planned stack
 
@@ -20,6 +20,7 @@ A university-focused web application for reporting and finding items, suggesting
 | `POST` | `/api/v1/auth/login` | Verify credentials and set a short-lived HttpOnly JWT cookie. |
 | `POST` | `/api/v1/auth/logout` | Revoke the current JWT identifier and clear the cookie. |
 | `GET` | `/api/v1/users/me` | Return the authenticated user's safe profile and roles. |
+| `PUT` | `/api/v1/users/me` | Update the authenticated user's display name. |
 | `POST` | `/api/v1/admin/bootstrap` | Create the first administrator using the one-time bootstrap secret. |
 | `GET` | `/api/v1/admin/me` | Administrator-only profile route used to verify role authorization. |
 
@@ -46,13 +47,30 @@ State-changing browser requests must send the `X-XSRF-TOKEN` header matching the
 
 Public item responses do not include private identifiers. Public search returns published reports only and excludes lost reports marked recovered.
 
+## Implemented category and location administration
+
+The following routes require the `ADMIN` role. DELETE deactivates entries instead of removing records referenced by existing reports. Public `GET /api/v1/categories` and `GET /api/v1/locations` continue to show active entries only.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/categories` | List active and inactive categories. |
+| `GET` | `/api/v1/admin/categories/{id}` | Read a category. |
+| `POST` | `/api/v1/admin/categories` | Create a category. |
+| `PUT` | `/api/v1/admin/categories/{id}` | Update a category and its active state. |
+| `DELETE` | `/api/v1/admin/categories/{id}` | Deactivate a category. |
+| `GET` | `/api/v1/admin/locations` | List active and inactive campus locations. |
+| `GET` | `/api/v1/admin/locations/{id}` | Read a campus location. |
+| `POST` | `/api/v1/admin/locations` | Create a campus location. |
+| `PUT` | `/api/v1/admin/locations/{id}` | Update a campus location and its active state. |
+| `DELETE` | `/api/v1/admin/locations/{id}` | Deactivate a campus location. |
+
 The original course materials and approved design decisions are tracked in [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md). The revised relational model and diagrams are in [`docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).
 
 ## Repository layout
 
 ```text
 frontend/                 Vue application (planned)
-backend/                  Spring Boot API (authentication and roles implemented)
+backend/                  Spring Boot API (auth, reports, and reference-data administration)
 database/
   migrations/             Flyway SQL migrations; database source of truth
   schema.sql              Generated DDL snapshot from all schema migrations
@@ -122,6 +140,6 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V6 are applied and verified on MySQL 8.4.13. The Maven suite reports 25 passing tests across database, authentication, and report modules; 12 static migration/design checks also pass.
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, one-time administrator setup, and report CRUD/search/moderation are implemented. Claims, frontend, and deployment remain in progress.
+- Flyway migrations V1–V6 are applied and verified on MySQL 8.4.13. The latest full Maven run reports 26 passing tests across database, authentication, report, profile, and reference-data modules; 12 static migration/design checks pass.
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, one-time administrator setup, report CRUD/search/moderation, profile display-name updates, and admin category/location CRUD are implemented. Claims, frontend, and deployment remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.

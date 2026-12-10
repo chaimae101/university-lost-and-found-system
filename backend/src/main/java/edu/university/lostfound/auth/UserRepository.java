@@ -86,6 +86,17 @@ public class UserRepository {
         return key.longValue();
     }
 
+    public boolean updateDisplayName(long userId, String displayName) {
+        return jdbc.update(
+                """
+                UPDATE users
+                SET display_name = ?
+                WHERE user_id = ? AND account_status = 'ACTIVE'
+                """,
+                displayName,
+                userId) == 1;
+    }
+
     public void assignRole(long userId, String roleCode, Long assignedBy) {
         int inserted = jdbc.update(
                 """
