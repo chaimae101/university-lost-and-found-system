@@ -12,12 +12,17 @@ MIGRATIONS = ROOT / "migrations"
 
 
 class MigrationContractTests(unittest.TestCase):
-    def test_schema_snapshot_matches_v1_migration(self):
-        source = (MIGRATIONS / "V1__initial_schema.sql").read_text(encoding="utf-8").rstrip()
+    def test_schema_snapshot_matches_all_ddl_migrations(self):
+        sources = [
+            path
+            for path in sorted(MIGRATIONS.glob("V*__*.sql"))
+            if not path.name.endswith("_reference_data.sql")
+        ]
+        source = "\n\n".join(path.read_text(encoding="utf-8").rstrip() for path in sources)
         snapshot = (ROOT / "schema.sql").read_text(encoding="utf-8")
         self.assertEqual(
             snapshot,
-            "-- Generated snapshot from migrations/V1__initial_schema.sql; edit the migration, then regenerate.\n\n"
+            "-- Generated schema snapshot from all DDL migrations; edit migrations, then regenerate.\n\n"
             + source
             + "\n",
         )
@@ -36,7 +41,11 @@ class MigrationContractTests(unittest.TestCase):
         names = sorted(path.name for path in MIGRATIONS.glob("V*__*.sql"))
         self.assertEqual(
             names,
-            ["V1__initial_schema.sql", "V2__reference_data.sql"],
+            [
+                "V1__initial_schema.sql",
+                "V2__reference_data.sql",
+                "V3__token_revocation.sql",
+            ],
         )
 
     def test_schema_has_required_related_tables_and_foreign_keys(self):
@@ -84,8 +93,25 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("completed_report_id", schema)
         self.assertIn("uq_handover_one_completed_per_item", schema)
 
+    def test_token_revocation_migration_stores_only_identifier_metadata(self):
+        migration = (MIGRATIONS / "V3__token_revocation.sql").read_text(encoding="utf-8")
+        for expected in (
+            "CREATE TABLE revoked_tokens",
+            "jti CHAR(36)",
+            "user_id BIGINT UNSIGNED",
+            "expires_at DATETIME",
+            "FOREIGN KEY (user_id) REFERENCES users",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotIn("token_value", migration)
+        self.assertNotIn("jwt_secret", migration.lower())
+
     def test_erd_entities_match_migration_tables(self):
-        schema = (MIGRATIONS / "V1__initial_schema.sql").read_text(encoding="utf-8")
+        schema = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted(MIGRATIONS.glob("V*__*.sql"))
+            if not path.name.endswith("_reference_data.sql")
+        )
         declared = {
             name.lower()
             for name in re.findall(r"CREATE TABLE\s+([a-z_]+)", schema, re.IGNORECASE)

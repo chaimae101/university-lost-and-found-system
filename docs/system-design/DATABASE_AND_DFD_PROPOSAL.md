@@ -60,6 +60,7 @@ The model separates account, role, category, location, report, claim, match, cus
 | `claims`, `claim_evidence`, `claim_status_history` | Claim submissions, confidential evidence references, decision actor/reason, and history. |
 | `handover_records` | Collection arrangements and attempted/completed handovers; generated unique key enforces one successful handover per found report. |
 | `notifications` | In-app notifications scoped to one recipient. |
+| `revoked_tokens` | JWT identifier (`jti`), owning user, and expiry for server-side logout/revocation. The JWT itself and signing secret are never stored. |
 | `audit_logs` | Significant administrative and workflow actions; avoid storing confidential evidence content in logs. |
 | `system_settings`, `admin_bootstrap_state` | Configurable matching weights/expiry rules and a singleton lock showing whether first-admin provisioning has completed. No secret or password is stored in the bootstrap row. |
 
@@ -71,6 +72,7 @@ The model separates account, role, category, location, report, claim, match, cus
 - Multiple matching factors, status changes, custody events, evidence files, images, and notifications are child rows, not comma-separated lists or repeated columns.
 - A score is an immutable result for a particular algorithm version; its individual factors are normalized into `match_factors`. A later algorithm run creates a new versioned result instead of rewriting history.
 - Uploaded file bytes live in object storage. The relational tables hold metadata and opaque object keys.
+- Logout stores only a random JWT identifier and expiry in `revoked_tokens`; it does not persist bearer tokens or signing keys.
 - Histories are append-only for normal workflows. Archive is a retained state, not permanent deletion.
 
 ## 4. ER diagram proposal
@@ -245,6 +247,12 @@ erDiagram
         bigint resource_id
         datetime occurred_at
     }
+    REVOKED_TOKENS {
+        char jti PK
+        bigint user_id FK
+        datetime expires_at
+        datetime revoked_at
+    }
     SYSTEM_SETTINGS {
         varchar setting_key PK
         varchar setting_value
@@ -286,6 +294,7 @@ erDiagram
     CLAIMS o|--o{ HANDOVER_RECORDS : authorizes
     USERS ||--o{ NOTIFICATIONS : receives
     USERS ||--o{ AUDIT_LOGS : acts
+    USERS ||--o{ REVOKED_TOKENS : revokes
     USERS o|--o{ SYSTEM_SETTINGS : updates
     USERS o|--o{ ADMIN_BOOTSTRAP_STATE : provisions
 ```
@@ -301,6 +310,26 @@ The Level 0 context diagram has no internal stores, so its external actors and f
 - **Level 2C:** Replace the F09 write to D2 with a write to D8. Add F49 read from D8 to Process 3.0. D2 provides report candidates; D3 provides the found-item availability state needed for filtering; neither store contains generated match rows.
 - **Level 2E:** Process 5.0 receives F50 from report management and F19 staff deposits/updates. D3 contains found-item availability, storage arrangement, custodian, custody events, and handover records. The latest custody event determines current location/custodian.
 - **Level 2D:** D4 remains the claim/evidence store; claim status is separate from found-item state and physical handover.
+- **Account/authentication views:** D1 includes password hashes, role assignments, and revoked JWT identifiers. Logout validates the presented token and records only its `jti`/expiry; protected requests reject revoked identifiers.
+
+### Authentication/logout data flow
+
+```mermaid
+flowchart LR
+    User[Guest / Registered User] -->|registration details or credentials| Auth[1.0 Account and Authentication]
+    Auth -->|lookup/create account and role records| D1[(D1 User, Role and Revocation Records)]
+    D1 -->|password hash, account status, assigned roles| Auth
+    Auth -->|short-lived signed JWT in HttpOnly cookie| User
+    User -->|logout request with JWT cookie| Logout[1.2 Validate and revoke token]
+    Logout -->|store jti, user and expiry only| Revoked[(D1 Revoked Token Records)]
+    Revoked -->|revocation state| Logout
+    Logout -->|clear cookie and logout result| User
+    Protected[Protected API request] -->|JWT cookie or bearer header| Validate[Validate JWT and roles]
+    Validate -->|check jti revocation| Revoked
+    Validate -->|authorized principal or 401/403| Protected
+```
+
+The cookie is `HttpOnly`, scoped to the API path, and short-lived. Since browsers attach cookies automatically, state-changing requests require a CSRF token. Local Compose disables TLS only on the isolated development network; deployed configuration must enable certificate/hostname verification.
 
 ### Revised Level 1 store and process view
 

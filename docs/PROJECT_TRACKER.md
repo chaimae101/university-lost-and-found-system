@@ -1,9 +1,9 @@
 # University Lost and Found Management System — Project Tracker
 
-**Status:** Foundation database verification is complete on a clean MySQL 8.4 schema. The next proposed phase is backend feature implementation; no business workflows are implemented yet.
+**Status:** Database foundation and authentication/user-role flows are implemented and integration-tested. Report CRUD/search is the next backend module.
 **Audit source:** `C:\Users\chaim\OneDrive\Desktop\software.zip`
 **Project root:** `university-lost-and-found-system/` (created for this audit; separate from the unrelated thesis files in the workspace root)
-**Last reviewed:** 2026-12-09
+**Last reviewed:** 2026-12-10
 
 This tracker records what the supplied course material actually requires, what the archive currently contains, and a proposed design for approval. “Not started” means there is no verified implementation yet; it does not mean a requirement has been waived.
 
@@ -25,11 +25,11 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 |---|---|
 | Requirements | A substantial preliminary scope exists in the progress report and this tracker. A final SRS is not present. |
 | Diagrams | Use-case and DFD diagrams exist. No ERD, relational schema, architecture diagram, API specification, or UI wireframes were supplied. |
-| Database | Flyway V1 and V2 applied successfully to fresh schema `lost_found_clean_verification` on MySQL 8.4.13. It contains 26 application tables, 42 foreign-key relationships, 85 indexes (14 non-primary unique), 20 CHECK constraints, Flyway history, and expected reference rows. |
-| Application | Minimal Spring Boot JDBC/Flyway foundation connects to MySQL. No lost-and-found business API workflows or frontend are implemented. |
-| Tests | Eight static migration-contract tests, Compose validation, and seven Spring/MySQL integration tests pass on the clean verification schema. |
-| Git | The unrelated workspace root is not a Git repository. The isolated project repository is on `main` with `origin`; foundation commit `b7a9c2c` is local only. The nested Sokoban repository is unrelated and is not reused. |
-| GitHub | `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`) and verified as `chaimae101`; HTTPS is active. The private repo is under that account. No files have been pushed. |
+| Database | Flyway V1–V3 applied successfully to fresh schema `lost_found_clean_verification` on MySQL 8.4.13. It contains 27 application tables, 43 foreign-key relationships, 88 indexes, 21 CHECK constraints, Flyway history, and expected reference rows. |
+| Application | Spring Boot registration/login/logout, BCrypt/JWT, CSRF, role authorization, token revocation, current-user routes, and one-time administrator bootstrap are implemented and tested. Local API starts on loopback; report/search and frontend modules remain. |
+| Tests | Nine static migration/design checks and 21 Maven tests pass (7 database foundation, 8 authentication integration, 6 authentication unit). |
+| Git | The unrelated workspace root is not a Git repository. The isolated project repository is on `main` with `origin`; the three foundation commits are pushed. Authentication changes are tested in the local working tree for the next milestone commit/push. The nested Sokoban repository is unrelated and is not reused. |
+| GitHub | `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`) and verified as `chaimae101`; HTTPS is active. The repository is private under that account. Foundation pushed; current auth work is local. |
 | Build/database tools | Node 24 and Docker CLI are installed. Active `JAVA_HOME` is Java 8, though JDK 26 is also installed. Maven is not installed. Docker Desktop is running. A separate local MySQL already occupied port 3306; the project container uses port 3307 and its own named volume. |
 | Project files | The workspace root contains unrelated thesis and cloud-computing work. This tracker is placed in a new, separate project folder; those files were not moved or changed. |
 
@@ -59,9 +59,10 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 - **Database:** MySQL/InnoDB is approved and selected. The teacher allows MySQL and PostgreSQL; no required capability here depends on PostgreSQL.
 - **Match persistence:** D8 is the dedicated match-suggestion store; F09 writes there and F49 reads stored suggestions.
 - **Status ownership:** report publication, lost-item recovery, found-item availability, claim review, and physical custody each have separate state/history.
-- **Initial administrator:** the README will meet the initial-admin setup requirement through secure, per-install, one-time credential provisioning, not a reusable public password.
+- **Initial administrator:** README documents the tested `/api/v1/admin/bootstrap` flow; setup uses a per-install secret and chosen password, not a reusable public credential.
+- **Authentication:** browser clients use a short-lived JWT in an HttpOnly, SameSite cookie plus CSRF protection; logout revokes the token identifier in MySQL. Production must enable Secure cookies and verified TLS.
 - **Bonus scope:** secure uploads, database-backed charts, authenticated WebSocket notifications, responsive layouts, and cloud deployment with an externally verified public URL all remain in scope.
-- **GitHub:** the requested owner is `chaimae101`; the private repository is created and verified under that account. First push remains gated on staged-file review and user approval.
+- **GitHub:** the requested owner is `chaimae101`; the private repository is created and verified under that account. Foundation commits are pushed; later commits are pushed after tests.
 
 ## 2. Teacher requirement traceability
 
@@ -71,25 +72,25 @@ Source is the teacher’s presentation unless marked “project baseline” (the
 |---|---|---|---|---|
 | T-01 | **Mandatory:** separate frontend and backend; REST communication; no server-rendered templates (slides 2, 5) | Vue single-page frontend calling a versioned JSON REST API | Architecture diagram; browser network/API tests | Not started |
 | T-02 | **Mandatory:** approved/recommended stack choices (slide 5) | Approved: Vue 3 Composition API + TypeScript; Spring Boot + Java; MySQL | Build/version checks; setup documentation | Approved |
-| T-03 | **Mandatory:** registration, login, logout; JWT and BCrypt (slides 5–6) | Auth module; BCrypt password encoder; expiring JWT in secure cookie; server-side logout/revocation strategy | Auth unit/API tests; no plaintext/hash in responses | Not started |
-| T-04 | **Mandatory:** at least two roles (slide 6) | Extensible user-role mapping: user, staff, admin | Role-protected API tests for allowed and denied actions | Not started |
+| T-03 | **Mandatory:** registration, login, logout; JWT and BCrypt (slides 5–6) | Auth module; BCrypt password encoder; expiring JWT in HttpOnly cookie; CSRF; token revocation | Integration tests; no plaintext/hash/token in response body | Implemented and integration-tested |
+| T-04 | **Mandatory:** at least two roles (slide 6) | Extensible user-role mapping: user, staff, admin | Role-protected API tests for allowed and denied actions | Implemented and integration-tested |
 | T-05 | **Mandatory:** at least three business modules with full CRUD (slide 6) | Reports, user/profile administration, categories/configuration; scoped update/archive rules | CRUD endpoint and UI tests per module | Not started |
 | T-06 | **Mandatory:** at least 12 documented REST endpoints (slides 6, 8) | OpenAPI plus API table; proposed API list in §5 | OpenAPI validation; endpoint test results | Not started |
 | T-07 | **Mandatory:** complete UI navigation, forms, and error handling (slides 6, 8) | Public browse, report/claim journeys, user area, staff/admin workflows | End-to-end test report and screenshots | Not started |
-| T-08 | **Mandatory:** SQL DB, 3NF, at least 5 related tables, enforced foreign keys (slides 5–6) | MySQL/InnoDB, normalized schema, migrations and referential constraints | DDL review, migration test, ERD/schema comparison | Verified on MySQL 8.4.13 |
+| T-08 | **Mandatory:** SQL DB, 3NF, at least 5 related tables, enforced foreign keys (slides 5–6) | MySQL/InnoDB, normalized schema, migrations and referential constraints | DDL review, migration test, ERD/schema comparison | Verified on MySQL 8.4.13; V3 adds token revocation |
 | T-09 | **Mandatory:** search or filter in a module (slide 6) | Combined lost/found search with category, place, date, and status filters | API and UI tests including combined filters and pagination | Not started |
-| T-10 | **Mandatory:** JWT-protected routes, no plaintext passwords (slide 6) | Backend authorization, password hashing, safe errors, privacy controls | Security/authorization tests and code review | Not started |
+| T-10 | **Mandatory:** JWT-protected routes, no plaintext passwords (slide 6) | Backend authorization, password hashing, safe errors, privacy controls | Security/authorization tests and code review | Auth routes and role restrictions tested |
 | T-11 | **Mandatory:** meaningful names, no dead code, comments where useful (slide 6) | Small modules, linting, review, comments on non-obvious rules | Review checklist and lint/test output | Not started |
 | T-12 | **Mandatory:** correct 4xx/5xx error handling (slide 6) | Consistent API error format and centralized exception mapping | Invalid-input, forbidden, missing-resource, and server-error tests | Not started |
 | T-13 | **Mandatory:** frontend loading states and graceful errors (slide 6) | Reusable loading, retry, empty, success, and error states | Browser workflow tests/screenshots | Not started |
 | T-14 | **Mandatory:** usable responsive UI at 1280px minimum desktop width (slide 6) | Responsive layout tested at 1280px and smaller breakpoints | Browser checks at 1280, tablet, and phone widths | Not started |
-| T-15 | **Mandatory:** at least 15 functional cases and 5 unit tests (slides 6, 8) | Traceable functional suite plus unit tests for business rules | Honest pass/fail report with actual output and evidence | Not started |
+| T-15 | **Mandatory:** at least 15 functional cases and 5 unit tests (slides 6, 8) | Traceable application workflow suite plus unit tests for business rules | Honest pass/fail report with actual output and evidence | Six auth unit tests and eight auth integration cases pass; ≥15 application functional cases remain in progress |
 | T-16 | **Mandatory:** at least 20 meaningful commits; both partners contribute (slides 5–6, 8) | Genuine milestone commits; both students’ real work represented | `git log`, contribution review, remote history | Not started |
 | T-17 | **Mandatory deliverable:** SRS, including overview, roles, functional/nonfunctional requirements, ≥3 use cases, glossary (slide 7) | `docs/SRS/` in English; refine supplied baseline and cite source diagrams | SRS review against rubric; final ZIP | Not started |
 | T-18 | **Mandatory deliverable:** design report with 3-tier diagram, ERD, API table, ≥5 wireframes (slide 7) | `docs/system-design/`; diagrams must match implementation | Document/schema/API/UI consistency review | Not started |
 | T-19 | **Mandatory deliverable:** test report with plan, ≥15 functional cases, unit results, bug severity/fix status (slide 7) | `docs/testing/` with unedited results and evidence | Compare report to executed tests and bug log | Not started |
 | T-20 | **Mandatory deliverable:** English presentation, demo screenshots, architecture, challenges, team contributions (slides 7, 9–10) | Presentation prepared after the application works; live 10-minute demo + Q&A | Rehearsal checklist; both students explain the full system | Not started |
-| T-21 | **Mandatory deliverable:** README, full source, `frontend/`, `backend/`, `database/schema.sql`, setup and initial admin guidance (slide 7) | Root README, example environment file, setup/migration guide | Fresh-clone setup rehearsal; no secret/default password committed | Not started |
+| T-21 | **Mandatory deliverable:** README, full source, `frontend/`, `backend/`, `database/schema.sql`, setup and initial admin guidance (slide 7) | Root README, example environment file, setup/migration guide | Fresh-clone setup rehearsal; no secret/default password committed | README covers tested one-time bootstrap flow; remaining docs pending |
 | T-22 | **Mandatory process:** follow requirements → design → development → testing → presentation; build DB → backend → frontend (slides 3, 11) | Incremental phase gates; agree API contract before frontend integration | Phase approvals and milestone evidence | Not started |
 | T-23 | **Mandatory academic practice:** topic uniqueness; English documents/defense; honest AI/open-source use; both students understand system (slides 4, 10–11) | Topic T-13 proposed; explainable implementation; cite reused code/assets; record genuine contributions | Instructor/topic confirmation; Q&A preparation; README citations | Awaiting confirmation |
 | B-01 | **Bonus (+5):** public cloud deployment (slides 5, 8; student brief) | Deploy frontend, API, persistent MySQL and persistent object storage; HTTPS/configured CORS | Verify public URL and live signup/report/search/claim/upload flows | In scope; not started |
@@ -100,12 +101,12 @@ Source is the teacher’s presentation unless marked “project baseline” (the
 
 The brief’s additional scope (claims/evidence privacy, rule-based matching, status history, notifications, safekeeping, handover, audit, analytics, expiry/archive) is captured in the proposed design below. These are project goals, not items claimed to have been explicitly listed in every teacher slide.
 
-## 3. Decisions needed before implementation
+## 3. Outstanding coordination items
 
-1. Database verification is complete against the approved model on a clean MySQL 8.4.13 schema.
-2. Confirm topic T-13 is available/approved and provide both student names/IDs and the partner’s role.
-3. Repository name and local directory are confirmed: `university-lost-and-found-system` at `C:\Users\chaim\OneDrive\Documents\Default Project\university-lost-and-found-system`. The empty private remote is `https://github.com/chaimae101/university-lost-and-found-system.git`; ownership and visibility are verified. No files have been pushed.
-4. Confirm the cloud account/provider and budget when deployment is planned. Cloud deployment and a verified public URL remain required project goals; neither is claimed yet.
+- Confirm T-13 topic availability and team/student ID details when available; these do not block implementation.
+- Provide the partner's GitHub username before collaborator access is needed; do not invite anyone until then.
+- Choose a cloud account/provider and review exposed resources before deployment. Cloud deployment remains in scope but is not authorized yet.
+- Repository: `university-lost-and-found-system` at `C:\Users\chaim\OneDrive\Documents\Default Project\university-lost-and-found-system`; private remote `https://github.com/chaimae101/university-lost-and-found-system.git` is verified under `chaimae101`.
 
 ## 4. Proposed architecture and project layout
 
@@ -118,7 +119,7 @@ The brief’s additional scope (claims/evidence privacy, rule-based matching, st
 - **Files:** local-only storage for development; S3-compatible object storage for production. The database stores metadata, not image binaries.
 - **Testing:** JUnit 5/Spring test support and a frontend test runner plus documented end-to-end/API scenarios.
 
-The frontend, backend, and visual direction are approved. MySQL is recommended in response to the student's preference; the revised database proposal awaits review.
+The frontend, backend, visual direction, MySQL/InnoDB schema, and revised data-flow design are approved and implemented at the foundation level.
 
 ### PostgreSQL versus MySQL
 
@@ -258,8 +259,8 @@ The approved foundation is verified. Continue with the backend incrementally; do
 |---|---|---|
 | 1 — Requirements | Confirm topic/team, finish SRS, use cases, requirements matrix, policy assumptions | In progress: audit only |
 | 2 — Design | Approve MySQL/schema/DFDs/API; ERD, 3NF review, architecture, ≥5 wireframes, state transitions, threat/privacy review | Revised design ready for approval |
-| 3 — Database | MySQL/InnoDB migrations, constraints, seed/config data, schema setup docs | **Verified:** clean MySQL 8.4.13 migration, metadata/seed/constraint tests, handover uniqueness/concurrency and rollback tests |
-| 4 — Backend | Auth/RBAC, reports/search, matching, claims/evidence, storage/handovers, notifications, analytics/audit, OpenAPI | Foundation JDBC/Flyway connection smoke passes; business API modules not started |
+| 3 — Database | MySQL/InnoDB migrations, constraints, seed/config data, schema setup docs | **Verified:** V1–V3, metadata/seeds, handover concurrency/uniqueness and rollback on MySQL 8.4.13 |
+| 4 — Backend | Auth/RBAC, reports/search, matching, claims/evidence, storage/handovers, notifications, analytics/audit, OpenAPI | **Auth/RBAC complete and tested:** registration/login/logout, BCrypt/JWT, CSRF, user/admin roles, bootstrap, revocation; report CRUD/search next |
 | 5 — Frontend | Approved visual design, pages, API integration, responsive/accessibility/loading/error states | Not started |
 | 6 — Integration | Run full user-to-handover workflow; verify authorization, privacy, DB history and real-time fallback | Not started |
 | 7 — Testing | ≥15 honest functional cases, ≥5 meaningful unit tests, integration tests, bug log and screenshots | Not started |
@@ -272,7 +273,7 @@ The approved foundation is verified. Continue with the backend incrementally; do
 **Requirements and design**
 
 - [ ] Confirm T-13 topic availability, team identities, student IDs, and real contribution split.
-- [ ] Approve the revised MySQL/InnoDB model and D8/F50/F52 DFD changes.
+- [x] Approve the revised MySQL/InnoDB model and D8/F50/F52 DFD changes.
 - [ ] Complete the English SRS and at least three detailed use cases.
 - [ ] Complete the API contract/OpenAPI, 3-tier architecture, ERD/3NF notes, and at least five wireframes.
 - [ ] Define configurable storage, matching, expiry, affiliation-verification, and administrator bootstrap settings.
@@ -281,7 +282,7 @@ The approved foundation is verified. Continue with the backend incrementally; do
 
 - [x] Apply and verify MySQL migrations, reference seeds, FKs, indexes, unique constraints, and generated handover uniqueness on a clean schema.
 - [ ] Implement application-level archival/expiry transitions and retention workflow.
-- [ ] Implement registration/login/logout, BCrypt/JWT, secure one-time initial-admin provisioning, and role authorization.
+- [x] Implement registration/login/logout, BCrypt/JWT, secure one-time initial-admin provisioning, CSRF, token revocation, and role authorization.
 - [ ] Implement report CRUD, moderation, combined search/filter/pagination, and state-transition histories.
 - [ ] Implement explainable rule-based matching using D8, versioned factors, and user-specific dismissals.
 - [ ] Implement claims, private evidence, review decisions, notifications, custody events, and single-completed-handover enforcement.
@@ -294,12 +295,14 @@ The approved foundation is verified. Continue with the backend incrementally; do
 - [ ] Validate file uploads and private-evidence access; use durable object storage in production.
 - [ ] Connect responsive charts to real backend/database statistics.
 - [ ] Verify desktop, 1280px, tablet, and phone layouts; test keyboard and error/loading/empty states.
-- [ ] Run and record at least 15 functional tests and 5 meaningful unit tests; report real results and bugs.
+- [ ] Complete ≥15 functional test cases across all application modules; report actual results and bugs.
+- [x] Add and run at least 5 meaningful unit tests (6 authentication unit tests currently pass).
 - [ ] Deploy frontend, API, persistent MySQL, and persistent file storage; obtain and externally verify the public HTTPS URL.
 - [ ] Finish README, SRS, design/test reports, screenshots, presentation, source ZIP, and live-demo rehearsal.
-- [x] Create and verify the private repository under `chaimae101`; no source has been pushed.
+- [x] Create and verify the private repository under `chaimae101`; foundation commits are pushed.
 - [ ] Invite the partner only after the user provides their GitHub username.
-- [ ] Before each push, review intended files/diff and scan for `.env`, secrets, credentials, private evidence, and unintended data; obtain approval before the first push.
+- [x] Review intended files/diff and scan for `.env`, secrets, credentials, private evidence, and unintended data before the first push.
+- [ ] Continue reviewing each milestone diff and scanning for secrets before pushes.
 - [ ] Maintain 20+ authentic, tested milestone commits with genuine contributions from both students.
 
 ### Initial functional-test plan (not executed)
@@ -310,24 +313,27 @@ At least five unit tests should exercise password/validation rules, match score 
 
 ### Tests executed for this milestone
 
-- `python -m unittest database.test_migrations -v` — **8 passed** on the latest run. Static checks also confirm ERD table names match DDL and revised DFD store/flow references are present.
+- `python -m unittest database.test_migrations -v` — **9 passed** on the latest run. Static checks confirm all DDL migrations match the ERD and revised DFD flow references are present.
 - `docker compose config --quiet` — **passed** with local validation-only environment values.
-- `docker compose --profile migration run --rm migrate` against fresh schema `lost_found_clean_verification` — **passed**. Flyway applied V1 and V2; output confirmed both migrations completed and schema version 2.
+- `docker compose --profile migration run --rm migrate` — **passed** on MySQL 8.4.13. V1–V3 are applied on `lost_found`; the clean verification schema advanced from V2 to V3.
 - The earlier Flyway runner logged MySQL RSA public-key retrieval retries. Local Docker JDBC URLs now allow public-key retrieval only on the isolated development network; the clean-schema migration run then completed successfully. Production must override this with TLS certificate/hostname verification.
-- MySQL version — **8.4.13**. Clean schema contains 26 application tables, 42 foreign-key relationships, 85 indexes (14 non-primary unique), and 20 CHECK constraints, plus `flyway_schema_history`. Reference counts are roles 3, categories 6, storage arrangements 3, match factor types 5, settings 8, and no seeded user accounts.
-- `docker compose --profile test run --rm -e DB_URL=<clean-schema JDBC URL> backend-test` — final run **7 passed, 0 failed, 0 errors**. It verified the Spring datasource/Flyway connection, migration history, table/index/FK metadata, reference data, FK/CHECK/unique rejection, one completed handover under duplicate and concurrent attempts, and transaction rollback.
+- MySQL version — **8.4.13**. Clean schema contains 27 application tables, 43 foreign-key relationships, 88 indexes (14 non-primary unique), and 21 CHECK constraints, plus `flyway_schema_history`. Reference counts: roles 3, categories 6, storage arrangements 3, match factor types 5, settings 8, no seeded accounts.
+- `docker compose --profile test run --rm -e DB_URL=<clean-schema JDBC URL> backend-test` — **21 passed, 0 failed, 0 errors** (7 database foundation, 8 auth integration, 6 auth unit). Tests verify application connectivity, migration validation, registration/validation, BCrypt storage, generic login errors, HttpOnly cookie issuance, CSRF enforcement, JWT signature/expiry rejection and logout revocation, USER/ADMIN access, one-time bootstrap including concurrent attempts, SQL constraints, and transaction rollback.
+- Local Compose smoke check — `GET http://127.0.0.1:8080/api/v1/auth/csrf` returned **204**; the backend is bound to loopback only and Flyway validated all three migrations at startup.
+- Post-test cleanup query — **0 users, 0 revoked-token rows, 0 completed bootstrap states, and 0 bootstrap audit rows** remain in the verification schema.
 - First Spring/MySQL run had **1 test assertion failure** because Spring translated MySQL CHECK error 3819 to `UncategorizedSQLException`, not `DataIntegrityViolationException`. The assertion was corrected to verify MySQL error 3819; the complete suite was rerun and passed 7/7.
+- Auth development had initial compile/context setup failures; imports, dependency configuration, and the explicit BCrypt encoder were corrected before the final 21/21 run.
 
 ## 8. Git, GitHub, and submission plan
 
-- Git is installed; the verified foundation milestone is committed locally as `b7a9c2c` (`feat(database): add verified MySQL foundation and tests`) on `main`, with `origin` configured. No files have been pushed.
+- Git is installed; foundation commits `b7a9c2c`, `26db0dd`, and `b333ad5` are pushed to `origin/main`. Auth changes are tested locally and will be committed/pushed as the next milestone.
 - The requested owner is the user's personal account, [`chaimae101`](https://github.com/chaimae101). `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`); invoking it by full path confirmed the active account and HTTPS protocol.
-- Created and verified the **private** repository `https://github.com/chaimae101/university-lost-and-found-system`. It belongs to `chaimae101`; no source files have been pushed.
-- The proposed project directory and initial file list were shown before creation. Keep all pushes behind the separate first-push file/diff/secrets review and user approval. Never make the repository public or force-push without approval.
-- Candidate initial upload is limited to `.env.example`, `.gitattributes`, `.gitignore`, `README.md`, `compose.yaml`, `backend/pom.xml`, `backend/src/main/java/edu/university/lostfound/LostAndFoundApplication.java`, `backend/src/main/resources/application.yml`, `backend/src/test/java/edu/university/lostfound/DatabaseFoundationTest.java`, `database/README.md`, both `database/migrations/` SQL files, `database/schema.sql`, `database/seed.sql`, `database/sync_snapshots.py`, `database/test_migrations.py`, `docs/PROJECT_TRACKER.md`, and `docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`. Reconfirm the staged list before pushing.
-- The final staged-file scan found no `.env`, private evidence, dependencies/build output, common GitHub/cloud key, or private-key pattern. `.env` and `backend/target/` are excluded by `.gitignore`. Scan results and the exact file list must be shown again before the first push for user approval.
+- Created and verified the **private** repository `https://github.com/chaimae101/university-lost-and-found-system`. It belongs to `chaimae101`; the three foundation commits are pushed.
+- The project directory and initial file list were reviewed before creation. Continue reviewing diffs and secret scans before every push. Never make the repository public or force-push without approval.
+- The foundation push contained the reviewed project docs, SQL migrations/snapshots, Compose configuration, and DB verification harness. Authentication files are part of the current unpushed milestone.
+- The foundation push scan found no `.env`, private evidence, dependencies/build output, common GitHub/cloud key, or private-key pattern. `.env` and `backend/target/` are excluded by `.gitignore`; repeat the scan for the auth milestone.
 - Once the partner's GitHub username is provided, invite that account as a collaborator on the private repository; do not guess the username or grant access to another account.
-- Before the first push, show the exact committed file list, clean Git status, and secret-scan result; push only after the user approves that review.
+- Before each milestone push, review the exact committed file list, clean Git status, and secret-scan result; push completed and tested work.
 - Use `main` for stable releases and feature branches (optionally `develop` if both students can maintain it). Commit real, reviewed milestones only; push only completed, tested changes.
 - Keep secrets and `.env` files out of Git; commit `.env.example`, migrations, tests, diagrams, and documentation.
 - Build toward 20+ meaningful commits through actual work (requirements/design, schema, auth, report CRUD, search, uploads, matching, claims, custody/handover, notifications/WebSocket, analytics, UI, tests, docs, deployment). Do not manufacture history or student contributions.
@@ -348,10 +354,10 @@ At least five unit tests should exercise password/validation rules, match score 
 | Java/Maven versions are not ready for host builds | Java 8 is the active `JAVA_HOME`, JDK 26 is also installed, and Maven is absent. The isolated verification runner uses a Maven/Java 21 container; add a reproducible local Maven Wrapper before backend development grows. |
 | Partner's GitHub username is not yet provided | Do not invite a collaborator until the user supplies and confirms the username. |
 | Cloud account/provider and budget are unknown | Decide before deployment; do not expose a public service until the user approves the deployment and reviews what will be exposed. |
-| Teacher’s “default admin credentials” wording | README will include explicit initial administrator creation/setup instructions and explain where the operator sets the first credentials. Provisioning is one-time, password is chosen privately and BCrypt-hashed, setup secret is not committed, and no reusable default password is published. |
+| Teacher’s “default admin credentials” wording | README documents the tested one-time bootstrap endpoint. The operator chooses the first password; it is BCrypt-hashed, the bootstrap secret is never committed, and no reusable default password is published. |
 | Existing diagrams had unresolved store/status boundaries | Revised D8 match-store, state ownership matrix, and Mermaid DFD/ERD proposals are in `docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`; original supplied archive is preserved unchanged. |
 | AI assistance is allowed only as help; students must understand the work | Keep scope explainable, review generated code together, cite external code/assets, rehearse Q&A. |
 
-## 10. Approval gate
+## 10. Current delivery status
 
-The database foundation is verified. No lost-and-found business workflows, frontend, cloud deployment, or public release have been implemented. The next proposed phase is backend feature work, beginning with secure account registration/authentication and role authorization, followed by report CRUD/search. The private remote remains empty until the user approves the reviewed first push.
+The database and authentication/user-role foundations are implemented and tested. The next backend phase is report CRUD, moderation, combined search/filter, and lifecycle history, with integration tests before moving to claims and handover. Frontend and bonus features remain in scope. No public deployment has been made.
