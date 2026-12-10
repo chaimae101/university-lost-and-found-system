@@ -1,4 +1,4 @@
--- Generated snapshot from migrations/V1__initial_schema.sql; edit the migration, then regenerate.
+-- Generated schema snapshot from all DDL migrations; edit migrations, then regenerate.
 
 -- University Lost and Found Management System
 -- MySQL 8.4 / InnoDB. All application timestamps are stored as UTC.
@@ -458,4 +458,20 @@ CREATE TABLE admin_bootstrap_state (
     CONSTRAINT chk_admin_bootstrap_singleton CHECK (singleton_id = 1),
     CONSTRAINT fk_admin_bootstrap_user
         FOREIGN KEY (completed_by) REFERENCES users (user_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+-- Store revoked token identifiers (never the token itself) until each JWT expires.
+
+CREATE TABLE revoked_tokens (
+    jti CHAR(36) NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    revoked_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (jti),
+    KEY ix_revoked_tokens_user (user_id, revoked_at),
+    KEY ix_revoked_tokens_expiry (expires_at),
+    CONSTRAINT fk_revoked_tokens_user
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE RESTRICT,
+    CONSTRAINT chk_revoked_token_expiry
+        CHECK (expires_at > revoked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

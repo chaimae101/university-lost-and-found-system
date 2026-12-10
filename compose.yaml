@@ -44,6 +44,39 @@ services:
       DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
       DB_USERNAME: ${MYSQL_USER:-lost_found_app}
       DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      BOOTSTRAP_ADMIN_SECRET: ${BOOTSTRAP_ADMIN_SECRET:?Set BOOTSTRAP_ADMIN_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-https://lost-found.local}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-Strict}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    volumes:
+      - ./backend:/workspace/backend
+      - ./database/migrations:/workspace/database/migrations:ro
+      - maven_cache:/root/.m2
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  backend:
+    image: maven:3.9.12-eclipse-temurin-21
+    profiles: ["app"]
+    working_dir: /workspace/backend
+    command: ["mvn", "--batch-mode", "spring-boot:run"]
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
+      DB_USERNAME: ${MYSQL_USER:-lost_found_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      BOOTSTRAP_ADMIN_SECRET: ${BOOTSTRAP_ADMIN_SECRET:?Set BOOTSTRAP_ADMIN_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-https://lost-found.local}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-Strict}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
     volumes:
       - ./backend:/workspace/backend
       - ./database/migrations:/workspace/database/migrations:ro

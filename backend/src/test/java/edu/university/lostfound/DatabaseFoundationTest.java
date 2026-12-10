@@ -51,6 +51,8 @@ class DatabaseFoundationTest {
             return;
         }
         jdbc.update("DELETE FROM handover_records WHERE found_report_id = ?", fixture.reportId());
+        jdbc.update("DELETE FROM revoked_tokens WHERE user_id IN (?, ?)",
+                fixture.reporterId(), fixture.claimantId());
         jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", fixture.claimId());
         jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", fixture.claimId());
         jdbc.update("DELETE FROM claims WHERE claim_id = ?", fixture.claimId());
@@ -67,7 +69,7 @@ class DatabaseFoundationTest {
     }
 
     @Test
-    void applicationConnectsToMySqlAndFlywayAppliedBothMigrations() {
+    void applicationConnectsToMySqlAndFlywayAppliedAllMigrations() {
         String version = jdbc.queryForObject("SELECT VERSION()", String.class);
         assertNotNull(version);
         assertTrue(version.startsWith("8.4."), "Expected MySQL 8.4, got " + version);
@@ -75,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(2, applied);
+        assertEquals(3, applied);
     }
 
     @Test
@@ -89,7 +91,7 @@ class DatabaseFoundationTest {
                   AND table_name <> 'flyway_schema_history'
                 """,
                 Integer.class);
-        assertEquals(26, applicationTables);
+        assertEquals(27, applicationTables);
 
         Integer foreignKeys = jdbc.queryForObject(
                 """
@@ -104,6 +106,7 @@ class DatabaseFoundationTest {
         assertIndexExists("handover_records", "uq_handover_one_completed_per_item", "BTREE");
         assertIndexExists("item_reports", "ft_reports_public_text", "FULLTEXT");
         assertIndexExists("item_reports", "ix_reports_public_search", "BTREE");
+        assertIndexExists("revoked_tokens", "ix_revoked_tokens_expiry", "BTREE");
     }
 
     @Test

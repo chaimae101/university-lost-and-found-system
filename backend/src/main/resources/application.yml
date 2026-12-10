@@ -17,6 +17,24 @@ spring:
     init:
       mode: never
 
+app:
+  jwt:
+    secret-base64: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:https://lost-found.local}
+    access-ttl: ${JWT_ACCESS_TTL:PT15M}
+  security:
+    access-cookie-name: LF_ACCESS
+    cookie-secure: ${COOKIE_SECURE:false}
+    cookie-same-site: ${COOKIE_SAME_SITE:Strict}
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  bootstrap:
+    secret: ${BOOTSTRAP_ADMIN_SECRET:}
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+
 logging:
   level:
     org.flywaydb: INFO
