@@ -156,7 +156,9 @@ public class SecurityConfiguration {
                                 "/api/v1/items",
                                 "/api/v1/items/**",
                                 "/api/v1/categories",
-                                "/api/v1/locations").permitAll()
+                                "/api/v1/locations",
+                                "/api/v1/storage-arrangements",
+                                "/api/v1/storage-locations").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",

@@ -83,4 +83,35 @@ public class AdminReferenceDataController {
         referenceData.deleteLocation(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/storage-locations")
+    public List<StorageLocationResponse> storageLocations() {
+        return referenceData.storageLocations(false);
+    }
+
+    @GetMapping("/storage-locations/{id}")
+    public StorageLocationResponse storageLocation(@PathVariable long id) {
+        return referenceData.storageLocation(id);
+    }
+
+    @PostMapping("/storage-locations")
+    public ResponseEntity<StorageLocationResponse> createStorageLocation(
+            @Valid @RequestBody StorageLocationRequest request) {
+        StorageLocationResponse created = referenceData.createStorageLocation(request);
+        return ResponseEntity.created(URI.create("/api/v1/admin/storage-locations/" + created.storageLocationId()))
+                .body(created);
+    }
+
+    @PutMapping("/storage-locations/{id}")
+    public StorageLocationResponse updateStorageLocation(
+            @PathVariable long id,
+            @Valid @RequestBody StorageLocationRequest request) {
+        return referenceData.updateStorageLocation(id, request);
+    }
+
+    @DeleteMapping("/storage-locations/{id}")
+    public ResponseEntity<Void> deleteStorageLocation(@PathVariable long id) {
+        referenceData.deleteStorageLocation(id);
+        return ResponseEntity.noContent().build();
+    }
 }

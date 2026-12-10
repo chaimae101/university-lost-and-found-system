@@ -77,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(6, applied);
+        assertEquals(7, applied);
     }
 
     @Test
@@ -91,7 +91,7 @@ class DatabaseFoundationTest {
                   AND table_name <> 'flyway_schema_history'
                 """,
                 Integer.class);
-        assertEquals(28, applicationTables);
+        assertEquals(29, applicationTables);
 
         Integer foreignKeys = jdbc.queryForObject(
                 """
@@ -108,6 +108,7 @@ class DatabaseFoundationTest {
         assertIndexExists("item_reports", "ix_reports_public_search", "BTREE");
         assertIndexExists("revoked_tokens", "ix_revoked_tokens_expiry", "BTREE");
         assertIndexExists("lost_recovery_history", "ix_lost_recovery_timeline", "BTREE");
+        assertIndexExists("claims", "uq_claims_active_claimant_per_report", "BTREE");
         assertColumnExists("found_report_details", "private_identifiers");
         assertColumnExists("storage_arrangements", "reporter_may_be_custodian");
         assertColumnExists("item_reports", "event_location_description");
@@ -168,6 +169,29 @@ class DatabaseFoundationTest {
                         "reporter-" + fixture.token() + "@example.test",
                         "test-only-not-a-login-hash",
                         "Duplicate email fixture"));
+    }
+
+    @Test
+    void claimUniquenessAndResponseForeignKeyAreEnforcedByMySql() {
+        assertThrows(DuplicateKeyException.class, () -> jdbc.update(
+                """
+                INSERT INTO claims (found_report_id, claimant_id, status, private_submission)
+                VALUES (?, ?, 'PENDING', 'Duplicate active claim database fixture')
+                """,
+                fixture.reportId(),
+                fixture.claimantId()));
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                """
+                INSERT INTO claimant_responses (claim_id, claimant_id, response_text)
+                VALUES (?, ?, 'A response from a user who is not the claimant')
+                """,
+                fixture.claimId(),
+                fixture.reporterId()));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM claimant_responses WHERE claim_id = ?",
+                Integer.class,
+                fixture.claimId()));
     }
 
     @Test

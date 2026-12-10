@@ -48,6 +48,7 @@ class MigrationContractTests(unittest.TestCase):
                 "V4__report_private_details_and_custody_policy.sql",
                 "V5__reported_location_description.sql",
                 "V6__lost_recovery_history.sql",
+                "V7__claim_workflow_constraints_and_responses.sql",
             ],
         )
 
@@ -131,6 +132,15 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("CREATE TABLE lost_recovery_history", migration)
         self.assertIn("REFERENCES lost_report_details (report_id)", migration)
         self.assertIn("CHECK (to_status IN ('OPEN', 'RECOVERED'))", migration)
+
+    def test_claim_workflow_has_active_duplicate_guard_and_private_responses(self):
+        migration = (
+            MIGRATIONS / "V7__claim_workflow_constraints_and_responses.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("uq_claims_active_claimant_per_report", migration)
+        self.assertIn("uq_claim_id_claimant", migration)
+        self.assertIn("CREATE TABLE claimant_responses", migration)
+        self.assertIn("FOREIGN KEY (claim_id, claimant_id)", migration)
 
     def test_erd_entities_match_migration_tables(self):
         schema = "\n".join(

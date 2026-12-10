@@ -136,4 +136,106 @@ public class ReferenceDataRepository {
     public void deactivateLocation(long locationId) {
         jdbc.update("UPDATE campus_locations SET active = FALSE WHERE location_id = ?", locationId);
     }
+
+    public List<StorageLocationResponse> findStorageLocations(boolean activeOnly) {
+        String sql = """
+                SELECT storage_location_id, location_code, display_name, campus_location_id, active
+                FROM storage_locations
+                """ + (activeOnly ? "WHERE active = TRUE\n" : "") + "ORDER BY display_name, storage_location_id";
+        return jdbc.query(sql, (resultSet, rowNumber) -> new StorageLocationResponse(
+                resultSet.getLong("storage_location_id"),
+                resultSet.getString("location_code"),
+                resultSet.getString("display_name"),
+                nullableLong(resultSet, "campus_location_id"),
+                resultSet.getBoolean("active")));
+    }
+
+    public Optional<StorageLocationResponse> findStorageLocation(long storageLocationId) {
+        return jdbc.query(
+                        """
+                        SELECT storage_location_id, location_code, display_name, campus_location_id, active
+                        FROM storage_locations
+                        WHERE storage_location_id = ?
+                        """,
+                        (resultSet, rowNumber) -> new StorageLocationResponse(
+                                resultSet.getLong("storage_location_id"),
+                                resultSet.getString("location_code"),
+                                resultSet.getString("display_name"),
+                                nullableLong(resultSet, "campus_location_id"),
+                                resultSet.getBoolean("active")),
+                        storageLocationId)
+                .stream()
+                .findFirst();
+    }
+
+    public List<StorageArrangementOption> findStorageArrangements(boolean activeOnly) {
+        String sql = """
+                SELECT arrangement_id, arrangement_code, display_name, instructions,
+                       requires_custodian, reporter_may_be_custodian, requires_storage_location
+                FROM storage_arrangements
+                """ + (activeOnly ? "WHERE active = TRUE\n" : "") + "ORDER BY display_name, arrangement_id";
+        return jdbc.query(sql, (resultSet, rowNumber) -> new StorageArrangementOption(
+                resultSet.getLong("arrangement_id"),
+                resultSet.getString("arrangement_code"),
+                resultSet.getString("display_name"),
+                resultSet.getString("instructions"),
+                resultSet.getBoolean("requires_custodian"),
+                resultSet.getBoolean("reporter_may_be_custodian"),
+                resultSet.getBoolean("requires_storage_location")));
+    }
+
+    public boolean campusLocationIsActive(long campusLocationId) {
+        Integer matches = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM campus_locations WHERE location_id = ? AND active = TRUE",
+                Integer.class,
+                campusLocationId);
+        return matches != null && matches > 0;
+    }
+
+    public long createStorageLocation(
+            String code,
+            String displayName,
+            Long campusLocationId,
+            boolean active) {
+        jdbc.update(
+                """
+                INSERT INTO storage_locations (location_code, display_name, campus_location_id, active)
+                VALUES (?, ?, ?, ?)
+                """,
+                code,
+                displayName,
+                campusLocationId,
+                active);
+        return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    public void updateStorageLocation(
+            long storageLocationId,
+            String code,
+            String displayName,
+            Long campusLocationId,
+            boolean active) {
+        jdbc.update(
+                """
+                UPDATE storage_locations
+                SET location_code = ?, display_name = ?, campus_location_id = ?, active = ?
+                WHERE storage_location_id = ?
+                """,
+                code,
+                displayName,
+                campusLocationId,
+                active,
+                storageLocationId);
+    }
+
+    public void deactivateStorageLocation(long storageLocationId) {
+        jdbc.update(
+                "UPDATE storage_locations SET active = FALSE WHERE storage_location_id = ?",
+                storageLocationId);
+    }
+
+    private Long nullableLong(java.sql.ResultSet resultSet, String column) throws java.sql.SQLException {
+        long value = resultSet.getLong(column);
+        return resultSet.wasNull() ? null : value;
+    }
 }
