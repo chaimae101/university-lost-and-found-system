@@ -36,9 +36,32 @@ public class ReportReferenceController {
                 .toList();
     }
 
+    @GetMapping("/storage-arrangements")
+    public List<StorageArrangementOption> storageArrangements() {
+        return referenceData.storageArrangements();
+    }
+
+    @GetMapping("/storage-locations")
+    public List<StorageLocationOption> storageLocations() {
+        return referenceData.storageLocations(true).stream()
+                .map(location -> new StorageLocationOption(
+                        location.storageLocationId(),
+                        location.code(),
+                        location.displayName(),
+                        location.campusLocationId()))
+                .toList();
+    }
+
     public record CategoryOption(long categoryId, String code, String displayName) {
     }
 
     public record LocationOption(long locationId, String code, String displayName) {
+    }
+
+    public record StorageLocationOption(
+            long storageLocationId,
+            String code,
+            String displayName,
+            Long campusLocationId) {
     }
 }

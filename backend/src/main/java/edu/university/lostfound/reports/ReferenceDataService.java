@@ -59,6 +59,48 @@ public class ReferenceDataService {
         return referenceData.findLocation(id).orElseThrow(() -> notFound("Campus location"));
     }
 
+    public List<StorageLocationResponse> storageLocations(boolean activeOnly) {
+        return referenceData.findStorageLocations(activeOnly);
+    }
+
+    public StorageLocationResponse storageLocation(long id) {
+        return referenceData.findStorageLocation(id).orElseThrow(() -> notFound("Storage location"));
+    }
+
+    public List<StorageArrangementOption> storageArrangements() {
+        return referenceData.findStorageArrangements(true);
+    }
+
+    @Transactional
+    public StorageLocationResponse createStorageLocation(StorageLocationRequest request) {
+        validateCampusLocation(request.campusLocationId());
+        long id = referenceData.createStorageLocation(
+                normalizeCode(request.code()),
+                request.displayName().trim(),
+                request.campusLocationId(),
+                request.active() == null || request.active());
+        return storageLocation(id);
+    }
+
+    @Transactional
+    public StorageLocationResponse updateStorageLocation(long id, StorageLocationRequest request) {
+        storageLocation(id);
+        validateCampusLocation(request.campusLocationId());
+        referenceData.updateStorageLocation(
+                id,
+                normalizeCode(request.code()),
+                request.displayName().trim(),
+                request.campusLocationId(),
+                request.active() == null || request.active());
+        return storageLocation(id);
+    }
+
+    @Transactional
+    public void deleteStorageLocation(long id) {
+        storageLocation(id);
+        referenceData.deactivateStorageLocation(id);
+    }
+
     @Transactional
     public CampusLocationResponse createLocation(LocationRequest request) {
         long id = referenceData.createLocation(
@@ -93,6 +135,15 @@ public class ReferenceDataService {
 
     private String normalizeOptional(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private void validateCampusLocation(Long campusLocationId) {
+        if (campusLocationId != null && !referenceData.campusLocationIsActive(campusLocationId)) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_CAMPUS_LOCATION",
+                    "Select an active campus location.");
+        }
     }
 
     private AuthApiException notFound(String resource) {
