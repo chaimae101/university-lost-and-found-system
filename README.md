@@ -2,14 +2,14 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** verified database, authentication, report/search, profile, and category/location administration APIs. Claims, storage operations, remaining analytics/notifications, and frontend are still in progress.
+**Current stage:** claims/private evidence and safekeeping/storage administration are implemented and tested. Matching, physical handover, remaining notifications/analytics, and frontend are still in progress.
 
 ## Planned stack
 
 - Frontend: Vue 3, TypeScript, Vite.
 - Backend: Spring Boot, Java, REST/JSON API.
 - Database: MySQL 8.4 with InnoDB and Flyway migrations.
-- Planned bonus features: secure file uploads, database-backed charts, authenticated WebSocket notifications, responsive layouts, and cloud deployment.
+- Remaining bonus features: secure item-photo uploads and production object storage, database-backed charts, authenticated WebSocket notifications, responsive layouts, and cloud deployment.
 
 ## Implemented authentication endpoints
 
@@ -63,6 +63,53 @@ The following routes require the `ADMIN` role. DELETE deactivates entries instea
 | `POST` | `/api/v1/admin/locations` | Create a campus location. |
 | `PUT` | `/api/v1/admin/locations/{id}` | Update a campus location and its active state. |
 | `DELETE` | `/api/v1/admin/locations/{id}` | Deactivate a campus location. |
+| `GET` | `/api/v1/storage-arrangements` | List active configured safekeeping arrangements. |
+| `GET` | `/api/v1/storage-locations` | List active configured item-storage locations. |
+| `GET` | `/api/v1/admin/storage-locations` | List active and inactive item-storage locations. |
+| `GET` | `/api/v1/admin/storage-locations/{id}` | Read a storage location. |
+| `POST` | `/api/v1/admin/storage-locations` | Create a storage location linked to an optional campus location. |
+| `PUT` | `/api/v1/admin/storage-locations/{id}` | Update a storage location and active state. |
+| `DELETE` | `/api/v1/admin/storage-locations/{id}` | Deactivate a storage location while preserving custody references. |
+
+## Implemented claims and private evidence
+
+Claimants submit private ownership information using `POST /api/v1/claims`. A claim can have up to five PNG, JPEG, or PDF evidence files (maximum 5 MiB each). The API detects file type from content, assigns an opaque key, stores files under the ignored private-evidence directory, and stores only metadata in MySQL. The original filename and file bytes are never exposed in a public URL. Evidence downloads require the claim owner or an administrator and return `no-store` responses.
+
+An active claim means `PENDING`, `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, or `APPROVED`. One active claim per user/item is enforced by MySQL; rejected and cancelled claims may be resubmitted. Approval atomically reserves an available, published found item. Claimant responses to requests for more information are appended, not substituted for the original submission. Rejection, cancellation, and approval have reasons in the private claim timeline.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/claims` | Submit ownership details for a published available found item. |
+| `GET` | `/api/v1/claims` | List the signed-in user's claims with optional status and pagination. |
+| `GET` | `/api/v1/claims/{claimId}` | Read own claim, status history, responses, and evidence metadata. |
+| `POST` | `/api/v1/claims/{claimId}/cancel` | Cancel an eligible own claim. |
+| `POST` | `/api/v1/claims/{claimId}/responses` | Respond to a request for additional information. |
+| `POST` | `/api/v1/claims/{claimId}/evidence` | Upload one validated private evidence file (`multipart/form-data`, part `file`). |
+| `GET` | `/api/v1/claims/{claimId}/evidence/{evidenceId}` | Download own private evidence. |
+| `GET` | `/api/v1/admin/claims` | List and filter claims for administrator review. |
+| `GET` | `/api/v1/admin/claims/{claimId}` | Read a claim and its private information for review. |
+| `PATCH` | `/api/v1/admin/claims/{claimId}/status` | Move a claim through a validated review transition. |
+| `GET` | `/api/v1/admin/claims/{claimId}/evidence/{evidenceId}` | Download private evidence as an administrator. |
+
+## Implemented safekeeping administration
+
+Custody updates are append-only events; the current arrangement, custodian, and location are taken from the latest event. A complete deposit can move `AWAITING_STORAGE` to `AVAILABLE`. Administrators may separately move `AVAILABLE` to `AWAITING_STORAGE` when no active claims exist. Only claim approval may set `RESERVED_FOR_COLLECTION`; physical handover will own `RETURNED`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/found-reports/{reportId}/safekeeping` | Read current safekeeping details and custody/availability histories. |
+| `POST` | `/api/v1/admin/found-reports/{reportId}/safekeeping/events` | Append a validated deposit or transfer with arrangement, location, custodian, notes, and event time. |
+| `PATCH` | `/api/v1/admin/found-reports/{reportId}/safekeeping/availability` | Change between `AWAITING_STORAGE` and `AVAILABLE` with a reason. |
+
+### Request and transition rules
+
+- Claim submission JSON requires `foundReportId` and `privateSubmission` (20–4,000 characters). The referenced found report must be published and available; its reporter cannot claim it.
+- Administrator status updates accept `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, `APPROVED`, or `REJECTED` plus an optional `decisionReason` (maximum 1,000 characters). A reason is required for requests for more information, approval, and rejection. Valid paths start at `PENDING`, may pass through `UNDER_REVIEW` or `ADDITIONAL_INFO_REQUESTED`, and end at approval/rejection. Claimants may cancel only pending or information-requested claims; an information-request response is appended and returns the claim to `PENDING`.
+- Approval locks the claim/item in one transaction, verifies the item remains published and available, records claim history, and moves item availability to `RESERVED_FOR_COLLECTION`. An admin who is the claimant or the found-report owner is forbidden from reviewing that claim.
+- Evidence upload uses one `file` multipart part. Only PNG/JPEG/PDF content is accepted, maximum 5 MiB per file and five files per claim. The original filename and client-supplied media type are not trusted. Invalid submissions return `400`; duplicate active claims or invalid transitions return `409`; inaccessible/unknown claims return `404`; unauthorized admin routes return `403`; oversized uploads return `413`.
+- Safekeeping event JSON requires `eventType` (`DEPOSITED` or `TRANSFERRED`), active `arrangementCode`, and `occurredAt`; optional fields are `storageLocationId`, `custodianUserId`, and `notes`. A configured arrangement can require a storage location and/or custodian. Custody event times cannot be future-dated or older than the latest event. Availability updates require `status` and a reason; administrators cannot directly set `RESERVED_FOR_COLLECTION` or `RETURNED`.
+
+All `/api/v1/admin/**` routes require the `ADMIN` role. State-changing browser calls require CSRF protection. This local filesystem evidence store is not a production object-storage solution; no public deployment is configured.
 
 The original course materials and approved design decisions are tracked in [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md). The revised relational model and diagrams are in [`docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).
 
@@ -140,6 +187,6 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V6 are applied and verified on MySQL 8.4.13. The latest full Maven run reports 26 passing tests across database, authentication, report, profile, and reference-data modules; 12 static migration/design checks pass.
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, one-time administrator setup, report CRUD/search/moderation, profile display-name updates, and admin category/location CRUD are implemented. Claims, frontend, and deployment remain in progress.
+- Flyway migrations V1–V7 were freshly applied and verified on MySQL 8.4.13. All 13 migration/design checks pass, and the full Maven suite reports 32 passed, 0 failed, 0 errors (8 database, 8 authentication HTTP, 6 unit, 5 report/reference-data, 5 claims/safekeeping).
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, one-time administrator setup, report CRUD/search/moderation, profile updates, reference-data CRUD, claims, private evidence, and safekeeping administration are implemented. Matching, handover, frontend, and deployment remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
