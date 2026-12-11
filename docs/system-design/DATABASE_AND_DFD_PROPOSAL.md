@@ -35,13 +35,16 @@ Additional rules:
 1. A published report may be withdrawn or archived without deleting its record or history.
 2. A pending claim does not itself reserve an item. On approval, a transaction checks that the item remains available, approves the claim, sets the found-item state to `RESERVED_FOR_COLLECTION`, and records both histories and an audit entry.
 3. Approval is not collection. Only a physical handover confirmation sets the found-item state to `RETURNED`.
-4. A single completed handover is allowed per found report. In MySQL, use a nullable generated `completed_report_id` on `handover_records`, populated only for completed outcomes, with a unique index. Incomplete/cancelled attempts retain a `NULL` value; InnoDB's unique index permits multiple `NULL` values. Also validate the transition in a transaction.
+4. A single completed handover and at most one non-cancelled handover are allowed per found report. MySQL enforces these with generated nullable keys and unique indexes; cancelled attempts free the active key. Validate transitions transactionally.
 5. The latest `custody_events` row is the source of the current arrangement, custodian, and storage location. Do not copy a second “current custodian” value into another table. Safekeeping edits append custody events; availability transitions are separately recorded in `item_state_history`.
 6. Safekeeping arrangement is distinct from the current physical location and custodian. The supported arrangement types are finder-held, unattended collection point, and designated office; locations and operating rules are configurable.
 7. An active-claim unique generated key prevents one user from maintaining multiple pending/review/requested/approved claims for the same found item. Rejected and cancelled claims may be resubmitted. Claimant responses to requests for more information are append-only.
 8. A report owner cannot claim their own found item. An administrator who is the claimant or the found-report owner cannot review that claim.
 9. Safekeeping administration can move availability between `AWAITING_STORAGE` and `AVAILABLE` only. Claim approval owns `RESERVED_FOR_COLLECTION`; the physical handover workflow will own `RETURNED`.
 10. Private claim files are content-validated and stored outside the public web root. MySQL holds only opaque keys and metadata; downloads are authorized by claim owner or administrator. The local filesystem provider is for development only.
+11. Matching scores use public report facts and the existing weighted factors only. Scores below the configured potential threshold are not shown; `45` is the initial potential threshold and `75` is the initial strong threshold. Administrators may change both. Admin review state is separate from score tier, and neither a match nor its confirmation changes claim or item state.
+12. Report edits create/reactivate an immutable score snapshot keyed by a fingerprint of public matching inputs. Older snapshots remain for traceability but are marked non-current and are not shown to users or in the active admin queue.
+13. Only one non-cancelled handover may exist per found item at once. Cancelling an appointment preserves the approved claim's reservation and allows a new appointment. Completion alone changes the item's state to `RETURNED` and appends a `COLLECTED` custody event.
 
 ## 3. Proposed normalized relational model
 
@@ -58,11 +61,12 @@ The model separates account, role, category, location, report, claim, match, cus
 | `report_status_history`, `item_state_history`, `lost_recovery_history` | Append-only publication, found-item availability, and lost-item recovery transitions with actor, reason, and timestamp. |
 | `storage_arrangements`, `storage_locations`, `custody_events` | Configurable arrangement types and locations, including whether the reporter may be temporary custodian; append-only custody, deposit, transfer, release, and collection events. |
 | `item_images` | Public item image metadata and non-guessable object key; no image binary in SQL. |
-| `match_suggestions` | One suggested lost/found report pair with immutable score snapshot, algorithm version, and creation time; unique pair/version constraint. |
+| `match_suggestions` | Immutable score snapshot for a lost/found pair, public-input fingerprint, current-snapshot flag, and separate administrator review state. Unique pair/version/fingerprint prevents duplicates while allowing re-evaluation after edits. |
 | `match_factor_types`, `match_factors` | Reference names and one row per score factor (e.g. category, name, keywords, date, location), contribution, and explanation. |
 | `match_dismissals` | User-specific dismissal of a suggestion; unique `(suggestion_id, user_id)`. |
+| `match_review_history` | Append-only administrator confirmation/dismissal history with actor, reason, and time. |
 | `claims`, `claim_evidence`, `claim_status_history`, `claimant_responses` | Claim submissions, confidential evidence metadata, decision actor/reason/history, and append-only claimant replies. A generated nullable key enforces one active claim per claimant and item. |
-| `handover_records` | Collection arrangements and attempted/completed handovers; generated unique key enforces one successful handover per found report. |
+| `handover_records`, `handover_status_history` | Scheduled/cancelled/completed collection attempts; generated unique keys enforce at most one non-cancelled handover per item. Status history records each transition and reason. |
 | `notifications` | In-app notifications scoped to one recipient. |
 | `revoked_tokens` | JWT identifier (`jti`), owning user, and expiry for server-side logout/revocation. The JWT itself and signing secret are never stored. |
 | `audit_logs` | Significant administrative and workflow actions; avoid storing confidential evidence content in logs. |
@@ -188,7 +192,11 @@ erDiagram
         bigint lost_report_id FK
         bigint found_report_id FK
         varchar algorithm_version
+        char source_fingerprint "pair/version/fingerprint unique"
+        boolean current_snapshot
         decimal score_snapshot
+        varchar review_status
+        bigint reviewed_by FK
         datetime created_at
     }
     MATCH_FACTORS {
@@ -205,6 +213,15 @@ erDiagram
         bigint suggestion_id PK, FK
         bigint user_id PK, FK
         datetime dismissed_at
+    }
+    MATCH_REVIEW_HISTORY {
+        bigint history_id PK
+        bigint suggestion_id FK
+        bigint changed_by FK
+        varchar from_status
+        varchar to_status
+        text reason
+        datetime changed_at
     }
     CLAIMS {
         bigint claim_id PK
@@ -253,7 +270,17 @@ erDiagram
         bigint recorded_by FK
         varchar outcome
         bigint completed_report_id "generated nullable unique"
+        bigint active_or_completed_report_id "generated nullable unique"
         datetime completed_at
+    }
+    HANDOVER_STATUS_HISTORY {
+        bigint history_id PK
+        bigint handover_id FK
+        bigint changed_by FK
+        varchar from_outcome
+        varchar to_outcome
+        text reason
+        datetime changed_at
     }
     NOTIFICATIONS {
         bigint notification_id PK
@@ -312,6 +339,8 @@ erDiagram
     MATCH_FACTOR_TYPES ||--o{ MATCH_FACTORS : defines
     MATCH_SUGGESTIONS ||--o{ MATCH_DISMISSALS : dismissed_by
     USERS ||--o{ MATCH_DISMISSALS : dismisses
+    MATCH_SUGGESTIONS ||--o{ MATCH_REVIEW_HISTORY : reviewed
+    USERS ||--o{ MATCH_REVIEW_HISTORY : reviews
     FOUND_REPORT_DETAILS ||--o{ CLAIMS : receives
     USERS ||--o{ CLAIMS : submits
     CLAIMS ||--o{ CLAIM_EVIDENCE : supported_by
@@ -319,6 +348,8 @@ erDiagram
     CLAIMS ||--o{ CLAIMANT_RESPONSES : receives
     FOUND_REPORT_DETAILS ||--o{ HANDOVER_RECORDS : handover_history
     CLAIMS o|--o{ HANDOVER_RECORDS : authorizes
+    HANDOVER_RECORDS ||--o{ HANDOVER_STATUS_HISTORY : has
+    USERS ||--o{ HANDOVER_STATUS_HISTORY : changes
     USERS ||--o{ NOTIFICATIONS : receives
     USERS ||--o{ AUDIT_LOGS : acts
     USERS ||--o{ REVOKED_TOKENS : revokes

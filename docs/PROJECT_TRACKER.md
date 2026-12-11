@@ -1,9 +1,9 @@
 # University Lost and Found Management System — Project Tracker
 
-**Status:** Claims, private evidence, safekeeping, and storage-location APIs are implemented. The full regression run is in progress; matching and handover remain next.
+**Status:** Matching and handover are implemented. Flyway V1–V8 schema checks and the full 47-test Maven regression suite pass.
 **Audit source:** `C:\Users\chaim\OneDrive\Desktop\software.zip`
 **Project root:** `university-lost-and-found-system/` (created for this audit; separate from the unrelated thesis files in the workspace root)
-**Last reviewed:** 2026-12-10
+**Last reviewed:** 2026-12-11
 
 This tracker records what the supplied course material actually requires, what the archive currently contains, and a proposed design for approval. “Not started” means there is no verified implementation yet; it does not mean a requirement has been waived.
 
@@ -25,11 +25,11 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 |---|---|
 | Requirements | A substantial preliminary scope exists in the progress report and this tracker. A final SRS is not present. |
 | Diagrams | Use-case and DFD diagrams exist. No ERD, relational schema, architecture diagram, API specification, or UI wireframes were supplied. |
-| Database | Flyway V1-V7 apply cleanly on MySQL 8.4.13. Clean schema metadata: 29 tables, 48 FK column links, 94 indexes, and 22 checks. V4-V6 add report privacy/location/recovery history; V7 enforces active-claim uniqueness and claimant responses. |
-| Application | Authentication, report/search, profile/reference data, claims/private evidence, and safekeeping APIs are implemented. Matching, handover, frontend, notifications, and analytics remain. |
-| Tests | 13 migration/design checks and the complete 32-test Maven suite pass (8 database, 8 auth integration, 6 auth unit, 5 report, 5 claim/safekeeping integration). |
-| Git | The workspace root is unrelated and not a Git repo. The isolated project repository is on `main` with `origin`; implementation milestone `cb0abc4` is pushed, with documentation committed separately. |
-| GitHub | `gh` is installed outside PATH and verified as `chaimae101` over HTTPS. The repository remains private under that account; `origin/main` is current. |
+| Database | Flyway V1-V8 apply cleanly on MySQL 8.4.13. Fresh schema: 31 tables, 53 FK column links, 103 indexes, and 28 checks. |
+| Application | Authentication, reports, profile/reference data, claims/evidence, safekeeping, matching, and physical handover APIs are implemented. Notifications, analytics, archive/expiry, and frontend remain. |
+| Tests | 15 migration/design checks pass; the full Maven suite passes 47/47 (27 HTTP integration, 11 unit, 9 database foundation). |
+| Git | The workspace root is unrelated and not a Git repo. The isolated project repository is on `main` with `origin`; the matching/handover implementation is committed as `4ef6eed`, with documentation in a separate follow-up commit. |
+| GitHub | `gh` is installed outside PATH and verified as `chaimae101` over HTTPS. The repository remains private under that account; the last completed implementation milestone is `4ef6eed`. |
 | Build/database tools | Node 24 and Docker CLI are installed. Active `JAVA_HOME` is Java 8, though JDK 26 is also installed. Maven is not installed. Docker Desktop is running. A separate local MySQL already occupied port 3306; the project container uses port 3307 and its own named volume. |
 | Project files | The workspace root contains unrelated thesis and cloud-computing work. This tracker is placed in a new, separate project folder; those files were not moved or changed. |
 
@@ -74,17 +74,17 @@ Source is the teacher’s presentation unless marked “project baseline” (the
 | T-02 | **Mandatory:** approved/recommended stack choices (slide 5) | Approved: Vue 3 Composition API + TypeScript; Spring Boot + Java; MySQL | Build/version checks; setup documentation | Approved |
 | T-03 | **Mandatory:** registration, login, logout; JWT and BCrypt (slides 5–6) | Auth module; BCrypt password encoder; expiring JWT in HttpOnly cookie; CSRF; token revocation | Integration tests; no plaintext/hash/token in response body | Implemented and integration-tested |
 | T-04 | **Mandatory:** at least two roles (slide 6) | Extensible user-role mapping: user, staff, admin | Role-protected API tests for allowed and denied actions | Implemented and integration-tested |
-| T-05 | **Mandatory:** at least three business modules with full CRUD (slide 6) | Reports, categories, campus/storage locations, claims, and append-only safekeeping history | CRUD/workflow endpoint and UI tests per module | Report/reference-data CRUD and claim/safekeeping workflows implemented; UI pending |
-| T-06 | **Mandatory:** at least 12 documented REST API endpoints (slides 6, 8) | OpenAPI plus method/path/request/response/auth table | OpenAPI validation and endpoint test output | 53 endpoint routes listed in README and tracker; full OpenAPI contract pending |
+| T-05 | **Mandatory:** at least three business modules with full CRUD (slide 6) | Reports, categories, campus/storage locations, claims, and append-only safekeeping history | CRUD/workflow endpoint and UI tests per module | Backend workflows implemented and integration-tested; UI pending |
+| T-06 | **Mandatory:** at least 12 documented REST API endpoints (slides 6, 8) | OpenAPI plus method/path/request/response/auth table | OpenAPI validation and endpoint test output | 68 endpoint routes listed in README and tracker; full OpenAPI contract pending |
 | T-07 | **Mandatory:** complete UI navigation, forms, and error handling (slides 6, 8) | Public browse, report/claim journeys, user area, staff/admin workflows | End-to-end test report and screenshots | Not started |
-| T-08 | **Mandatory:** SQL DB, 3NF, at least 5 related tables, enforced foreign keys (slides 5–6) | MySQL/InnoDB, normalized schema, migrations and referential constraints | DDL review, migration test, ERD/schema comparison | V1-V7 applied; V7 adds active-claim uniqueness and claimant-response FK |
+| T-08 | **Mandatory:** SQL DB, 3NF, at least 5 related tables, enforced foreign keys (slides 5–6) | MySQL/InnoDB, normalized schema, migrations and referential constraints | DDL review, migration test, ERD/schema comparison | V1-V8 freshly applied; V8 adds match review and handover safeguards |
 | T-09 | **Mandatory:** search or filter in a module (slide 6) | Combined kind/keyword/category/location/date/status search | API filter and pagination tests | Combined API filters and pagination pass; UI pending |
 | T-10 | **Mandatory:** JWT-protected routes, no plaintext passwords (slide 6) | Backend authorization, password hashing, safe errors, privacy controls | Security/authorization tests and code review | Auth routes and role restrictions tested |
 | T-11 | **Mandatory:** meaningful names, no dead code, comments where useful (slide 6) | Small modules, linting, review, comments on non-obvious rules | Review checklist and lint/test output | Not started |
 | T-12 | **Mandatory:** correct 4xx/5xx error handling (slide 6) | Consistent API error format and centralized exception mapping | Invalid-input, forbidden, missing-resource, and server-error tests | Not started |
 | T-13 | **Mandatory:** frontend loading states and graceful errors (slide 6) | Reusable loading, retry, empty, success, and error states | Browser workflow tests/screenshots | Not started |
 | T-14 | **Mandatory:** usable responsive UI at 1280px minimum desktop width (slide 6) | Responsive layout tested at 1280px and smaller breakpoints | Browser checks at 1280, tablet, and phone widths | Not started |
-| T-15 | **Mandatory:** at least 15 functional cases and 5 unit tests (slides 6, 8) | Traceable application tests and honest results | Actual test output and evidence | 18 backend HTTP integration tests and 6 unit tests pass; UI/bonus workflow coverage remains |
+| T-15 | **Mandatory:** at least 15 functional cases and 5 unit tests (slides 6, 8) | Traceable application tests and honest results | Actual test output and evidence | 27 backend HTTP integration tests and 11 unit tests pass; full suite 47/47 |
 | T-16 | **Mandatory:** at least 20 meaningful commits; both partners contribute (slides 5–6, 8) | Genuine milestone commits; both students’ real work represented | `git log`, contribution review, remote history | Not started |
 | T-17 | **Mandatory deliverable:** SRS, including overview, roles, functional/nonfunctional requirements, ≥3 use cases, glossary (slide 7) | `docs/SRS/` in English; refine supplied baseline and cite source diagrams | SRS review against rubric; final ZIP | Not started |
 | T-18 | **Mandatory deliverable:** design report with 3-tier diagram, ERD, API table, ≥5 wireframes (slide 7) | `docs/system-design/`; diagrams must match implementation | Document/schema/API/UI consistency review | Not started |
@@ -171,9 +171,9 @@ Proposed entities (final columns and ERD require design approval):
 | `lost_report_details`, `found_report_details`, `item_state_history` | One-to-one kind-specific data. Lost details own `recovery_status`; found details own `found_item_status`. Private identifiers remain restricted. State transitions have an audit history. |
 | `storage_arrangements`, `storage_locations`, `custody_events` | Model the three distinct arrangements and append every deposit/transfer/release. Current custodian, arrangement, and location are read from the latest custody event, not copied into a second “current” record. |
 | `item_images` | Image metadata and object-storage key; separate public item photos from restricted claim evidence. |
-| `match_suggestions`, `match_factors`, `match_dismissals` | Persist the lost/found report pair, versioned score snapshot, per-factor explanation, and user-specific dismissal. Resolves the DFD match-persistence ambiguity. |
+| `match_suggestions`, `match_factors`, `match_dismissals`, `match_review_history` | Persist immutable current/older score snapshots and factor explanations, administrator review history, and user-specific dismissal. |
 | `claims`, `claim_evidence`, `claim_status_history`, `claimant_responses` | Claim submissions, private evidence metadata, decision history, append-only claimant responses, and one-active-claim-per-claimant/item uniqueness. |
-| `handover_records` | Each handover attempt and physical collection. A unique generated nullable key is populated only for completed handovers, enforcing at most one successful handover per found report while retaining cancelled/rescheduled attempts. |
+| `handover_records`, `handover_status_history` | Scheduled/cancelled/completed collection attempts and append-only transition reasons. Generated unique keys prevent overlapping non-cancelled appointments and multiple completed handovers per item. |
 | `notifications`, `audit_logs`, `system_settings` | User-specific notifications, significant-action audit trail, configurable matching/expiry rules. |
 
 #### Separate state machines
@@ -247,8 +247,22 @@ The current backend exposes these versioned REST/JSON endpoints. State-changing 
 | `GET /api/v1/admin/found-reports/{reportId}/safekeeping` | Read current safekeeping and custody/availability histories | ADMIN |
 | `POST /api/v1/admin/found-reports/{reportId}/safekeeping/events` | Append a validated deposit or transfer custody event | ADMIN + CSRF |
 | `PATCH /api/v1/admin/found-reports/{reportId}/safekeeping/availability` | Change between AWAITING_STORAGE and AVAILABLE with a reason | ADMIN + CSRF |
-
-This is 53 implemented endpoint routes. Additional planned endpoints include user administration, matching, handover/collection, notifications/WebSocket, analytics, and audit search. OpenAPI and the final design report will be expanded as those contracts are implemented.
+| `GET /api/v1/matches` | Paginated current matches involving the signed-in user's reports | Authenticated |
+| `GET /api/v1/matches/{suggestionId}` | Read an own-report match and public-factor explanations | Report owner |
+| `POST /api/v1/matches/{suggestionId}/dismiss` | Hide one suggestion for this user | Report owner + CSRF |
+| `GET /api/v1/admin/matches` | Paginated match-review queue with strength/status filters | ADMIN |
+| `GET /api/v1/admin/matches/{suggestionId}` | Read match snapshots and factor explanations | ADMIN |
+| `PATCH /api/v1/admin/matches/{suggestionId}/review` | Confirm/dismiss a current suggestion with reason | ADMIN + CSRF |
+| `GET /api/v1/admin/matching/settings` | Read score thresholds and matching weights | ADMIN |
+| `PUT /api/v1/admin/matching/settings` | Update potential/strong score thresholds | ADMIN + CSRF |
+| `GET /api/v1/handovers/mine` | Paginated list of the claimant's handovers | Authenticated |
+| `GET /api/v1/handovers/{handoverId}` | Read a handover only for its claimant | Claimant |
+| `POST /api/v1/admin/handovers` | Schedule collection for an approved claim | ADMIN + CSRF |
+| `GET /api/v1/admin/handovers` | Paginated handover history with outcome filter | ADMIN |
+| `GET /api/v1/admin/handovers/{handoverId}` | Read handover and transition history | ADMIN |
+| `PATCH /api/v1/admin/handovers/{handoverId}/cancel` | Cancel a scheduled handover with reason | ADMIN + CSRF |
+| `PATCH /api/v1/admin/handovers/{handoverId}/complete` | Confirm physical collection and update custody/item state | ADMIN + CSRF |
+This is 68 implemented endpoint routes. Additional planned endpoints include notifications/WebSocket, analytics, audit search, and remaining user administration. OpenAPI and the final design report will be expanded as those contracts are implemented.
 
 ## 6. Frontend direction and user journeys
 
@@ -282,11 +296,11 @@ The approved foundation is verified. Continue with the backend incrementally; do
 |---|---|---|
 | 1 — Requirements | Confirm topic/team, finish SRS, use cases, requirements matrix, policy assumptions | In progress: audit only |
 | 2 — Design | Approve MySQL/schema/DFDs/API; ERD, 3NF review, architecture, ≥5 wireframes, state transitions, threat/privacy review | Revised design ready for approval |
-| 3 - Database | MySQL/InnoDB migrations, constraints, seed/config data, schema setup docs | V1-V7 freshly applied and verified on MySQL 8.4.13, including schema/seed metadata and history checks |
-| 4 - Backend | Auth, CRUD/search, claims, storage/handover, notifications, analytics, audit, OpenAPI | Auth, reports, profile/reference data, claims/private evidence, and safekeeping implemented and tested; matching/handover remain |
+| 3 - Database | MySQL/InnoDB migrations, constraints, seed/config data, schema setup docs | V1-V8 freshly applied and verified on MySQL 8.4.13, including schema/seed metadata and history checks |
+| 4 - Backend | Auth, CRUD/search, claims, storage/handover, notifications, analytics, audit, OpenAPI | Auth, reports, reference data, claims/evidence, matching, safekeeping, and handover implemented and tested; notifications/analytics remain |
 | 5 — Frontend | Approved visual design, pages, API integration, responsive/accessibility/loading/error states | Not started |
-| 6 — Integration | Run full user-to-handover workflow; verify authorization, privacy, DB history and real-time fallback | Not started |
-| 7 — Testing | ≥15 honest functional cases, ≥5 meaningful unit tests, integration tests, bug log and screenshots | Not started |
+| 6 — Integration | Run full user-to-handover workflow; verify authorization, privacy, DB history and real-time fallback | Backend claim-to-collection flow passes integration tests; frontend/real-time integration remains |
+| 7 — Testing | ≥15 honest functional cases, ≥5 meaningful unit tests, integration tests, bug log and screenshots | Backend functional/API and unit suites are implemented; full backend regression passes 47/47 |
 | 8 — Bonus | Secure uploads, database-backed charts, authenticated WebSocket, mobile-responsive UI | In scope; not started |
 | 9 — Deployment | Persistent MySQL/files, secrets via environment, HTTPS/CORS, working public URL; externally test signup, reports, search, uploads, claims, and notifications | In scope; not started |
 | 10 — Submission | SRS, design/test reports, presentation, README/source ZIP, rehearsal and live demo | Not started |
@@ -308,10 +322,11 @@ The approved foundation is verified. Continue with the backend incrementally; do
 - [x] Implement registration/login/logout, BCrypt/JWT, secure one-time initial-admin provisioning, CSRF, token revocation, and role authorization.
 - [x] Implement report CRUD, moderation, combined search/filter/pagination, and lost-recovery history.
 - [x] Implement category/location admin CRUD with soft-deactivation and current-user display-name updates.
-- [ ] Implement explainable rule-based matching using D8, versioned factors, and user-specific dismissals.
+- [x] Implement explainable rule-based matching using D8, versioned factors, thresholds, review history, and user-specific dismissals.
 - [x] Implement claim submission, private evidence, claimant responses, admin review/decisions, and claim/item state history.
 - [x] Implement admin storage-location CRUD, safekeeping custody events, availability transitions, and preserved history.
-- [ ] Implement notifications and physical handover, with one-completed-handover application enforcement.
+- [x] Implement scheduled/cancelled/completed handovers, concurrent single-non-cancelled/single-completed enforcement, collection confirmation, and custody history.
+- [ ] Implement notifications and user-facing notification delivery/read APIs.
 - [ ] Implement analytics queries, audit history, authenticated WebSocket destinations, and polling fallback.
 - [ ] Document and validate at least 12 REST endpoints with request/response/status/auth details.
 
@@ -333,28 +348,29 @@ The approved foundation is verified. Continue with the backend incrementally; do
 
 ### Full-system functional-test plan (still in progress)
 
-The eventual functional suite covers registration/duplicate email, valid/invalid login, logout, role denial, lost/found creation and edits, withdrawal/recovery, combined filters/pagination, public/private separation, uploads, matching, claims/evidence privacy, review/request/approve/reject, handover uniqueness, custody, notifications, analytics, archival, and mobile layouts. The current backend has 18 passing HTTP integration tests across auth, reports, claims, and safekeeping, plus six passing unit tests. Matching, handover, notification, analytics, expiry, and responsive workflows remain for later milestones.
+The eventual functional suite covers registration/duplicate email, valid/invalid login, logout, role denial, lost/found creation and edits, withdrawal/recovery, combined filters/pagination, public/private separation, uploads, matching, claims/evidence privacy, review/request/approve/reject, handover uniqueness, custody, notifications, analytics, archival, and mobile layouts. The current backend has 27 HTTP integration tests and 11 unit tests, and the full suite passes 47/47. Notification delivery, analytics, expiry, and responsive workflows remain for later milestones.
 
-Six authentication unit tests pass. Claim transition, matching-factor, and report-lifecycle unit tests remain planned; claim transition and permission cases currently have HTTP integration coverage.
+Six authentication unit tests and five matching-scorer unit tests pass. Claim transition and report-lifecycle rules currently have integration coverage; additional isolated service unit tests remain useful.
 
 ### Tests executed for this milestone
 
-- `python -m unittest database.test_migrations -v` - **13 passed**; migration tables match the ERD and schema snapshot, including V7.
+- `python -m unittest database.test_migrations -v` - **15 passed**; migration tables match the ERD and schema snapshot through V8.
 - `docker compose config --quiet` — **passed** with local validation-only environment values.
-- `docker compose --profile migration run --rm migrate` - **7 migrations applied from an empty schema** on MySQL 8.4.13 to `lost_found_v7_clean`.
+- Flyway fresh-schema verification - **8 migrations applied from empty schema** on MySQL 8.4.13 to `lost_found_v8_fresh_20261211`.
+- `docker compose --profile test run --rm backend-test` - **47 passed, 0 failed, 0 errors** (8 auth integration, 6 auth unit, 5 claims/safekeeping integration, 9 database foundation, 5 handover, 4 matching, 5 scorer unit, 5 report integration).
 - The earlier Flyway runner logged MySQL RSA public-key retrieval retries. Local Docker JDBC URLs now allow public-key retrieval only on the isolated development network; the clean-schema migration run then completed successfully. Production must override this with TLS certificate/hostname verification.
-- MySQL version 8.4.13. Fresh V1-V7 schema: 29 application tables, 48 FK column links, 94 indexes, 22 CHECK constraints, plus Flyway history; reference seeds include 3 roles, 6 categories, and 3 safekeeping arrangements, with no users, claims, or custody events.
-- `docker compose --profile test run --rm backend-test` - **32 passed, 0 failed, 0 errors** (8 database foundation, 8 auth integration, 6 auth unit, 5 report/profile/reference-data integration, 5 claim/safekeeping integration).
+- MySQL version 8.4.13. Fresh V1-V8 schema: 31 application tables, 53 FK column links, 103 indexes, 28 CHECK constraints, plus Flyway history; reference seeds include 3 roles, 6 categories, 3 arrangements, and matching thresholds 45/75, with no users, reports, matches, claims, or handovers.
+- An earlier full Maven run found one regression in direct access after a user's personal match dismissal; the access check and test were corrected, and the final full-suite rerun passed 47/47.
 - Local Compose smoke check - GET /api/v1/auth/csrf returned HTTP 204; GET /api/v1/categories and GET /api/v1/items returned HTTP 200 on loopback.
-- Post-test cleanup query — **0** workflow/report test users, synthetic reports, claims, claimant responses, claim evidence metadata/files, custody events, or storage locations remain in the test database.
+- Post-test cleanup query — **0** synthetic users/reports, matches/factors/dismissals/review histories, claims/responses/evidence, handovers/status histories, custody events, or private evidence files remain in the test database.
 - First Spring/MySQL run had **1 test assertion failure** because Spring translated MySQL CHECK error 3819 to `UncategorizedSQLException`, not `DataIntegrityViolationException`. The assertion was corrected to verify MySQL error 3819; the complete suite was rerun and passed 7/7.
 - Auth development had initial compile/context setup failures; imports, dependency configuration, and the explicit BCrypt encoder were corrected before the final 21/21 run.
 
 ## 8. Git, GitHub, and submission plan
 
-- Git is installed; foundation commits b7a9c2c, 26db0dd, b333ad5, auth commit ba0243e, report milestone a78522b, profile/reference-data milestone 807e13c, and claims/safekeeping implementation cb0abc4 are pushed to origin/main.
+- Git is installed; foundation commits b7a9c2c, 26db0dd, b333ad5, auth commit ba0243e, report milestone a78522b, profile/reference-data milestone 807e13c, claims/safekeeping implementation cb0abc4, and matching/handover implementation 4ef6eed are pushed to origin/main.
 - The requested owner is the user's personal account, [`chaimae101`](https://github.com/chaimae101). `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`); invoking it by full path confirmed the active account and HTTPS protocol.
-- Created and verified the private repository https://github.com/chaimae101/university-lost-and-found-system under chaimae101; all implementation milestones through cb0abc4 are pushed, followed by this documentation update.
+- Created and verified the private repository https://github.com/chaimae101/university-lost-and-found-system under chaimae101; all implementation milestones through 4ef6eed are pushed, followed by this documentation update.
 - The project directory and initial file list were reviewed before creation. Continue reviewing diffs and secret scans before every push. Never make the repository public or force-push without approval.
 - Auth push ba0243e added token revocation, authentication, user/admin authorization, tests, and setup documentation.
 - Previous milestone pushes passed staged-file secret/path review. `.env`, `backend/target/`, private evidence, dependencies, and build outputs are not tracked.
