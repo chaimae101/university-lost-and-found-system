@@ -7,6 +7,7 @@ import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
 import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.notifications.NotificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,10 +22,15 @@ public class ReportService {
 
     private final ReportRepository reports;
     private final MatchingService matching;
+    private final NotificationService notifications;
 
-    public ReportService(ReportRepository reports, MatchingService matching) {
+    public ReportService(
+            ReportRepository reports,
+            MatchingService matching,
+            NotificationService notifications) {
         this.reports = reports;
         this.matching = matching;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -300,14 +306,26 @@ public class ReportService {
                     "INVALID_REPORT_TRANSITION",
                     "That moderation status transition is not allowed.");
         }
+        String reason = normalizePrivateDetails(request.reason());
         reports.changePublicationStatus(reportId, state.publicationStatus(), target);
         reports.createReportStatusHistory(
                 reportId,
                 state.publicationStatus(),
                 target,
                 moderatorId,
-                normalizePrivateDetails(request.reason()));
+                reason);
         reports.audit(moderatorId, "REPORT_MODERATED", reportId, "Report moderation status changed");
+        if (state.reporterId() != moderatorId) {
+            String reportTitle = reports.findReportForModerator(reportId)
+                    .map(OwnedReportResponse::title)
+                    .orElse("your report");
+            notifications.reportModerated(
+                    state.reporterId(),
+                    reportId,
+                    reportTitle,
+                    target,
+                    reason);
+        }
         matching.recomputeForReport(reportId);
     }
 

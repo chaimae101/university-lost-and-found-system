@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
+import edu.university.lostfound.notifications.NotificationService;
 import edu.university.lostfound.reports.ReportPage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,10 +26,15 @@ public class MatchingService {
     private static final Set<String> REVIEW_STATUSES = Set.of("PENDING", "CONFIRMED", "DISMISSED");
     private final MatchingRepository matches;
     private final RuleBasedMatchScorer scorer;
+    private final NotificationService notifications;
 
-    public MatchingService(MatchingRepository matches, RuleBasedMatchScorer scorer) {
+    public MatchingService(
+            MatchingRepository matches,
+            RuleBasedMatchScorer scorer,
+            NotificationService notifications) {
         this.matches = matches;
         this.scorer = scorer;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -173,6 +179,14 @@ public class MatchingService {
         }
         matches.addReviewHistory(suggestionId, target, reviewerId, reason);
         matches.auditReview(reviewerId, suggestionId, target);
+        if ("CONFIRMED".equals(target)) {
+            if (lost.reporterId() != reviewerId) {
+                notifications.matchConfirmed(lost.reporterId(), suggestionId, lost.title());
+            }
+            if (found.reporterId() != reviewerId && found.reporterId() != lost.reporterId()) {
+                notifications.matchConfirmed(found.reporterId(), suggestionId, found.title());
+            }
+        }
         return adminDetails(matches.findSuggestion(suggestionId, false).orElseThrow(this::notFound));
     }
 

@@ -8,6 +8,7 @@ import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
 import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.notifications.NotificationService;
 import edu.university.lostfound.reports.ReportPage;
 import edu.university.lostfound.safekeeping.CustodyEventResponse;
 import edu.university.lostfound.safekeeping.SafekeepingRepository;
@@ -23,14 +24,17 @@ public class HandoverService {
     private final HandoverRepository handovers;
     private final SafekeepingRepository safekeeping;
     private final MatchingService matching;
+    private final NotificationService notifications;
 
     public HandoverService(
             HandoverRepository handovers,
             SafekeepingRepository safekeeping,
-            MatchingService matching) {
+            MatchingService matching,
+            NotificationService notifications) {
         this.handovers = handovers;
         this.safekeeping = safekeeping;
         this.matching = matching;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -76,6 +80,11 @@ public class HandoverService {
                 administratorId,
                 "Collection scheduled");
         handovers.audit(administratorId, "HANDOVER_SCHEDULED", handoverId, "Collection handover scheduled");
+        notifications.handoverScheduled(
+                claim.claimantId(),
+                claim.foundReportId(),
+                claim.reportTitle(),
+                scheduledAt);
         return details(handoverId);
     }
 
@@ -95,6 +104,11 @@ public class HandoverService {
         }
         handovers.addStatusHistory(handoverId, "SCHEDULED", "CANCELLED", administratorId, reason);
         handovers.audit(administratorId, "HANDOVER_CANCELLED", handoverId, "Scheduled collection cancelled");
+        notifications.handoverCancelled(
+                state.claimantId(),
+                state.foundReportId(),
+                state.reportTitle(),
+                reason);
         // Cancellation ends only the appointment. The approved claim keeps the item reserved.
         return details(handoverId);
     }
@@ -168,6 +182,10 @@ public class HandoverService {
                 completedAt);
         handovers.addStatusHistory(handoverId, "SCHEDULED", "COMPLETED", administratorId, notes);
         handovers.audit(administratorId, "HANDOVER_COMPLETED", handoverId, "Physical collection confirmed");
+        notifications.handoverCompleted(
+                state.claimantId(),
+                state.foundReportId(),
+                state.reportTitle());
         matching.recomputeForReport(state.foundReportId());
         return details(handoverId);
     }
