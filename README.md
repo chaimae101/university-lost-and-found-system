@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** the rule-based matching engine and physical handover/collection workflows are implemented and tested alongside claims and safekeeping. Notifications, analytics, frontend, and deployment remain in progress.
+**Current stage:** the rule-based matching engine, physical handover/collection workflows, and authenticated in-app notifications are implemented and tested alongside claims and safekeeping. Analytics, frontend, and deployment remain in progress.
 
 ## Planned stack
 
@@ -132,6 +132,18 @@ Only an approved claim whose found item remains published and `RESERVED_FOR_COLL
 | `PATCH` | `/api/v1/admin/handovers/{handoverId}/cancel` | Cancel a scheduled attempt with a reason. |
 | `PATCH` | `/api/v1/admin/handovers/{handoverId}/complete` | Confirm physical collection and mark the item returned. |
 
+## Implemented notifications
+
+Authenticated users have a private in-app inbox. Notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Claim submission and decisions notify the claimant; report moderation notifies the report owner; scheduling, cancellation, and completion of collection notify the claimant; confirming a match notifies both report owners. Titles and bodies use public report facts only and never include private claim submissions, private report identifiers, or evidence. This milestone provides REST polling; authenticated WebSocket delivery remains a later bonus.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/notifications` | Paginated inbox, newest first, with optional `unreadOnly=true`. |
+| `GET` | `/api/v1/notifications/unread-count` | Count unread notifications for the signed-in user. |
+| `GET` | `/api/v1/notifications/{notificationId}` | Read one notification owned by the signed-in user. |
+| `PATCH` | `/api/v1/notifications/{notificationId}/read` | Mark one owned notification read; repeated calls are idempotent. |
+| `POST` | `/api/v1/notifications/read-all` | Mark all unread notifications read and return the number updated. |
+
 ### Claim and safekeeping request and transition rules
 
 - Claim submission JSON requires `foundReportId` and `privateSubmission` (20–4,000 characters). The referenced found report must be published and available; its reporter cannot claim it.
@@ -141,6 +153,7 @@ Only an approved claim whose found item remains published and `RESERVED_FOR_COLL
 - Safekeeping event JSON requires `eventType` (`DEPOSITED` or `TRANSFERRED`), active `arrangementCode`, and `occurredAt`; optional fields are `storageLocationId`, `custodianUserId`, and `notes`. A configured arrangement can require a storage location and/or custodian. Custody event times cannot be future-dated or older than the latest event. Availability updates require `status` and a reason; administrators cannot directly set `RESERVED_FOR_COLLECTION` or `RETURNED`.
 - Matching thresholds are decimal scores from 0 to 100; settings validation requires `strongScore > minimumScore`. A match review requires a reason and only a pending current snapshot may be confirmed or dismissed.
 - Handover creation requires `claimId` for an approved claim and a future `scheduledAt`. Cancellation requires a reason. Completion requires `completedAt` and claimant confirmation notes; the recorded time cannot be in the future or before the handover was created.
+- Notification access is strictly per recipient: another authenticated user receives `404` for an unknown or foreign notification. The inbox supports zero-based pagination with a maximum page size of 50.
 
 All `/api/v1/admin/**` routes require the `ADMIN` role. State-changing browser calls require CSRF protection. This local filesystem evidence store is not a production object-storage solution; no public deployment is configured.
 
@@ -220,6 +233,6 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 47/47 (27 HTTP integration, 11 unit, 9 database foundation).
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, and physical handover are implemented. Notifications, analytics, frontend, and deployment remain in progress.
+- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 50/50 (30 HTTP integration, 11 unit, 9 database foundation).
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, and in-app notifications are implemented. Analytics, WebSocket delivery, frontend, and deployment remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
