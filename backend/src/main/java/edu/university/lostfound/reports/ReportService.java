@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
+import edu.university.lostfound.matches.MatchingService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,9 +20,11 @@ public class ReportService {
             Set.of("SUBMITTED", "IN_REVIEW", "PUBLISHED");
 
     private final ReportRepository reports;
+    private final MatchingService matching;
 
-    public ReportService(ReportRepository reports) {
+    public ReportService(ReportRepository reports, MatchingService matching) {
         this.reports = reports;
+        this.matching = matching;
     }
 
     @Transactional
@@ -223,6 +226,7 @@ public class ReportService {
             updateFoundDetails(reportId, userId, state, request);
         }
         reports.audit(userId, "REPORT_UPDATED", reportId, "Report details updated");
+        matching.recomputeForReport(reportId);
         return reports.findOwnedReport(reportId, userId).orElseThrow();
     }
 
@@ -253,6 +257,7 @@ public class ReportService {
                 userId,
                 "Withdrawn by report owner");
         reports.audit(userId, "REPORT_WITHDRAWN", reportId, "Report withdrawn by its owner");
+        matching.recomputeForReport(reportId);
     }
 
     @Transactional
@@ -275,6 +280,7 @@ public class ReportService {
         reports.changeLostRecoveryStatus(reportId, "OPEN", "RECOVERED");
         reports.createLostRecoveryHistory(reportId, "OPEN", "RECOVERED", userId, reason);
         reports.audit(userId, "LOST_ITEM_RECOVERED", reportId, "Lost item marked recovered");
+        matching.recomputeForReport(reportId);
         return reports.findOwnedReport(reportId, userId).orElseThrow();
     }
 
@@ -302,6 +308,7 @@ public class ReportService {
                 moderatorId,
                 normalizePrivateDetails(request.reason()));
         reports.audit(moderatorId, "REPORT_MODERATED", reportId, "Report moderation status changed");
+        matching.recomputeForReport(reportId);
     }
 
     private void updateFoundDetails(
