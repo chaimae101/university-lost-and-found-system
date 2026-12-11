@@ -77,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(7, applied);
+        assertEquals(8, applied);
     }
 
     @Test
@@ -91,7 +91,7 @@ class DatabaseFoundationTest {
                   AND table_name <> 'flyway_schema_history'
                 """,
                 Integer.class);
-        assertEquals(29, applicationTables);
+        assertEquals(31, applicationTables);
 
         Integer foreignKeys = jdbc.queryForObject(
                 """
@@ -109,9 +109,17 @@ class DatabaseFoundationTest {
         assertIndexExists("revoked_tokens", "ix_revoked_tokens_expiry", "BTREE");
         assertIndexExists("lost_recovery_history", "ix_lost_recovery_timeline", "BTREE");
         assertIndexExists("claims", "uq_claims_active_claimant_per_report", "BTREE");
+        assertIndexExists("handover_records", "uq_handover_one_non_cancelled_per_item", "BTREE");
+        assertIndexExists("match_suggestions", "uq_match_pair_version_fingerprint", "BTREE");
+        assertIndexExists("match_review_history", "ix_match_review_timeline", "BTREE");
+        assertIndexExists("handover_status_history", "ix_handover_history_timeline", "BTREE");
         assertColumnExists("found_report_details", "private_identifiers");
         assertColumnExists("storage_arrangements", "reporter_may_be_custodian");
         assertColumnExists("item_reports", "event_location_description");
+        assertColumnExists("match_suggestions", "source_fingerprint");
+        assertColumnExists("match_suggestions", "current_snapshot");
+        assertColumnExists("handover_records", "active_or_completed_report_id");
+        assertColumnExists("match_suggestions", "review_status");
     }
 
     @Test
@@ -120,7 +128,13 @@ class DatabaseFoundationTest {
         assertEquals(6, countRows("categories"));
         assertEquals(3, countRows("storage_arrangements"));
         assertEquals(5, countRows("match_factor_types"));
-        assertEquals(8, countRows("system_settings"));
+        assertEquals(10, countRows("system_settings"));
+        assertEquals("45", jdbc.queryForObject(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.minimum_score'",
+                String.class));
+        assertEquals("75", jdbc.queryForObject(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.strong_score'",
+                String.class));
         assertEquals(1, countRows("admin_bootstrap_state"));
         assertEquals(2, countRows("users"), "Only this test's fixture users should exist");
         assertEquals(0, jdbc.queryForObject(
@@ -201,6 +215,25 @@ class DatabaseFoundationTest {
         assertThrows(DuplicateKeyException.class, this::insertCompletedHandover);
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM handover_records WHERE found_report_id = ? AND outcome = 'COMPLETED'",
+                Integer.class,
+                fixture.reportId()));
+    }
+
+    @Test
+    void onlyOneActiveScheduledHandoverCanExistForAnItem() {
+        insertScheduledHandover();
+        assertThrows(DuplicateKeyException.class, this::insertScheduledHandover);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM handover_records WHERE found_report_id = ? AND outcome = 'SCHEDULED'",
+                Integer.class,
+                fixture.reportId()));
+
+        jdbc.update(
+                "UPDATE handover_records SET outcome = 'CANCELLED' WHERE found_report_id = ? AND outcome = 'SCHEDULED'",
+                fixture.reportId());
+        insertScheduledHandover();
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM handover_records WHERE found_report_id = ? AND outcome = 'SCHEDULED'",
                 Integer.class,
                 fixture.reportId()));
     }
@@ -317,6 +350,18 @@ class DatabaseFoundationTest {
                 INSERT INTO handover_records
                     (found_report_id, claim_id, recorded_by, outcome, completed_at, completion_notes)
                 VALUES (?, ?, ?, 'COMPLETED', CURRENT_TIMESTAMP(6), 'Synthetic constraint test')
+                """,
+                fixture.reportId(),
+                fixture.claimId(),
+                fixture.reporterId());
+    }
+
+    private void insertScheduledHandover() {
+        jdbc.update(
+                """
+                INSERT INTO handover_records
+                    (found_report_id, claim_id, recorded_by, outcome, scheduled_at, collection_instructions)
+                VALUES (?, ?, ?, 'SCHEDULED', DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL 1 DAY), 'Synthetic schedule')
                 """,
                 fixture.reportId(),
                 fixture.claimId(),

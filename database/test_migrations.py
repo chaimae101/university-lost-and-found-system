@@ -49,6 +49,7 @@ class MigrationContractTests(unittest.TestCase):
                 "V5__reported_location_description.sql",
                 "V6__lost_recovery_history.sql",
                 "V7__claim_workflow_constraints_and_responses.sql",
+                "V8__matching_review_and_handover_workflows.sql",
             ],
         )
 
@@ -141,6 +142,37 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("uq_claim_id_claimant", migration)
         self.assertIn("CREATE TABLE claimant_responses", migration)
         self.assertIn("FOREIGN KEY (claim_id, claimant_id)", migration)
+
+    def test_matching_snapshots_review_and_handover_scheduling_are_versioned(self):
+        migration = (
+            MIGRATIONS / "V8__matching_review_and_handover_workflows.sql"
+        ).read_text(encoding="utf-8")
+        for expected in (
+            "source_fingerprint CHAR(64)",
+            "current_snapshot BOOLEAN",
+            "review_status VARCHAR(16)",
+            "CREATE TABLE match_review_history",
+            "matching.minimum_score",
+            "matching.strong_score",
+            "active_or_completed_report_id",
+            "uq_handover_one_non_cancelled_per_item",
+            "CREATE TABLE handover_status_history",
+        ):
+            self.assertIn(expected, migration)
+
+    def test_v8_has_match_review_and_handover_history_foreign_keys(self):
+        migration = (
+            MIGRATIONS / "V8__matching_review_and_handover_workflows.sql"
+        ).read_text(encoding="utf-8")
+        for expected in (
+            "CREATE TABLE match_review_history",
+            "FOREIGN KEY (suggestion_id) REFERENCES match_suggestions",
+            "CREATE TABLE handover_status_history",
+            "FOREIGN KEY (handover_id) REFERENCES handover_records",
+            "matching.minimum_score",
+            "matching.strong_score",
+        ):
+            self.assertIn(expected, migration)
 
     def test_erd_entities_match_migration_tables(self):
         schema = "\n".join(

@@ -143,6 +143,21 @@ class ReportIntegrationTest {
                         Long.class,
                         userId);
                 for (Long reportId : reportIds) {
+                    List<Long> suggestionIds = jdbc.queryForList(
+                            """
+                            SELECT suggestion_id FROM match_suggestions
+                            WHERE lost_report_id = ? OR found_report_id = ?
+                            """,
+                            Long.class,
+                            reportId,
+                            reportId);
+                    for (Long suggestionId : suggestionIds) {
+                        jdbc.update("DELETE FROM notifications WHERE suggestion_id = ?", suggestionId);
+                        jdbc.update("DELETE FROM match_review_history WHERE suggestion_id = ?", suggestionId);
+                        jdbc.update("DELETE FROM match_factors WHERE suggestion_id = ?", suggestionId);
+                        jdbc.update("DELETE FROM match_dismissals WHERE suggestion_id = ?", suggestionId);
+                        jdbc.update("DELETE FROM match_suggestions WHERE suggestion_id = ?", suggestionId);
+                    }
                     jdbc.update(
                             "DELETE FROM audit_logs WHERE resource_type = 'REPORT' AND resource_id = ?",
                             reportId);
