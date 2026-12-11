@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** claims/private evidence and safekeeping/storage administration are implemented and tested. Matching, physical handover, remaining notifications/analytics, and frontend are still in progress.
+**Current stage:** the rule-based matching engine and physical handover/collection workflows are implemented and tested alongside claims and safekeeping. Notifications, analytics, frontend, and deployment remain in progress.
 
 ## Planned stack
 
@@ -93,7 +93,7 @@ An active claim means `PENDING`, `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, or
 
 ## Implemented safekeeping administration
 
-Custody updates are append-only events; the current arrangement, custodian, and location are taken from the latest event. A complete deposit can move `AWAITING_STORAGE` to `AVAILABLE`. Administrators may separately move `AVAILABLE` to `AWAITING_STORAGE` when no active claims exist. Only claim approval may set `RESERVED_FOR_COLLECTION`; physical handover will own `RETURNED`.
+Custody updates are append-only events; the current arrangement, custodian, and location are taken from the latest event. A complete deposit can move `AWAITING_STORAGE` to `AVAILABLE`. Administrators may separately move `AVAILABLE` to `AWAITING_STORAGE` when no active claims exist. Only claim approval sets `RESERVED_FOR_COLLECTION`; only completed handover sets `RETURNED`.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -101,13 +101,46 @@ Custody updates are append-only events; the current arrangement, custodian, and 
 | `POST` | `/api/v1/admin/found-reports/{reportId}/safekeeping/events` | Append a validated deposit or transfer with arrangement, location, custodian, notes, and event time. |
 | `PATCH` | `/api/v1/admin/found-reports/{reportId}/safekeeping/availability` | Change between `AWAITING_STORAGE` and `AVAILABLE` with a reason. |
 
-### Request and transition rules
+## Implemented matching suggestions
+
+The rule-based matcher uses public report data only: category, title keywords, public-description keywords, event time, and reported location. It reads the established factor weights from `system_settings`; administrators can configure the minimum potential score and strong score (`45` and `75` by default). Scores below the configured potential threshold are not shown. Strength (`POTENTIAL` or `STRONG`) is separate from administrator review (`PENDING`, `CONFIRMED`, `DISMISSED`); `DISMISSED` is the administrative rejection of a suggestion.
+
+Suggestions are refreshed when eligible reports are published/edited and when found-item eligibility changes. Score snapshots are immutable and fingerprinted; earlier versions remain stored but are not shown as current. Users see only suggestions involving their own reports and only public fields for the other report. A match or its confirmation never approves a claim, reserves an item, or records a return.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/matches` | List current matches involving the signed-in user's reports. |
+| `GET` | `/api/v1/matches/{suggestionId}` | Read an own-report match and its factor explanations. |
+| `POST` | `/api/v1/matches/{suggestionId}/dismiss` | Hide one suggestion for this user only. |
+| `GET` | `/api/v1/admin/matches` | Paginated/filterable administrator review queue. |
+| `GET` | `/api/v1/admin/matches/{suggestionId}` | Read a public-data match snapshot and factor explanations. |
+| `PATCH` | `/api/v1/admin/matches/{suggestionId}/review` | Confirm or globally dismiss a current match with a reason. |
+| `GET` | `/api/v1/admin/matching/settings` | Read configurable thresholds and existing factor weights. |
+| `PUT` | `/api/v1/admin/matching/settings` | Update potential/strong thresholds; strong must exceed potential. |
+
+## Implemented physical handover and collection
+
+Only an approved claim whose found item remains published and `RESERVED_FOR_COLLECTION` can be scheduled. One non-cancelled handover per item is enforced in MySQL. Cancelling an appointment preserves the approved claim's reservation and allows rescheduling. Completion must be confirmed by an administrator other than the claimant or report owner. It transactionally completes the handover, sets the item to `RETURNED`, records item-state history, and appends a `COLLECTED` custody event.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/handovers/mine` | List handovers for the authenticated claimant. |
+| `GET` | `/api/v1/handovers/{handoverId}` | Read a handover only when it belongs to the authenticated claimant. |
+| `POST` | `/api/v1/admin/handovers` | Schedule collection for an approved claim. |
+| `GET` | `/api/v1/admin/handovers` | Paginated/filterable administrator handover history. |
+| `GET` | `/api/v1/admin/handovers/{handoverId}` | Read handover details and status history. |
+| `PATCH` | `/api/v1/admin/handovers/{handoverId}/cancel` | Cancel a scheduled attempt with a reason. |
+| `PATCH` | `/api/v1/admin/handovers/{handoverId}/complete` | Confirm physical collection and mark the item returned. |
+
+### Claim and safekeeping request and transition rules
 
 - Claim submission JSON requires `foundReportId` and `privateSubmission` (20–4,000 characters). The referenced found report must be published and available; its reporter cannot claim it.
 - Administrator status updates accept `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, `APPROVED`, or `REJECTED` plus an optional `decisionReason` (maximum 1,000 characters). A reason is required for requests for more information, approval, and rejection. Valid paths start at `PENDING`, may pass through `UNDER_REVIEW` or `ADDITIONAL_INFO_REQUESTED`, and end at approval/rejection. Claimants may cancel only pending or information-requested claims; an information-request response is appended and returns the claim to `PENDING`.
 - Approval locks the claim/item in one transaction, verifies the item remains published and available, records claim history, and moves item availability to `RESERVED_FOR_COLLECTION`. An admin who is the claimant or the found-report owner is forbidden from reviewing that claim.
 - Evidence upload uses one `file` multipart part. Only PNG/JPEG/PDF content is accepted, maximum 5 MiB per file and five files per claim. The original filename and client-supplied media type are not trusted. Invalid submissions return `400`; duplicate active claims or invalid transitions return `409`; inaccessible/unknown claims return `404`; unauthorized admin routes return `403`; oversized uploads return `413`.
 - Safekeeping event JSON requires `eventType` (`DEPOSITED` or `TRANSFERRED`), active `arrangementCode`, and `occurredAt`; optional fields are `storageLocationId`, `custodianUserId`, and `notes`. A configured arrangement can require a storage location and/or custodian. Custody event times cannot be future-dated or older than the latest event. Availability updates require `status` and a reason; administrators cannot directly set `RESERVED_FOR_COLLECTION` or `RETURNED`.
+- Matching thresholds are decimal scores from 0 to 100; settings validation requires `strongScore > minimumScore`. A match review requires a reason and only a pending current snapshot may be confirmed or dismissed.
+- Handover creation requires `claimId` for an approved claim and a future `scheduledAt`. Cancellation requires a reason. Completion requires `completedAt` and claimant confirmation notes; the recorded time cannot be in the future or before the handover was created.
 
 All `/api/v1/admin/**` routes require the `ADMIN` role. State-changing browser calls require CSRF protection. This local filesystem evidence store is not a production object-storage solution; no public deployment is configured.
 
@@ -187,6 +220,6 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V7 were freshly applied and verified on MySQL 8.4.13. All 13 migration/design checks pass, and the full Maven suite reports 32 passed, 0 failed, 0 errors (8 database, 8 authentication HTTP, 6 unit, 5 report/reference-data, 5 claims/safekeeping).
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, one-time administrator setup, report CRUD/search/moderation, profile updates, reference-data CRUD, claims, private evidence, and safekeeping administration are implemented. Matching, handover, frontend, and deployment remain in progress.
+- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 47/47 (27 HTTP integration, 11 unit, 9 database foundation).
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, and physical handover are implemented. Notifications, analytics, frontend, and deployment remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
