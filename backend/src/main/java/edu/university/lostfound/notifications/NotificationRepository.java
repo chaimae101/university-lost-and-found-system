@@ -1,14 +1,19 @@
 package edu.university.lostfound.notifications;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -93,7 +98,7 @@ public class NotificationRepository {
                 recipientId);
     }
 
-    public void create(
+    public long create(
             long recipientId,
             String eventType,
             String title,
@@ -101,19 +106,38 @@ public class NotificationRepository {
             Long reportId,
             Long claimId,
             Long suggestionId) {
-        jdbc.update(
-                """
-                INSERT INTO notifications
-                    (recipient_id, event_type, title, body, report_id, claim_id, suggestion_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                recipientId,
-                eventType,
-                title,
-                body,
-                reportId,
-                claimId,
-                suggestionId);
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    """
+                    INSERT INTO notifications
+                        (recipient_id, event_type, title, body, report_id, claim_id, suggestion_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    Statement.RETURN_GENERATED_KEYS);
+            statement.setLong(1, recipientId);
+            statement.setString(2, eventType);
+            statement.setString(3, title);
+            statement.setString(4, body);
+            setNullableLong(statement, 5, reportId);
+            setNullableLong(statement, 6, claimId);
+            setNullableLong(statement, 7, suggestionId);
+            return statement;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("The database did not return a notification identifier.");
+        }
+        return key.longValue();
+    }
+
+    private void setNullableLong(PreparedStatement statement, int index, Long value)
+            throws SQLException {
+        if (value == null) {
+            statement.setNull(index, Types.BIGINT);
+        } else {
+            statement.setLong(index, value);
+        }
     }
 
     private NotificationResponse mapNotification(ResultSet resultSet) throws SQLException {
