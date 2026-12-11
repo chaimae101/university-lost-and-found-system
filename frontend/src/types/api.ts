@@ -1,0 +1,320 @@
+export interface Page<T> {
+  content: T[]
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+}
+
+export interface AuthUser {
+  userId: number
+  email: string
+  displayName: string
+  affiliationStatus: string
+  roles: string[]
+}
+
+export interface CategoryOption {
+  categoryId: number
+  code: string
+  displayName: string
+}
+
+export interface LocationOption {
+  locationId: number
+  code: string
+  displayName: string
+}
+
+export interface StorageArrangementOption {
+  arrangementId: number
+  code: string
+  displayName: string
+  instructions: string
+  requiresCustodian: boolean
+  reporterMayBeCustodian: boolean
+  requiresStorageLocation: boolean
+}
+
+export interface StorageLocationOption {
+  storageLocationId: number
+  code: string
+  displayName: string
+  campusLocationId: number | null
+}
+
+export interface PublicItem {
+  reportId: number
+  reportKind: 'LOST' | 'FOUND'
+  categoryCode: string
+  categoryName: string
+  title: string
+  publicDescription: string
+  occurredAt: string | null
+  eventLocationDescription: string
+  publicationStatus: string
+  foundItemStatus: string | null
+}
+
+export interface OwnedReport {
+  reportId: number
+  reportKind: 'LOST' | 'FOUND'
+  categoryId: number
+  title: string
+  publicDescription: string
+  occurredAt: string | null
+  eventLocationId: number | null
+  eventLocationDescription: string
+  publicationStatus: string
+  privateIdentifiers: string | null
+  recoveryStatus: string | null
+  foundItemStatus: string | null
+  storageArrangementCode: string | null
+}
+
+export interface ClaimSummary {
+  claimId: number
+  foundReportId: number
+  reportTitle: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ClaimStatusHistory {
+  historyId: number
+  fromStatus: string | null
+  toStatus: string
+  changedBy: number | null
+  decisionReason: string | null
+  changedAt: string
+}
+
+export interface ClaimantResponseEntry {
+  responseId: number
+  responseText: string
+  createdAt: string
+}
+
+export interface ClaimEvidence {
+  evidenceId: number
+  mediaType: string
+  sizeBytes: number
+  uploadedAt: string
+}
+
+export interface ClaimDetails extends ClaimSummary {
+  claimantId: number
+  claimantDisplayName: string
+  privateSubmission: string
+  statusHistory: ClaimStatusHistory[]
+  claimantResponses: ClaimantResponseEntry[]
+  evidence: ClaimEvidence[]
+}
+
+export interface MatchReportPreview {
+  reportId: number
+  reportKind: 'LOST' | 'FOUND'
+  categoryCode: string
+  categoryName: string
+  title: string
+  publicDescription: string
+  occurredAt: string | null
+  eventLocationDescription: string
+  foundItemStatus: string | null
+}
+
+export interface MatchFactor {
+  factorCode: string
+  displayName: string
+  contributionPoints: number
+  explanationCode: string
+  explanation: string
+}
+
+export interface UserMatch {
+  suggestionId: number
+  ownReportId: number
+  otherReport: MatchReportPreview
+  score: number
+  strength: 'POTENTIAL' | 'STRONG' | string
+  reviewStatus: string
+  createdAt: string
+  factors: MatchFactor[]
+}
+
+export interface HandoverSummary {
+  handoverId: number
+  foundReportId: number
+  claimId: number
+  reportTitle: string
+  outcome: string
+  scheduledAt: string
+  completedAt: string | null
+  collectionInstructions: string | null
+  createdAt: string
+}
+
+export interface HandoverHistory {
+  historyId: number
+  fromOutcome: string | null
+  toOutcome: string
+  changedBy: number
+  reason: string
+  changedAt: string
+}
+
+export interface HandoverDetails extends HandoverSummary {
+  claimantId: number
+  claimantDisplayName: string
+  completionNotes: string | null
+  recordedBy: number
+  history: HandoverHistory[]
+}
+
+export interface NotificationItem {
+  notificationId: number
+  eventType: string
+  title: string
+  body: string
+  reportId: number | null
+  claimId: number | null
+  suggestionId: number | null
+  createdAt: string
+  readAt: string | null
+}
+
+export interface NotificationUnreadCount {
+  unreadCount: number
+}
+
+export interface NotificationReadAll {
+  updated: number
+}
+
+export interface AnalyticsOverview {
+  totalUsers: number
+  publishedReports: number
+  lostReports: number
+  foundReports: number
+  openClaims: number
+  approvedClaims: number
+  scheduledHandovers: number
+  completedHandovers: number
+  availableFoundItems: number
+  returnedFoundItems: number
+}
+
+export interface CategoryReportCount {
+  categoryId: number
+  categoryCode: string
+  categoryName: string
+  lostReports: number
+  foundReports: number
+  totalReports: number
+}
+
+export interface StatusCount {
+  status: string
+  count: number
+}
+
+export interface HandoverOutcomeCount {
+  outcome: string
+  count: number
+}
+
+export interface ActivityPoint {
+  date: string
+  reportsCreated: number
+  claimsSubmitted: number
+  handoversCompleted: number
+  matchesCreated: number
+}
+
+export interface AuditLogEntry {
+  auditId: number
+  actorId: number | null
+  actorDisplayName: string | null
+  actionCode: string
+  resourceType: string
+  resourceId: number | null
+  eventSummary: string | null
+  occurredAt: string
+}
+
+export interface AdminClaimSummary {
+  claimId: number
+  foundReportId: number
+  reportTitle: string
+  claimantId: number
+  claimantDisplayName: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminMatchSummary {
+  suggestionId: number
+  lostReportId: number
+  lostTitle: string
+  foundReportId: number
+  foundTitle: string
+  score: number
+  strength: string
+  reviewStatus: string
+  createdAt: string
+}
+
+export interface AdminMatchDetails {
+  suggestionId: number
+  lostReport: MatchReportPreview
+  foundReport: MatchReportPreview
+  algorithmVersion: string
+  score: number
+  strength: string
+  reviewStatus: string
+  createdAt: string
+  factors: MatchFactor[]
+  reviewHistory: {
+    historyId: number
+    fromStatus: string | null
+    toStatus: string
+    changedBy: number
+    reason: string
+    changedAt: string
+  }[]
+}
+
+export interface SafekeepingDetails {
+  foundReportId: number
+  reportTitle: string
+  publicationStatus: string
+  foundItemStatus: string
+  currentCustody: CustodyEvent | null
+  custodyHistory: CustodyEvent[]
+  availabilityHistory: {
+    historyId: number
+    fromState: string | null
+    toState: string
+    changedBy: number | null
+    reason: string | null
+    changedAt: string
+  }[]
+}
+
+export interface CustodyEvent {
+  custodyEventId: number
+  eventType: string
+  arrangementCode: string
+  arrangementName: string
+  storageLocationId: number | null
+  storageLocationCode: string | null
+  storageLocationName: string | null
+  custodianUserId: number | null
+  custodianDisplayName: string | null
+  recordedBy: number
+  notes: string | null
+  occurredAt: string
+  recordedAt: string
+}

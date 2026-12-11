@@ -1,0 +1,67 @@
+# The Found Desk — Vue frontend
+
+Vue 3 + TypeScript + Vite single-page application for the University Lost and Found Management
+System. The visual direction is “The Found Desk”: warm paper surfaces, deep forest ink, one amber
+accent, editorial typography, and restrained motion.
+
+## Run locally
+
+1. Start MySQL and the Spring Boot API from the repository root:
+
+   ```bash
+   docker compose --profile app up -d backend
+   ```
+
+   The API listens on `http://localhost:8080` and the Vite dev proxy forwards `/api` there.
+
+2. Install and run the frontend:
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Open `http://localhost:5173`. Use `localhost` rather than `127.0.0.1` in development so the
+   browser origin matches the API’s configured `FRONTEND_ORIGIN`.
+
+3. Production build:
+
+   ```bash
+   npm run build
+   npm run preview
+   ```
+
+## API and security integration
+
+- Authentication uses the backend’s short-lived JWT in an HttpOnly, SameSite cookie. The SPA does
+  not read or store the token.
+- State-changing calls use Spring Security’s CSRF cookie. The backend scopes `XSRF-TOKEN` to `/`
+  so the SPA can read it; Axios sends it as `X-XSRF-TOKEN`.
+- Set `VITE_API_BASE_URL` only when the frontend is served from a different origin. For same-origin
+  deployment leave it empty and serve the built `dist/` behind the same reverse proxy as `/api`.
+- Production must enable `COOKIE_SECURE=true`, HTTPS, and a verified TLS certificate.
+
+## Pages
+
+| Area | Routes |
+|---|---|
+| Public | `/`, `/items/:id`, `/login`, `/register` |
+| Reports | `/reports/new`, `/me/reports` |
+| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications` |
+| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/audit` |
+
+The SPA covers public browse/search and item detail; lost/found report creation; private claims and
+evidence upload/download; match explanations and dismissal; notification inbox and read actions;
+collection details; admin moderation, claim decisions, match review, handover scheduling and
+completion, custody events, analytics charts, and filterable audit history.
+
+## Verification
+
+- `npm run build` passes TypeScript checking (`vue-tsc`) and the Vite production build.
+- The core browser journeys were exercised against the real API: register/login, submit and
+  moderate lost/found notices, public browse, private claim submission, match explanation,
+  notification read-all, second-administrator claim approval, collection scheduling/completion,
+  safekeeping, analytics charts, and audit history.
+- An automated frontend unit/component/E2E suite is not included yet; this is recorded as
+  remaining test work in `../docs/PROJECT_TRACKER.md`.

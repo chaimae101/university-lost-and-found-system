@@ -1,0 +1,338 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import {
+  Archive,
+  CheckCircle2,
+  Clock3,
+  FileText,
+  Handshake,
+  PackageCheck,
+  Users,
+} from '@lucide/vue'
+import type { ChartData, ChartOptions } from 'chart.js'
+import AdminTabs from '../components/AdminTabs.vue'
+import ChartPanel from '../components/ChartPanel.vue'
+import ErrorNotice from '../components/ErrorNotice.vue'
+import LoadingBlock from '../components/LoadingBlock.vue'
+import PageHeader from '../components/PageHeader.vue'
+import { api, errorMessage } from '../lib/api'
+import { humanize } from '../lib/format'
+import type {
+  ActivityPoint,
+  AnalyticsOverview,
+  CategoryReportCount,
+  HandoverOutcomeCount,
+  StatusCount,
+} from '../types/api'
+
+const overview = ref<AnalyticsOverview | null>(null)
+const categories = ref<CategoryReportCount[]>([])
+const reportStatuses = ref<StatusCount[]>([])
+const claimStatuses = ref<StatusCount[]>([])
+const handoverOutcomes = ref<HandoverOutcomeCount[]>([])
+const activity = ref<ActivityPoint[]>([])
+const loading = ref(true)
+const error = ref('')
+const activityDays = ref(30)
+
+const gridColor = 'rgba(120, 104, 76, 0.14)'
+const textColor = '#4d554e'
+const forest = '#244c3a'
+const forestSoft = 'rgba(36, 76, 58, 0.22)'
+const amber = '#c9822f'
+const amberSoft = 'rgba(201, 130, 47, 0.2)'
+const rust = '#a64735'
+
+const chartOptions: ChartOptions = {
+  plugins: {
+    legend: {
+      labels: { color: textColor, boxWidth: 10, boxHeight: 10, usePointStyle: true },
+    },
+  },
+  scales: {
+    x: {
+      ticks: { color: textColor, maxRotation: 0, autoSkip: true },
+      grid: { color: gridColor },
+    },
+    y: {
+      beginAtZero: true,
+      ticks: { color: textColor, precision: 0 },
+      grid: { color: gridColor },
+    },
+  },
+}
+
+const doughnutOptions: ChartOptions<any> = {
+  cutout: '62%',
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { color: textColor, boxWidth: 10, boxHeight: 10, usePointStyle: true },
+    },
+  },
+}
+
+const activityChart = computed<ChartData>(() => ({
+  labels: activity.value.map((point) => point.date.slice(5)),
+  datasets: [
+    {
+      label: 'Reports',
+      data: activity.value.map((point) => point.reportsCreated),
+      borderColor: forest,
+      backgroundColor: forestSoft,
+      fill: true,
+      tension: 0.35,
+      pointRadius: 0,
+      borderWidth: 2,
+    },
+    {
+      label: 'Claims',
+      data: activity.value.map((point) => point.claimsSubmitted),
+      borderColor: amber,
+      backgroundColor: amberSoft,
+      fill: true,
+      tension: 0.35,
+      pointRadius: 0,
+      borderWidth: 2,
+    },
+    {
+      label: 'Collections',
+      data: activity.value.map((point) => point.handoversCompleted),
+      borderColor: rust,
+      backgroundColor: 'rgba(166, 71, 53, 0.15)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: 0,
+      borderWidth: 2,
+    },
+  ],
+}))
+
+const categoryChart = computed<ChartData>(() => ({
+  labels: categories.value.map((category) => category.categoryName),
+  datasets: [
+    {
+      label: 'Lost',
+      data: categories.value.map((category) => category.lostReports),
+      backgroundColor: forest,
+      borderRadius: 4,
+      stack: 'reports',
+    },
+    {
+      label: 'Found',
+      data: categories.value.map((category) => category.foundReports),
+      backgroundColor: amber,
+      borderRadius: 4,
+      stack: 'reports',
+    },
+  ],
+}))
+
+const claimChart = computed<ChartData>(() => ({
+  labels: claimStatuses.value.map((entry) => humanize(entry.status)),
+  datasets: [
+    {
+      label: 'Claims',
+      data: claimStatuses.value.map((entry) => entry.count),
+      backgroundColor: ['#2f6b4f', '#c9822f', '#b97825', '#3f6b8a', '#a64735', '#8a8a7f'],
+      borderWidth: 0,
+    },
+  ],
+}))
+
+const handoverChart = computed<ChartData>(() => ({
+  labels: handoverOutcomes.value.map((entry) => humanize(entry.outcome)),
+  datasets: [
+    {
+      label: 'Handovers',
+      data: handoverOutcomes.value.map((entry) => entry.count),
+      backgroundColor: [forest, '#8a8a7f', '#2f6b4f'],
+      borderRadius: 4,
+    },
+  ],
+}))
+
+async function fetchAnalytics(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    const [overviewResponse, categoryResponse, statusResponse, claimResponse, handoverResponse, activityResponse] =
+      await Promise.all([
+        api.get<AnalyticsOverview>('/api/v1/admin/analytics/overview'),
+        api.get<CategoryReportCount[]>('/api/v1/admin/analytics/reports-by-category'),
+        api.get<StatusCount[]>('/api/v1/admin/analytics/reports-by-status'),
+        api.get<StatusCount[]>('/api/v1/admin/analytics/claims-by-status'),
+        api.get<HandoverOutcomeCount[]>('/api/v1/admin/analytics/handovers-by-outcome'),
+        api.get<ActivityPoint[]>('/api/v1/admin/analytics/activity', {
+          params: { days: activityDays.value },
+        }),
+      ])
+    overview.value = overviewResponse.data
+    categories.value = categoryResponse.data.filter((category) => category.totalReports > 0)
+    reportStatuses.value = statusResponse.data
+    claimStatuses.value = claimResponse.data
+    handoverOutcomes.value = handoverResponse.data
+    activity.value = activityResponse.data
+  } catch (caught) {
+    error.value = errorMessage(caught)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function changeDays(): Promise<void> {
+  const response = await api.get<ActivityPoint[]>('/api/v1/admin/analytics/activity', {
+    params: { days: activityDays.value },
+  })
+  activity.value = response.data
+}
+
+onMounted(fetchAnalytics)
+</script>
+
+<template>
+  <div class="admin-view">
+    <PageHeader
+      eyebrow="Admin workspace"
+      title="Desk analytics"
+      description="Read-only operational totals and SQL-backed activity, so the desk can see patterns without a separate reporting store."
+    >
+      <template #actions>
+        <label class="compact-field">
+          <span>Window</span>
+          <select v-model.number="activityDays" @change="changeDays">
+            <option :value="7">7 days</option>
+            <option :value="30">30 days</option>
+            <option :value="60">60 days</option>
+            <option :value="90">90 days</option>
+          </select>
+        </label>
+      </template>
+    </PageHeader>
+    <AdminTabs />
+
+    <ErrorNotice v-if="error" :message="error" />
+    <LoadingBlock v-if="loading" />
+
+    <template v-else-if="overview">
+      <section class="metric-grid" aria-label="Overview">
+        <article class="metric-card">
+          <Users :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.totalUsers }}</span>
+          <span class="metric-label">Accounts</span>
+        </article>
+        <article class="metric-card">
+          <FileText :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.publishedReports }}</span>
+          <span class="metric-label">Published reports</span>
+          <span class="metric-detail">{{ overview.lostReports }} lost · {{ overview.foundReports }} found</span>
+        </article>
+        <article class="metric-card">
+          <Clock3 :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.openClaims }}</span>
+          <span class="metric-label">Open claims</span>
+          <span class="metric-detail">{{ overview.approvedClaims }} approved</span>
+        </article>
+        <article class="metric-card">
+          <Handshake :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.scheduledHandovers }}</span>
+          <span class="metric-label">Scheduled collections</span>
+        </article>
+        <article class="metric-card">
+          <CheckCircle2 :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.completedHandovers }}</span>
+          <span class="metric-label">Completed handovers</span>
+        </article>
+        <article class="metric-card">
+          <Archive :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.returnedFoundItems }}</span>
+          <span class="metric-label">Items returned</span>
+          <span class="metric-detail">{{ overview.availableFoundItems }} currently available</span>
+        </article>
+      </section>
+
+      <div class="chart-grid">
+        <section class="chart-panel chart-wide">
+          <div class="chart-panel-heading">
+            <div>
+              <p class="eyebrow">Last {{ activityDays }} days</p>
+              <h2>Desk activity</h2>
+            </div>
+            <PackageCheck :size="22" aria-hidden="true" />
+          </div>
+          <ChartPanel
+            type="line"
+            :data="activityChart"
+            :options="chartOptions"
+            label="Daily report, claim, and collection activity"
+          />
+        </section>
+
+        <section class="chart-panel">
+          <div class="chart-panel-heading">
+            <div>
+              <p class="eyebrow">Published notices</p>
+              <h2>Reports by category</h2>
+            </div>
+          </div>
+          <ChartPanel
+            type="bar"
+            :data="categoryChart"
+            :options="chartOptions"
+            label="Published lost and found reports grouped by category"
+          />
+        </section>
+
+        <section class="chart-panel">
+          <div class="chart-panel-heading">
+            <div>
+              <p class="eyebrow">All claims</p>
+              <h2>Claims by status</h2>
+            </div>
+          </div>
+          <ChartPanel
+            type="doughnut"
+            :data="claimChart"
+            :options="doughnutOptions"
+            label="Claims grouped by status"
+          />
+        </section>
+
+        <section class="chart-panel">
+          <div class="chart-panel-heading">
+            <div>
+              <p class="eyebrow">All attempts</p>
+              <h2>Collections by outcome</h2>
+            </div>
+          </div>
+          <ChartPanel
+            type="bar"
+            :data="handoverChart"
+            :options="{ ...chartOptions, indexAxis: 'y' }"
+            label="Handover attempts grouped by outcome"
+          />
+        </section>
+
+        <section class="chart-panel">
+          <div class="chart-panel-heading">
+            <div>
+              <p class="eyebrow">All reports</p>
+              <h2>Publication pipeline</h2>
+            </div>
+          </div>
+          <ul class="status-summary">
+            <li v-for="entry in reportStatuses" :key="entry.status">
+              <span>{{ humanize(entry.status) }}</span>
+              <strong>{{ entry.count }}</strong>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <p class="view-footnote">
+        These totals come from the live MySQL schema. The activity series returns a continuous UTC
+        range with explicit zeroes.
+      </p>
+    </template>
+  </div>
+</template>

@@ -1,0 +1,311 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { FileUp, Handshake, MessageSquareReply, RefreshCw } from '@lucide/vue'
+import AccountTabs from '../components/AccountTabs.vue'
+import EmptyState from '../components/EmptyState.vue'
+import ErrorNotice from '../components/ErrorNotice.vue'
+import LoadingBlock from '../components/LoadingBlock.vue'
+import PageHeader from '../components/PageHeader.vue'
+import PaginationBar from '../components/PaginationBar.vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { api, errorMessage } from '../lib/api'
+import { formatDateTime, humanize } from '../lib/format'
+import { useToastStore } from '../stores/toast'
+import type { ClaimDetails, ClaimSummary, Page } from '../types/api'
+
+const toasts = useToastStore()
+const claims = ref<ClaimSummary[]>([])
+const selected = ref<ClaimDetails | null>(null)
+const loading = ref(true)
+const detailLoading = ref(false)
+const error = ref('')
+const status = ref('')
+const page = ref(0)
+const totalPages = ref(0)
+const totalItems = ref(0)
+const responseText = ref('')
+const responseError = ref('')
+const responseLoading = ref(false)
+const uploadInput = ref<HTMLInputElement | null>(null)
+const uploadLoading = ref(false)
+
+async function fetchClaims(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    const params: Record<string, string | number> = { page: page.value, size: 10 }
+    if (status.value) params.status = status.value
+    const { data } = await api.get<Page<ClaimSummary>>('/api/v1/claims', { params })
+    claims.value = data.content
+    totalPages.value = data.totalPages
+    totalItems.value = data.totalItems
+  } catch (caught) {
+    error.value = errorMessage(caught)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function openClaim(claimId: number): Promise<void> {
+  detailLoading.value = true
+  responseError.value = ''
+  try {
+    const { data } = await api.get<ClaimDetails>(`/api/v1/claims/${claimId}`)
+    selected.value = data
+  } catch (caught) {
+    toasts.push(errorMessage(caught), 'error')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function cancelClaim(): Promise<void> {
+  if (!selected.value) return
+  if (!window.confirm('Cancel this claim? This cannot be undone.')) return
+  try {
+    const { data } = await api.post<ClaimDetails>(`/api/v1/claims/${selected.value.claimId}/cancel`)
+    selected.value = data
+    toasts.push('Claim cancelled.', 'success')
+    await fetchClaims()
+  } catch (caught) {
+    toasts.push(errorMessage(caught), 'error')
+  }
+}
+
+async function respond(): Promise<void> {
+  if (!selected.value) return
+  responseError.value = ''
+  if (responseText.value.trim().length < 10) {
+    responseError.value = 'Write at least 10 characters.'
+    return
+  }
+  responseLoading.value = true
+  try {
+    const { data } = await api.post<ClaimDetails>(
+      `/api/v1/claims/${selected.value.claimId}/responses`,
+      { responseText: responseText.value.trim() },
+    )
+    selected.value = data
+    responseText.value = ''
+    toasts.push('Information sent to the review desk.', 'success')
+    await fetchClaims()
+  } catch (caught) {
+    responseError.value = errorMessage(caught)
+  } finally {
+    responseLoading.value = false
+  }
+}
+
+async function uploadEvidence(event: Event): Promise<void> {
+  if (!selected.value) return
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  uploadLoading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await api.post<ClaimDetails>(
+      `/api/v1/claims/${selected.value.claimId}/evidence`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    )
+    selected.value = data
+    toasts.push('Evidence uploaded privately.', 'success')
+    input.value = ''
+  } catch (caught) {
+    toasts.push(errorMessage(caught), 'error')
+  } finally {
+    uploadLoading.value = false
+  }
+}
+
+async function downloadEvidence(evidenceId: number, mediaType: string): Promise<void> {
+  if (!selected.value) return
+  try {
+    const response = await api.get(
+      `/api/v1/claims/${selected.value.claimId}/evidence/${evidenceId}`,
+      { responseType: 'blob' },
+    )
+    const url = URL.createObjectURL(response.data as Blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `claim-${selected.value.claimId}-evidence-${evidenceId}`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    if (!mediaType) return
+  } catch (caught) {
+    toasts.push(errorMessage(caught), 'error')
+  }
+}
+
+onMounted(fetchClaims)
+</script>
+
+<template>
+  <div class="account-view">
+    <PageHeader
+      eyebrow="My desk"
+      title="My claims"
+      description="Private ownership claims, review decisions, evidence, and requests for more information."
+    >
+      <template #actions>
+        <button class="button button-ghost button-compact" type="button" @click="fetchClaims">
+          <RefreshCw :size="16" aria-hidden="true" /> Refresh
+        </button>
+      </template>
+    </PageHeader>
+    <AccountTabs />
+
+    <div class="toolbar">
+      <div class="toolbar-filters">
+        <label>
+          <span>Status</span>
+          <select v-model="status" @change="page = 0; fetchClaims()">
+            <option value="">Any status</option>
+            <option value="PENDING">Pending</option>
+            <option value="UNDER_REVIEW">Under review</option>
+            <option value="ADDITIONAL_INFO_REQUESTED">More information requested</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </label>
+      </div>
+      <span class="results-count">{{ totalItems }} claims</span>
+    </div>
+
+    <ErrorNotice v-if="error" :message="error" />
+    <LoadingBlock v-if="loading" />
+    <template v-else>
+      <div v-if="claims.length" class="ledger-list">
+        <article v-for="claim in claims" :key="claim.claimId" class="ledger-row">
+          <div class="ledger-row-main">
+            <div class="ledger-row-topline">
+              <span class="ledger-ref">Claim no. {{ claim.claimId }}</span>
+              <StatusBadge :status="claim.status" />
+            </div>
+            <h2>{{ claim.reportTitle }}</h2>
+            <p class="muted">Updated {{ formatDateTime(claim.updatedAt) }}</p>
+          </div>
+          <div class="ledger-row-actions">
+            <button class="button button-ghost button-compact" type="button" @click="openClaim(claim.claimId)">
+              <Handshake :size="16" aria-hidden="true" /> Open claim
+            </button>
+          </div>
+        </article>
+      </div>
+      <EmptyState
+        v-else
+        title="No private claims yet"
+        message="When you claim a found item, its private evidence and review timeline will live here."
+      >
+        <RouterLink class="button button-secondary" :to="{ name: 'home' }">Browse found notices</RouterLink>
+      </EmptyState>
+    </template>
+
+    <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchClaims()" />
+
+    <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
+      <aside class="detail-drawer" aria-label="Claim details">
+        <div class="drawer-heading">
+          <div>
+            <p class="eyebrow">Claim no. {{ selected.claimId }}</p>
+            <h2>{{ selected.reportTitle }}</h2>
+          </div>
+          <button class="icon-button" type="button" aria-label="Close claim details" @click="selected = null">✕</button>
+        </div>
+        <LoadingBlock v-if="detailLoading" />
+        <template v-else>
+          <StatusBadge :status="selected.status" />
+          <dl class="detail-list">
+            <div>
+              <dt>Private submission</dt>
+              <dd>{{ selected.privateSubmission }}</dd>
+            </div>
+            <div>
+              <dt>Submitted</dt>
+              <dd>{{ formatDateTime(selected.createdAt) }}</dd>
+            </div>
+          </dl>
+
+          <h3 class="drawer-subheading">Decision timeline</h3>
+          <ol class="timeline">
+            <li v-for="entry in selected.statusHistory" :key="entry.historyId">
+              <span class="timeline-dot" aria-hidden="true" />
+              <div>
+                <strong>{{ humanize(entry.toStatus) }}</strong>
+                <p class="muted">{{ formatDateTime(entry.changedAt) }}</p>
+                <p v-if="entry.decisionReason">{{ entry.decisionReason }}</p>
+              </div>
+            </li>
+          </ol>
+
+          <template v-if="selected.claimantResponses.length">
+            <h3 class="drawer-subheading">Your responses</h3>
+            <ul class="response-list">
+              <li v-for="response in selected.claimantResponses" :key="response.responseId">
+                <p>{{ response.responseText }}</p>
+                <span class="muted">{{ formatDateTime(response.createdAt) }}</span>
+              </li>
+            </ul>
+          </template>
+
+          <template v-if="selected.status === 'ADDITIONAL_INFO_REQUESTED'">
+            <h3 class="drawer-subheading">Respond to the desk</h3>
+            <form class="stack-form" @submit.prevent="respond">
+              <label>
+                <span>Additional information</span>
+                <textarea v-model="responseText" rows="4" maxlength="4000" required />
+                <small>{{ responseText.length }} / 4000 · at least 10 characters</small>
+              </label>
+              <ErrorNotice v-if="responseError" :message="responseError" />
+              <button class="button button-primary" type="submit" :disabled="responseLoading">
+                <MessageSquareReply :size="16" aria-hidden="true" />
+                {{ responseLoading ? 'Sending…' : 'Send response' }}
+              </button>
+            </form>
+          </template>
+
+          <template v-if="['PENDING', 'ADDITIONAL_INFO_REQUESTED'].includes(selected.status)">
+            <h3 class="drawer-subheading">Supporting evidence</h3>
+            <p class="muted">
+              PNG, JPEG, or PDF. Maximum 5 MiB each and five files per claim.
+            </p>
+            <ul v-if="selected.evidence.length" class="evidence-list">
+              <li v-for="evidence in selected.evidence" :key="evidence.evidenceId">
+                <span>{{ evidence.mediaType }} · {{ Math.round(evidence.sizeBytes / 1024) }} KiB</span>
+                <button class="text-button" type="button" @click="downloadEvidence(evidence.evidenceId, evidence.mediaType)">
+                  Download
+                </button>
+              </li>
+            </ul>
+            <input ref="uploadInput" class="sr-only" type="file" accept="image/png,image/jpeg,application/pdf" @change="uploadEvidence" />
+            <button class="button button-secondary button-compact" type="button" :disabled="uploadLoading" @click="uploadInput?.click()">
+              <FileUp :size="16" aria-hidden="true" />
+              {{ uploadLoading ? 'Uploading…' : 'Add evidence' }}
+            </button>
+          </template>
+
+          <div class="button-row drawer-actions">
+            <RouterLink
+              v-if="selected.status === 'APPROVED'"
+              class="button button-secondary"
+              :to="{ name: 'my-handovers' }"
+            >
+              View collection details
+            </RouterLink>
+            <button
+              v-if="['PENDING', 'ADDITIONAL_INFO_REQUESTED'].includes(selected.status)"
+              class="button button-secondary danger-text"
+              type="button"
+              @click="cancelClaim"
+            >
+              Cancel claim
+            </button>
+          </div>
+        </template>
+      </aside>
+    </div>
+  </div>
+</template>
