@@ -17,9 +17,13 @@ public class NotificationService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'");
 
     private final NotificationRepository notifications;
+    private final NotificationPushService push;
 
-    public NotificationService(NotificationRepository notifications) {
+    public NotificationService(
+            NotificationRepository notifications,
+            NotificationPushService push) {
         this.notifications = notifications;
+        this.push = push;
     }
 
     @Transactional(readOnly = true)
@@ -190,7 +194,7 @@ public class NotificationService {
             Long reportId,
             Long claimId,
             Long suggestionId) {
-        notifications.create(
+        long notificationId = notifications.create(
                 recipientId,
                 eventType,
                 truncate(title, 160),
@@ -198,6 +202,8 @@ public class NotificationService {
                 reportId,
                 claimId,
                 suggestionId);
+        notifications.findForUser(notificationId, recipientId)
+                .ifPresent(created -> push.publishAfterCommit(recipientId, created));
     }
 
     private String claimTitle(String status) {

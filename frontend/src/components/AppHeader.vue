@@ -4,16 +4,20 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Bell, LogOut, Menu, Plus, Search, ShieldCheck, X } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 import { useReferenceStore } from '../stores/reference'
+import { useToastStore } from '../stores/toast'
 import { api } from '../lib/api'
-import type { NotificationUnreadCount } from '../types/api'
+import { connectNotificationStream } from '../lib/notificationStream'
+import type { NotificationItem, NotificationUnreadCount } from '../types/api'
 
 const auth = useAuthStore()
 const reference = useReferenceStore()
+const toasts = useToastStore()
 const route = useRoute()
 const router = useRouter()
 const mobileOpen = ref(false)
 const unread = ref(0)
 let pollTimer: number | undefined
+let disconnectStream: (() => void) | undefined
 
 const isAdmin = computed(() => auth.isAdmin)
 const signedIn = computed(() => auth.isAuthenticated)
@@ -33,7 +37,19 @@ async function refreshUnread(): Promise<void> {
   }
 }
 
+function handleLiveNotification(notification: NotificationItem): void {
+  unread.value += 1
+  toasts.push(`${notification.title}: ${notification.body}`, 'info', 6000)
+  window.dispatchEvent(new CustomEvent('lf:notification', { detail: notification }))
+}
+
+function stopStream(): void {
+  disconnectStream?.()
+  disconnectStream = undefined
+}
+
 async function logout(): Promise<void> {
+  stopStream()
   await auth.logout()
   mobileOpen.value = false
   await router.push({ name: 'home' })
@@ -53,9 +69,11 @@ watch(
 watch(
   () => auth.isAuthenticated,
   async (signedInNow) => {
+    stopStream()
     if (signedInNow) {
       await reference.load().catch(() => undefined)
       await refreshUnread()
+      disconnectStream = connectNotificationStream(handleLiveNotification)
     } else {
       unread.value = 0
     }
@@ -70,6 +88,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (pollTimer) window.clearInterval(pollTimer)
+  stopStream()
 })
 </script>
 

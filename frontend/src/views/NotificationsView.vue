@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { CheckCheck, RefreshCw } from '@lucide/vue'
 import AccountTabs from '../components/AccountTabs.vue'
@@ -81,7 +81,18 @@ function targetLink(notification: NotificationItem): RouteLocationRaw {
   return { name: 'my-reports' }
 }
 
-onMounted(fetchNotifications)
+function handleLiveNotification(): void {
+  void fetchNotifications()
+}
+
+onMounted(() => {
+  void fetchNotifications()
+  window.addEventListener('lf:notification', handleLiveNotification)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('lf:notification', handleLiveNotification)
+})
 </script>
 
 <template>
