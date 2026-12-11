@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** the rule-based matching engine, physical handover/collection workflows, authenticated in-app notifications, and read-only administrator analytics/audit history are implemented and tested alongside claims and safekeeping. WebSocket delivery, frontend, and deployment remain in progress.
+**Current stage:** the full-stack Found Desk application is implemented: the Vue SPA and Spring Boot API cover public browse, report submission, matching, private claims, safekeeping, handovers, notifications, analytics, and audit. WebSocket delivery, deployment, and the final course documents remain in progress.
 
 ## Planned stack
 
@@ -158,6 +158,30 @@ Administrator analytics are read-only SQL aggregates over the operational tables
 | `GET` | `/api/v1/admin/analytics/activity` | Daily report/claim/handover/match activity for `days` between 7 and 90 (default 30). |
 | `GET` | `/api/v1/admin/audit-logs` | Paginated audit timeline filtered by action, resource, actor, and inclusive ISO dates. |
 
+## Implemented frontend
+
+The `frontend/` directory contains the Vue 3 + TypeScript + Vite single-page application. It uses the “Found Desk” visual system: warm paper surfaces, deep forest ink, an amber accent, editorial typography, and responsive layouts. Authentication uses the backend’s HttpOnly JWT cookie; Axios supplies the root-scoped CSRF cookie on state-changing requests.
+
+| Area | Routes |
+|---|---|
+| Public | `/`, `/items/:id`, `/login`, `/register` |
+| Reports | `/reports/new`, `/me/reports` |
+| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications` |
+| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/audit` |
+
+The SPA implements public search/filter/pagination and item detail; lost/found notices; private claims with evidence upload/download; explainable match review and personal dismissal; notification read/read-all; collection details; admin moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js analytics, and audit filtering.
+
+Run it beside the API:
+
+```bash
+docker compose --profile app up -d backend
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` (use `localhost`, not `127.0.0.1`, so the browser origin matches the configured `FRONTEND_ORIGIN`). `npm run build` type-checks with `vue-tsc` and writes the production bundle to `frontend/dist/`.
+
 ### Claim and safekeeping request and transition rules
 
 - Claim submission JSON requires `foundReportId` and `privateSubmission` (20–4,000 characters). The referenced found report must be published and available; its reporter cannot claim it.
@@ -176,7 +200,7 @@ The original course materials and approved design decisions are tracked in [`doc
 ## Repository layout
 
 ```text
-frontend/                 Vue application (planned)
+frontend/                 Vue 3 + TypeScript SPA
 backend/                  Spring Boot API (auth, reports, and reference-data administration)
 database/
   migrations/             Flyway SQL migrations; database source of truth
@@ -248,5 +272,6 @@ The secret and chosen password are operator-provided for each installation; neit
 
 - Requirements and revised database/DFD proposal reviewed and approved.
 - Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 52/52 (32 HTTP integration, 11 unit, 9 database foundation).
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, and administrator analytics/audit history are implemented. WebSocket delivery, frontend, and deployment remain in progress.
+- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission and moderation, public browse, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, analytics charts, and audit filters. An automated frontend unit/E2E suite is not included yet.
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, administrator analytics/audit, and the Vue SPA are implemented. WebSocket delivery, deployment, and final course documents remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
