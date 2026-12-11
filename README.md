@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** the full-stack Found Desk application is implemented: the Vue SPA and Spring Boot API cover public browse, report submission, matching, private claims, safekeeping, handovers, notifications, analytics, and audit. WebSocket delivery, deployment, and the final course documents remain in progress.
+**Current stage:** the full-stack Found Desk application is implemented: the Vue SPA and Spring Boot API cover public browse, report submission, matching, private claims, safekeeping, handovers, live notifications, analytics, and audit. Deployment and the final course documents remain in progress.
 
 ## Planned stack
 
@@ -134,7 +134,9 @@ Only an approved claim whose found item remains published and `RESERVED_FOR_COLL
 
 ## Implemented notifications
 
-Authenticated users have a private in-app inbox. Notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Claim submission and decisions notify the claimant; report moderation notifies the report owner; scheduling, cancellation, and completion of collection notify the claimant; confirming a match notifies both report owners. Titles and bodies use public report facts only and never include private claim submissions, private report identifiers, or evidence. This milestone provides REST polling; authenticated WebSocket delivery remains a later bonus.
+Authenticated users have a private in-app inbox. Notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Claim submission and decisions notify the claimant; report moderation notifies the report owner; scheduling, cancellation, and completion of collection notify the claimant; confirming a match notifies both report owners. Titles and bodies use public report facts only and never include private claim submissions, private report identifiers, or evidence.
+
+An authenticated STOMP endpoint at `/api/v1/ws` pushes the persisted notification to `/user/queue/notifications` after the database transaction commits. The handshake accepts the HttpOnly JWT cookie (or an `Authorization: Bearer` header), and the SPA keeps ordinary REST polling as a fallback. A push never bypasses the inbox: the notification row is authoritative.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -197,6 +199,14 @@ All `/api/v1/admin/**` routes require the `ADMIN` role. State-changing browser c
 
 The original course materials and approved design decisions are tracked in [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md). The revised relational model and diagrams are in [`docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).
 
+## Course deliverables
+
+- [Software Requirements Specification](docs/SRS/SRS.md) — roles, functional/non-functional requirements, five use cases, acceptance criteria, glossary.
+- [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state machines, matching/security/notification design, six wireframes.
+- [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts and the authenticated STOMP endpoint.
+- [Test report](docs/testing/TEST_REPORT.md) — strategy, 32 functional cases, 54/54 results, bug log, coverage gaps.
+- [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
+
 ## Repository layout
 
 ```text
@@ -208,7 +218,11 @@ database/
   seed.sql                Generated reference-data snapshot
 docs/
   PROJECT_TRACKER.md
-  system-design/
+  SRS/                    Software Requirements Specification
+  api/                    REST/STOMP reference
+  system-design/          DFD/data proposal + design report
+  testing/                Test report and evidence
+  presentation/           Deck, generator, and demo outline
 compose.yaml              Local MySQL service
 .env.example              Placeholder settings only
 ```
@@ -271,7 +285,7 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 52/52 (32 HTTP integration, 11 unit, 9 database foundation).
-- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission and moderation, public browse, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, analytics charts, and audit filters. An automated frontend unit/E2E suite is not included yet.
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, administrator analytics/audit, and the Vue SPA are implemented. WebSocket delivery, deployment, and final course documents remain in progress.
+- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 54/54 (34 integration, 11 unit, 9 database foundation).
+- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission and moderation, public browse, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, analytics charts, audit filters, and a live WebSocket notification toast. An automated frontend unit/E2E suite is not included yet.
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.

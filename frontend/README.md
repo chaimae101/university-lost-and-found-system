@@ -38,8 +38,13 @@ accent, editorial typography, and restrained motion.
   not read or store the token.
 - State-changing calls use Spring Security’s CSRF cookie. The backend scopes `XSRF-TOKEN` to `/`
   so the SPA can read it; Axios sends it as `X-XSRF-TOKEN`.
+- Live notifications connect to `/api/v1/ws` over STOMP and subscribe to
+  `/user/queue/notifications`. The handshake uses the existing JWT cookie; the SPA still polls the
+  inbox as a fallback when the socket is unavailable.
 - Set `VITE_API_BASE_URL` only when the frontend is served from a different origin. For same-origin
   deployment leave it empty and serve the built `dist/` behind the same reverse proxy as `/api`.
+  Cross-origin WebSocket and cookie deployment requires HTTPS with `COOKIE_SECURE=true` and an
+  appropriate SameSite policy.
 - Production must enable `COOKIE_SECURE=true`, HTTPS, and a verified TLS certificate.
 
 ## Pages
