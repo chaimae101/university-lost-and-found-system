@@ -174,7 +174,8 @@ isolated Docker network only.
 - `docs/PROJECT_TRACKER.md` — milestone evidence, commands, decisions, and known gaps.
 - `docs/api/API_REFERENCE.md` — request/response/status contracts.
 - `frontend/README.md` — SPA setup and verification notes.
+- `docs/testing/screenshots/` — four committed browser screenshots of the home, private claim drawer, match explanation, and admin analytics pages (synthetic data only).
 - Backend reports: `backend/target/surefire-reports/` (generated, not committed).
 - Database contract tests: `database/test_migrations.py`.
-- UI screenshots can be regenerated from the routes listed in Section 7; a committed screenshot pack
-  remains a final submission task.
+- The remaining final-submission task is a full screenshot sequence for the live demo/rehearsal; the
+  core evidence pack is committed.
