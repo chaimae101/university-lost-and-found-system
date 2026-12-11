@@ -45,6 +45,7 @@ Additional rules:
 11. Matching scores use public report facts and the existing weighted factors only. Scores below the configured potential threshold are not shown; `45` is the initial potential threshold and `75` is the initial strong threshold. Administrators may change both. Admin review state is separate from score tier, and neither a match nor its confirmation changes claim or item state.
 12. Report edits create/reactivate an immutable score snapshot keyed by a fingerprint of public matching inputs. Older snapshots remain for traceability but are marked non-current and are not shown to users or in the active admin queue.
 13. Only one non-cancelled handover may exist per found item at once. Cancelling an appointment preserves the approved claim's reservation and allows a new appointment. Completion alone changes the item's state to `RETURNED` and appends a `COLLECTED` custody event.
+14. In-app notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Initial events cover claim submission/decisions, report moderation, handover schedule/cancel/complete, and confirmed matches. Titles and bodies use public report facts only; private claim submissions, private identifiers, and evidence never enter a notification. Clients use authenticated REST polling first; WebSocket delivery is a later bonus.
 
 ## 3. Proposed normalized relational model
 
