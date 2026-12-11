@@ -1,0 +1,374 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { CalendarPlus, CheckCircle2, Eye, RefreshCw, XCircle } from '@lucide/vue'
+import AdminTabs from '../components/AdminTabs.vue'
+import EmptyState from '../components/EmptyState.vue'
+import ErrorNotice from '../components/ErrorNotice.vue'
+import LoadingBlock from '../components/LoadingBlock.vue'
+import PageHeader from '../components/PageHeader.vue'
+import PaginationBar from '../components/PaginationBar.vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { api, errorMessage } from '../lib/api'
+import { formatDateTime, humanize, localInputToUtc } from '../lib/format'
+import { useToastStore } from '../stores/toast'
+import type {
+  AdminClaimSummary,
+  HandoverDetails,
+  HandoverSummary,
+  Page,
+} from '../types/api'
+
+const toasts = useToastStore()
+const handovers = ref<HandoverSummary[]>([])
+const approvedClaims = ref<AdminClaimSummary[]>([])
+const selected = ref<HandoverDetails | null>(null)
+const loading = ref(true)
+const detailLoading = ref(false)
+const actionLoading = ref(false)
+const error = ref('')
+const detailError = ref('')
+const outcome = ref('')
+const page = ref(0)
+const totalPages = ref(0)
+const totalItems = ref(0)
+const createOpen = ref(false)
+const cancelReason = ref('')
+const completionNotes = ref('')
+
+function localNow(): string {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+}
+
+const createForm = reactive({
+  claimId: '',
+  scheduledAt: localNow(),
+  collectionInstructions: '',
+})
+
+const completeForm = reactive({
+  completedAt: localNow(),
+  completionNotes: '',
+})
+
+async function fetchHandovers(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    const params: Record<string, string | number> = { page: page.value, size: 12 }
+    if (outcome.value) params.outcome = outcome.value
+    const { data } = await api.get<Page<HandoverSummary>>('/api/v1/admin/handovers', { params })
+    handovers.value = data.content
+    totalPages.value = data.totalPages
+    totalItems.value = data.totalItems
+  } catch (caught) {
+    error.value = errorMessage(caught)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function fetchApprovedClaims(): Promise<void> {
+  try {
+    const { data } = await api.get<Page<AdminClaimSummary>>('/api/v1/admin/claims', {
+      params: { status: 'APPROVED', size: 50 },
+    })
+    approvedClaims.value = data.content
+  } catch {
+    approvedClaims.value = []
+  }
+}
+
+async function openHandover(handoverId: number): Promise<void> {
+  detailLoading.value = true
+  detailError.value = ''
+  cancelReason.value = ''
+  completionNotes.value = ''
+  try {
+    const { data } = await api.get<HandoverDetails>(`/api/v1/admin/handovers/${handoverId}`)
+    selected.value = data
+    completeForm.completedAt = localNow()
+  } catch (caught) {
+    detailError.value = errorMessage(caught)
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function createHandover(): Promise<void> {
+  detailError.value = ''
+  if (!createForm.claimId || !createForm.scheduledAt) {
+    detailError.value = 'Choose an approved claim and a future collection time.'
+    return
+  }
+  actionLoading.value = true
+  try {
+    const { data } = await api.post<HandoverDetails>('/api/v1/admin/handovers', {
+      claimId: Number(createForm.claimId),
+      scheduledAt: localInputToUtc(createForm.scheduledAt),
+      collectionInstructions: createForm.collectionInstructions.trim() || null,
+    })
+    toasts.push('Collection appointment scheduled.', 'success')
+    createOpen.value = false
+    createForm.claimId = ''
+    createForm.collectionInstructions = ''
+    selected.value = data
+    await fetchHandovers()
+  } catch (caught) {
+    detailError.value = errorMessage(caught)
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+async function cancelHandover(): Promise<void> {
+  if (!selected.value) return
+  if (!cancelReason.value.trim()) {
+    detailError.value = 'Give a reason for cancelling the appointment.'
+    return
+  }
+  actionLoading.value = true
+  detailError.value = ''
+  try {
+    const { data } = await api.patch<HandoverDetails>(
+      `/api/v1/admin/handovers/${selected.value.handoverId}/cancel`,
+      { reason: cancelReason.value.trim() },
+    )
+    selected.value = data
+    cancelReason.value = ''
+    toasts.push('Appointment cancelled; the claim remains approved.', 'success')
+    await fetchHandovers()
+  } catch (caught) {
+    detailError.value = errorMessage(caught)
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+async function completeHandover(): Promise<void> {
+  if (!selected.value) return
+  if (!completionNotes.value.trim()) {
+    detailError.value = 'Record collection confirmation notes.'
+    return
+  }
+  actionLoading.value = true
+  detailError.value = ''
+  try {
+    const { data } = await api.patch<HandoverDetails>(
+      `/api/v1/admin/handovers/${selected.value.handoverId}/complete`,
+      {
+        completedAt: localInputToUtc(completeForm.completedAt),
+        completionNotes: completionNotes.value.trim(),
+      },
+    )
+    selected.value = data
+    completionNotes.value = ''
+    toasts.push('Physical collection confirmed and item returned.', 'success')
+    await fetchHandovers()
+  } catch (caught) {
+    detailError.value = errorMessage(caught)
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([fetchHandovers(), fetchApprovedClaims()])
+})
+</script>
+
+<template>
+  <div class="admin-view">
+    <PageHeader
+      eyebrow="Admin workspace"
+      title="Physical handovers"
+      description="Schedule collection for approved claims, cancel an appointment without losing the reservation, and confirm the in-person handover."
+    >
+      <template #actions>
+        <div class="button-row">
+          <button class="button button-ghost button-compact" type="button" @click="fetchHandovers">
+            <RefreshCw :size="16" aria-hidden="true" /> Refresh
+          </button>
+          <button class="button button-primary button-compact" type="button" @click="createOpen = !createOpen">
+            <CalendarPlus :size="16" aria-hidden="true" /> Schedule collection
+          </button>
+        </div>
+      </template>
+    </PageHeader>
+    <AdminTabs />
+
+    <section v-if="createOpen" class="panel inline-form-panel">
+      <div class="form-section-heading">
+        <span>+</span>
+        <div>
+          <h2>Schedule a collection</h2>
+          <p>Only approved claims whose found item is reserved can be scheduled.</p>
+        </div>
+      </div>
+      <form class="form-grid three" @submit.prevent="createHandover">
+        <label>
+          <span>Approved claim</span>
+          <select v-model="createForm.claimId" required>
+            <option value="" disabled>Select an approved claim</option>
+            <option v-for="claim in approvedClaims" :key="claim.claimId" :value="String(claim.claimId)">
+              #{{ claim.claimId }} · {{ claim.reportTitle }} · {{ claim.claimantDisplayName }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Collection time</span>
+          <input v-model="createForm.scheduledAt" type="datetime-local" required />
+        </label>
+        <label>
+          <span>Instructions</span>
+          <input v-model="createForm.collectionInstructions" type="text" maxlength="1000" placeholder="Desk, entrance, ID needed…" />
+        </label>
+        <div class="form-grid-footer">
+          <ErrorNotice v-if="detailError" :message="detailError" />
+          <div class="button-row">
+            <button class="button button-primary" type="submit" :disabled="actionLoading">
+              {{ actionLoading ? 'Scheduling…' : 'Schedule appointment' }}
+            </button>
+            <button class="button button-secondary" type="button" @click="createOpen = false">Cancel</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <div class="toolbar">
+      <div class="toolbar-filters">
+        <label>
+          <span>Outcome</span>
+          <select v-model="outcome" @change="page = 0; fetchHandovers()">
+            <option value="">All handovers</option>
+            <option value="SCHEDULED">Scheduled</option>
+            <option value="CANCELLED">Cancelled</option>
+            <option value="COMPLETED">Completed</option>
+          </select>
+        </label>
+      </div>
+      <span class="results-count">{{ totalItems }} handovers</span>
+    </div>
+
+    <ErrorNotice v-if="error" :message="error" />
+    <LoadingBlock v-if="loading" />
+    <template v-else>
+      <div v-if="handovers.length" class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Handover</th>
+              <th>Found report</th>
+              <th>Outcome</th>
+              <th>Scheduled</th>
+              <th>Completed</th>
+              <th><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="handover in handovers" :key="handover.handoverId">
+              <td class="mono-cell">#{{ handover.handoverId }}</td>
+              <td>{{ handover.reportTitle }}</td>
+              <td><StatusBadge :status="handover.outcome" /></td>
+              <td class="muted">{{ formatDateTime(handover.scheduledAt) }}</td>
+              <td class="muted">{{ formatDateTime(handover.completedAt) }}</td>
+              <td class="table-action">
+                <button class="button button-ghost button-compact" type="button" @click="openHandover(handover.handoverId)">
+                  <Eye :size="15" aria-hidden="true" /> Open
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <EmptyState
+        v-else
+        title="No handovers in this view"
+        message="Schedule an approved claim for collection or choose another outcome."
+      />
+    </template>
+
+    <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchHandovers()" />
+
+    <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
+      <aside class="detail-drawer drawer-wide" aria-label="Handover details">
+        <div class="drawer-heading">
+          <div>
+            <p class="eyebrow">Handover no. {{ selected.handoverId }}</p>
+            <h2>{{ selected.reportTitle }}</h2>
+          </div>
+          <button class="icon-button" type="button" aria-label="Close handover details" @click="selected = null">✕</button>
+        </div>
+        <LoadingBlock v-if="detailLoading" />
+        <template v-else>
+          <StatusBadge :status="selected.outcome" />
+          <dl class="detail-list">
+            <div>
+              <dt>Claim / claimant</dt>
+              <dd>Claim #{{ selected.claimId }} · {{ selected.claimantDisplayName }}</dd>
+            </div>
+            <div>
+              <dt>Scheduled</dt>
+              <dd>{{ formatDateTime(selected.scheduledAt) }}</dd>
+            </div>
+            <div>
+              <dt>Collection instructions</dt>
+              <dd>{{ selected.collectionInstructions || 'None recorded' }}</dd>
+            </div>
+            <div v-if="selected.completedAt">
+              <dt>Completed</dt>
+              <dd>{{ formatDateTime(selected.completedAt) }}</dd>
+            </div>
+            <div v-if="selected.completionNotes">
+              <dt>Completion notes</dt>
+              <dd>{{ selected.completionNotes }}</dd>
+            </div>
+          </dl>
+
+          <h3 class="drawer-subheading">Status history</h3>
+          <ol class="timeline">
+            <li v-for="entry in selected.history" :key="entry.historyId">
+              <span class="timeline-dot" aria-hidden="true" />
+              <div>
+                <strong>{{ humanize(entry.toOutcome) }}</strong>
+                <p class="muted">{{ formatDateTime(entry.changedAt) }}</p>
+                <p v-if="entry.reason">{{ entry.reason }}</p>
+              </div>
+            </li>
+          </ol>
+
+          <template v-if="selected.outcome === 'SCHEDULED'">
+            <h3 class="drawer-subheading">Confirm collection</h3>
+            <form class="stack-form" @submit.prevent="completeHandover">
+              <label>
+                <span>Collected at</span>
+                <input v-model="completeForm.completedAt" type="datetime-local" required />
+              </label>
+              <label>
+                <span>Confirmation notes</span>
+                <textarea v-model="completionNotes" rows="3" maxlength="1000" placeholder="ID checked, claimant acknowledged receipt…" required />
+              </label>
+              <ErrorNotice v-if="detailError" :message="detailError" />
+              <button class="button button-primary" type="submit" :disabled="actionLoading">
+                <CheckCircle2 :size="16" aria-hidden="true" />
+                {{ actionLoading ? 'Completing…' : 'Complete handover' }}
+              </button>
+            </form>
+
+            <h3 class="drawer-subheading">Cancel appointment</h3>
+            <form class="stack-form" @submit.prevent="cancelHandover">
+              <label>
+                <span>Cancellation reason</span>
+                <textarea v-model="cancelReason" rows="2" maxlength="1000" required />
+              </label>
+              <button class="button button-secondary danger-text" type="submit" :disabled="actionLoading">
+                <XCircle :size="16" aria-hidden="true" /> Cancel appointment
+              </button>
+            </form>
+          </template>
+        </template>
+      </aside>
+    </div>
+  </div>
+</template>
