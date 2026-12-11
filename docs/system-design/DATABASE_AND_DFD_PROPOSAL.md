@@ -46,6 +46,7 @@ Additional rules:
 12. Report edits create/reactivate an immutable score snapshot keyed by a fingerprint of public matching inputs. Older snapshots remain for traceability but are marked non-current and are not shown to users or in the active admin queue.
 13. Only one non-cancelled handover may exist per found item at once. Cancelling an appointment preserves the approved claim's reservation and allows a new appointment. Completion alone changes the item's state to `RETURNED` and appends a `COLLECTED` custody event.
 14. In-app notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Initial events cover claim submission/decisions, report moderation, handover schedule/cancel/complete, and confirmed matches. Titles and bodies use public report facts only; private claim submissions, private identifiers, and evidence never enter a notification. Clients use authenticated REST polling first; WebSocket delivery is a later bonus.
+15. Administrator analytics are read-only aggregates over the operational tables; no separate reporting store or client-computed totals are authoritative. The activity series returns a continuous UTC date range with explicit zeroes. Audit history is append-only, admin-only, and filterable by action, resource, actor, and inclusive dates; audit summaries never contain confidential evidence or credentials.
 
 ## 3. Proposed normalized relational model
 

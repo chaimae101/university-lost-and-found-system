@@ -2,7 +2,7 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** the rule-based matching engine, physical handover/collection workflows, and authenticated in-app notifications are implemented and tested alongside claims and safekeeping. Analytics, frontend, and deployment remain in progress.
+**Current stage:** the rule-based matching engine, physical handover/collection workflows, authenticated in-app notifications, and read-only administrator analytics/audit history are implemented and tested alongside claims and safekeeping. WebSocket delivery, frontend, and deployment remain in progress.
 
 ## Planned stack
 
@@ -144,6 +144,20 @@ Authenticated users have a private in-app inbox. Notifications are written in th
 | `PATCH` | `/api/v1/notifications/{notificationId}/read` | Mark one owned notification read; repeated calls are idempotent. |
 | `POST` | `/api/v1/notifications/read-all` | Mark all unread notifications read and return the number updated. |
 
+## Implemented administrator analytics and audit history
+
+Administrator analytics are read-only SQL aggregates over the operational tables; no separate reporting database or client-computed counts are used. The overview and breakdown endpoints drive the planned charts. The activity series fills missing UTC dates with zeroes so the frontend receives a continuous range. All routes require the `ADMIN` role.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/analytics/overview` | Users, published reports, open/approved claims, handovers, and item-state totals. |
+| `GET` | `/api/v1/admin/analytics/reports-by-category` | Published lost/found counts grouped by category. |
+| `GET` | `/api/v1/admin/analytics/reports-by-status` | Report counts grouped by publication status. |
+| `GET` | `/api/v1/admin/analytics/claims-by-status` | Claim counts grouped by status. |
+| `GET` | `/api/v1/admin/analytics/handovers-by-outcome` | Handover counts grouped by outcome. |
+| `GET` | `/api/v1/admin/analytics/activity` | Daily report/claim/handover/match activity for `days` between 7 and 90 (default 30). |
+| `GET` | `/api/v1/admin/audit-logs` | Paginated audit timeline filtered by action, resource, actor, and inclusive ISO dates. |
+
 ### Claim and safekeeping request and transition rules
 
 - Claim submission JSON requires `foundReportId` and `privateSubmission` (20–4,000 characters). The referenced found report must be published and available; its reporter cannot claim it.
@@ -233,6 +247,6 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 50/50 (30 HTTP integration, 11 unit, 9 database foundation).
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, and in-app notifications are implemented. Analytics, WebSocket delivery, frontend, and deployment remain in progress.
+- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 52/52 (32 HTTP integration, 11 unit, 9 database foundation).
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, and administrator analytics/audit history are implemented. WebSocket delivery, frontend, and deployment remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
