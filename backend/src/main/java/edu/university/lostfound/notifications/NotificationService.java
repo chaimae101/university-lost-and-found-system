@@ -1,0 +1,251 @@
+package edu.university.lostfound.notifications;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+import edu.university.lostfound.auth.AuthApiException;
+import edu.university.lostfound.reports.ReportPage;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class NotificationService {
+
+    private static final int MAX_BODY_LENGTH = 500;
+    private static final DateTimeFormatter HANDOVER_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'");
+
+    private final NotificationRepository notifications;
+
+    public NotificationService(NotificationRepository notifications) {
+        this.notifications = notifications;
+    }
+
+    @Transactional(readOnly = true)
+    public ReportPage<NotificationResponse> listMine(
+            long recipientId,
+            boolean unreadOnly,
+            int page,
+            int size) {
+        validatePage(page, size);
+        long total = notifications.countForUser(recipientId, unreadOnly);
+        return new ReportPage<>(
+                notifications.listForUser(recipientId, unreadOnly, size, (long) page * size),
+                page,
+                size,
+                total,
+                total == 0 ? 0 : (int) ((total + size - 1) / size));
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationResponse getMine(long notificationId, long recipientId) {
+        return notifications.findForUser(notificationId, recipientId)
+                .orElseThrow(this::notFound);
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadCount(long recipientId) {
+        return notifications.unreadCount(recipientId);
+    }
+
+    @Transactional
+    public NotificationResponse markRead(long notificationId, long recipientId) {
+        if (!notifications.markRead(notificationId, recipientId)) {
+            throw notFound();
+        }
+        return notifications.findForUser(notificationId, recipientId).orElseThrow(this::notFound);
+    }
+
+    @Transactional
+    public int markAllRead(long recipientId) {
+        return notifications.markAllRead(recipientId);
+    }
+
+    public void claimSubmitted(long claimantId, long claimId, String reportTitle) {
+        create(
+                claimantId,
+                "CLAIM_SUBMITTED",
+                "Claim submitted",
+                "Your claim for \"" + reportTitle + "\" is pending review.",
+                null,
+                claimId,
+                null);
+    }
+
+    public void claimStatusChanged(
+            long claimantId,
+            long claimId,
+            String reportTitle,
+            String status,
+            String reason) {
+        String detail = switch (status) {
+            case "APPROVED" -> "was approved";
+            case "REJECTED" -> "was rejected";
+            case "ADDITIONAL_INFO_REQUESTED" -> "needs more information";
+            case "UNDER_REVIEW" -> "is under review";
+            case "CANCELLED" -> "was cancelled";
+            default -> "was updated to " + status;
+        };
+        String body = "Your claim for \"" + reportTitle + "\" " + detail + ".";
+        if (reason != null && !reason.isBlank()) {
+            body += " Reason: " + reason;
+        }
+        create(claimantId, "CLAIM_STATUS_CHANGED", claimTitle(status), body, null, claimId, null);
+    }
+
+    public void reportModerated(
+            long reporterId,
+            long reportId,
+            String reportTitle,
+            String status,
+            String reason) {
+        String detail = switch (status) {
+            case "PUBLISHED" -> "is now published";
+            case "REJECTED" -> "was rejected";
+            case "IN_REVIEW" -> "is under review";
+            case "EXPIRED" -> "has expired";
+            case "ARCHIVED" -> "was archived";
+            default -> "was updated to " + status;
+        };
+        String body = "Your report \"" + reportTitle + "\" " + detail + ".";
+        if (reason != null && !reason.isBlank()) {
+            body += " Reason: " + reason;
+        }
+        create(
+                reporterId,
+                "REPORT_MODERATED",
+                reportTitle(status),
+                body,
+                reportId,
+                null,
+                null);
+    }
+
+    public void handoverScheduled(
+            long claimantId,
+            long reportId,
+            String reportTitle,
+            LocalDateTime scheduledAt) {
+        create(
+                claimantId,
+                "HANDOVER_SCHEDULED",
+                "Collection scheduled",
+                "Your collection of \"" + reportTitle + "\" is scheduled for "
+                        + HANDOVER_TIME.format(scheduledAt) + ".",
+                reportId,
+                null,
+                null);
+    }
+
+    public void handoverCancelled(
+            long claimantId,
+            long reportId,
+            String reportTitle,
+            String reason) {
+        String body = "Your collection appointment for \"" + reportTitle
+                + "\" was cancelled. The claim remains approved; contact the property desk to reschedule.";
+        if (reason != null && !reason.isBlank()) {
+            body += " Reason: " + reason;
+        }
+        create(
+                claimantId,
+                "HANDOVER_CANCELLED",
+                "Collection cancelled",
+                body,
+                reportId,
+                null,
+                null);
+    }
+
+    public void handoverCompleted(long claimantId, long reportId, String reportTitle) {
+        create(
+                claimantId,
+                "HANDOVER_COMPLETED",
+                "Item collected",
+                "Your collection of \"" + reportTitle
+                        + "\" was confirmed. The item is now recorded as returned.",
+                reportId,
+                null,
+                null);
+    }
+
+    public void matchConfirmed(long recipientId, long suggestionId, String reportTitle) {
+        create(
+                recipientId,
+                "MATCH_CONFIRMED",
+                "Possible match confirmed",
+                "An administrator confirmed a possible match involving your report \""
+                        + reportTitle + "\". Open the suggestion to review the details.",
+                null,
+                null,
+                suggestionId);
+    }
+
+    private void create(
+            long recipientId,
+            String eventType,
+            String title,
+            String body,
+            Long reportId,
+            Long claimId,
+            Long suggestionId) {
+        notifications.create(
+                recipientId,
+                eventType,
+                truncate(title, 160),
+                truncate(body, MAX_BODY_LENGTH),
+                reportId,
+                claimId,
+                suggestionId);
+    }
+
+    private String claimTitle(String status) {
+        return switch (status) {
+            case "APPROVED" -> "Claim approved";
+            case "REJECTED" -> "Claim rejected";
+            case "ADDITIONAL_INFO_REQUESTED" -> "More information requested";
+            case "UNDER_REVIEW" -> "Claim under review";
+            case "CANCELLED" -> "Claim cancelled";
+            default -> "Claim updated";
+        };
+    }
+
+    private String reportTitle(String status) {
+        return switch (status) {
+            case "PUBLISHED" -> "Report published";
+            case "REJECTED" -> "Report rejected";
+            case "IN_REVIEW" -> "Report under review";
+            case "EXPIRED" -> "Report expired";
+            case "ARCHIVED" -> "Report archived";
+            default -> "Report status updated";
+        };
+    }
+
+    private String truncate(String value, int maximumLength) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.strip();
+        if (trimmed.length() <= maximumLength) {
+            return trimmed;
+        }
+        return trimmed.substring(0, maximumLength - 3) + "...";
+    }
+
+    private void validatePage(int page, int size) {
+        if (page < 0 || size < 1 || size > 50) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_PAGE",
+                    "Page must be zero or greater and page size must be between 1 and 50.");
+        }
+    }
+
+    private AuthApiException notFound() {
+        return new AuthApiException(
+                HttpStatus.NOT_FOUND,
+                "NOTIFICATION_NOT_FOUND",
+                "Notification was not found.");
+    }
+}

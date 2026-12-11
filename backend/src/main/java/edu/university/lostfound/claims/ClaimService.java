@@ -7,6 +7,7 @@ import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
 import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.notifications.NotificationService;
 import edu.university.lostfound.reports.ReportPage;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -36,14 +37,17 @@ public class ClaimService {
     private final ClaimRepository claims;
     private final ClaimEvidenceStorage evidenceStorage;
     private final MatchingService matching;
+    private final NotificationService notifications;
 
     public ClaimService(
             ClaimRepository claims,
             ClaimEvidenceStorage evidenceStorage,
-            MatchingService matching) {
+            MatchingService matching,
+            NotificationService notifications) {
         this.claims = claims;
         this.evidenceStorage = evidenceStorage;
         this.matching = matching;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -71,6 +75,7 @@ public class ClaimService {
         }
         claims.recordStatusHistory(claimId, null, "PENDING", claimantId, "Claim submitted");
         claims.audit(claimantId, "CLAIM_SUBMITTED", claimId, "Claim submitted for review");
+        notifications.claimSubmitted(claimantId, claimId, report.title());
         return details(claimId);
     }
 
@@ -210,7 +215,14 @@ public class ClaimService {
             matching.recomputeForReport(state.foundReportId());
         }
         claims.audit(reviewerId, "CLAIM_REVIEWED", claimId, "Claim status changed to " + target);
-        return details(claimId);
+        ClaimDetailsResponse updated = details(claimId);
+        notifications.claimStatusChanged(
+                state.claimantId(),
+                claimId,
+                updated.reportTitle(),
+                target,
+                reason);
+        return updated;
     }
 
     @Transactional

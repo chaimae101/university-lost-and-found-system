@@ -139,6 +139,7 @@ class HandoverIntegrationTest {
                 jdbc.update(
                         "DELETE FROM audit_logs WHERE resource_type = 'CLAIM' AND resource_id = ?",
                         claimId);
+                jdbc.update("DELETE FROM notifications WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
