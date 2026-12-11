@@ -1,6 +1,6 @@
 # University Lost and Found Management System — Project Tracker
 
-**Status:** The full-stack Found Desk application is implemented: Vue SPA plus Spring Boot API for browse, reports, matching, claims, safekeeping, handovers, notifications, analytics, and audit. Flyway V1–V8 checks and the full 52-test Maven suite pass; the frontend production build passes and core journeys were browser-verified.
+**Status:** The full-stack Found Desk application is implemented: Vue SPA plus Spring Boot API for browse, reports, matching, claims, safekeeping, handovers, live notifications, analytics, and audit. Flyway V1–V8 checks and the full 54-test Maven suite pass; the frontend production build passes and core journeys, including a live WebSocket push, were browser-verified.
 **Audit source:** `C:\Users\chaim\OneDrive\Desktop\software.zip`
 **Project root:** `university-lost-and-found-system/` (created for this audit; separate from the unrelated thesis files in the workspace root)
 **Last reviewed:** 2026-12-11
@@ -26,10 +26,10 @@ The progress report is explicitly a working baseline, not an approved SRS. The d
 | Requirements | A substantial preliminary scope exists in the progress report and this tracker. A final SRS is not present. |
 | Diagrams | Use-case and DFD diagrams exist. No ERD, relational schema, architecture diagram, API specification, or UI wireframes were supplied. |
 | Database | Flyway V1-V8 apply cleanly on MySQL 8.4.13. Fresh schema: 31 tables, 53 FK column links, 103 indexes, and 28 checks. |
-| Application | Authentication, reports, reference data, claims/evidence, safekeeping, matching, handover, notifications, analytics, audit, and the Vue SPA are implemented. Archive/expiry, WebSocket delivery, deployment, and final course documents remain. |
-| Tests | 15 migration/design checks and the full Maven suite pass 52/52 (32 HTTP integration, 11 unit, 9 database foundation); `npm run build` passes and core SPA journeys were browser-verified. Automated UI/E2E tests remain. |
-| Git | The workspace root is unrelated and not a Git repo. The isolated project repository is on `main` with `origin`; matching/handover is `4ef6eed`, notifications `1535b99`, admin insights `a422220`, the CSRF fix `d668740`, and the frontend `c030c33`, with documentation in separate follow-up commits. |
-| GitHub | `gh` is installed outside PATH and verified as `chaimae101` over HTTPS. The repository remains private under that account; the last completed implementation milestone is `c030c33`. |
+| Application | Authentication, reports, reference data, claims/evidence, safekeeping, matching, handover, notifications (REST + authenticated WebSocket), analytics, audit, and the Vue SPA are implemented. Archive/expiry, deployment, and final course documents remain. |
+| Tests | 15 migration/design checks and the full Maven suite pass 54/54 (34 integration including WebSocket, 11 unit, 9 database foundation); `npm run build` passes and core SPA journeys plus a live push were browser-verified. Automated UI/E2E tests remain. |
+| Git | The workspace root is unrelated and not a Git repo. The isolated project repository is on `main` with `origin`; matching/handover is `4ef6eed`, notifications `1535b99`, admin insights `a422220`, the CSRF fix `d668740`, the frontend `c030c33`, and WebSocket push `a37a91c`, with documentation in separate follow-up commits. |
+| GitHub | `gh` is installed outside PATH and verified as `chaimae101` over HTTPS. The repository remains private under that account; the last completed implementation milestone is `a37a91c`. |
 | Build/database tools | Node 24 and Docker CLI are installed. Active `JAVA_HOME` is Java 8, though JDK 26 is also installed. Maven is not installed. Docker Desktop is running. A separate local MySQL already occupied port 3306; the project container uses port 3307 and its own named volume. |
 | Project files | The workspace root contains unrelated thesis and cloud-computing work. This tracker is placed in a new, separate project folder; those files were not moved or changed. |
 
@@ -84,19 +84,19 @@ Source is the teacher’s presentation unless marked “project baseline” (the
 | T-12 | **Mandatory:** correct 4xx/5xx error handling (slide 6) | Consistent API error format and centralized exception mapping | Invalid-input, forbidden, missing-resource, and server-error tests | Centralized API errors and 400/401/403/404/409/413 paths implemented and exercised; broader 5xx test matrix pending |
 | T-13 | **Mandatory:** frontend loading states and graceful errors (slide 6) | Reusable loading, retry, empty, success, and error states | Browser workflow tests/screenshots | Reusable loading, empty, error, success, and toast states implemented and browser-checked |
 | T-14 | **Mandatory:** usable responsive UI at 1280px minimum desktop width (slide 6) | Responsive layout tested at 1280px and smaller breakpoints | Browser checks at 1280, tablet, and phone widths | Responsive layout implemented; desktop browser check passed; tablet/phone manual checks pending |
-| T-15 | **Mandatory:** at least 15 functional cases and 5 unit tests (slides 6, 8) | Traceable application tests and honest results | Actual test output and evidence | 32 backend HTTP integration + 11 unit tests pass; core SPA journeys manually browser-tested; automated UI/E2E remains |
-| T-16 | **Mandatory:** at least 20 meaningful commits; both partners contribute (slides 5–6, 8) | Genuine milestone commits; both students’ real work represented | `git log`, contribution review, remote history | Not started |
-| T-17 | **Mandatory deliverable:** SRS, including overview, roles, functional/nonfunctional requirements, ≥3 use cases, glossary (slide 7) | `docs/SRS/` in English; refine supplied baseline and cite source diagrams | SRS review against rubric; final ZIP | Not started |
-| T-18 | **Mandatory deliverable:** design report with 3-tier diagram, ERD, API table, ≥5 wireframes (slide 7) | `docs/system-design/`; diagrams must match implementation | Document/schema/API/UI consistency review | Not started |
-| T-19 | **Mandatory deliverable:** test report with plan, ≥15 functional cases, unit results, bug severity/fix status (slide 7) | `docs/testing/` with unedited results and evidence | Compare report to executed tests and bug log | Not started |
-| T-20 | **Mandatory deliverable:** English presentation, demo screenshots, architecture, challenges, team contributions (slides 7, 9–10) | Presentation prepared after the application works; live 10-minute demo + Q&A | Rehearsal checklist; both students explain the full system | Not started |
-| T-21 | **Mandatory deliverable:** README, full source, `frontend/`, `backend/`, `database/schema.sql`, setup and initial admin guidance (slide 7) | Root README, example environment file, setup/migration guide | Fresh-clone setup rehearsal; no secret/default password committed | README covers tested one-time bootstrap flow; remaining docs pending |
-| T-22 | **Mandatory process:** follow requirements → design → development → testing → presentation; build DB → backend → frontend (slides 3, 11) | Incremental phase gates; agree API contract before frontend integration | Phase approvals and milestone evidence | Not started |
+| T-15 | **Mandatory:** at least 15 functional cases and 5 unit tests (slides 6, 8) | Traceable application tests and honest results | Actual test output and evidence | 34 backend integration (including WebSocket) + 11 unit tests pass; core SPA journeys manually browser-tested; automated UI/E2E remains |
+| T-16 | **Mandatory:** at least 20 meaningful commits; both partners contribute (slides 5–6, 8) | Genuine milestone commits; both students’ real work represented | `git log`, contribution review, remote history | 20+ genuine implementation/docs commits exist; partner contribution evidence remains pending |
+| T-17 | **Mandatory deliverable:** SRS, including overview, roles, functional/nonfunctional requirements, ≥3 use cases, glossary (slide 7) | `docs/SRS/` in English; refine supplied baseline and cite source diagrams | SRS review against rubric; final ZIP | Complete in `docs/SRS/SRS.md` with five use cases and glossary; final rubric review pending |
+| T-18 | **Mandatory deliverable:** design report with 3-tier diagram, ERD, API table, ≥5 wireframes (slide 7) | `docs/system-design/`; diagrams must match implementation | Document/schema/API/UI consistency review | Complete in `docs/system-design/DESIGN_REPORT.md` with three-tier/ERD diagrams, API table, six wireframes; final consistency review pending |
+| T-19 | **Mandatory deliverable:** test report with plan, ≥15 functional cases, unit results, bug severity/fix status (slide 7) | `docs/testing/` with unedited results and evidence | Compare report to executed tests and bug log | Complete in `docs/testing/TEST_REPORT.md` with 32 cases, 54/54 results, unit results, bug log, and gaps; screenshot pack pending |
+| T-20 | **Mandatory deliverable:** English presentation, demo screenshots, architecture, challenges, team contributions (slides 7, 9–10) | Presentation prepared after the application works; live 10-minute demo + Q&A | Rehearsal checklist; both students explain the full system | 15-slide English deck and demo outline complete; screenshot pack, partner contributions, and rehearsal pending |
+| T-21 | **Mandatory deliverable:** README, full source, `frontend/`, `backend/`, `database/schema.sql`, setup and initial admin guidance (slide 7) | Root README, example environment file, setup/migration guide | Fresh-clone setup rehearsal; no secret/default password committed | README/source/setup complete; fresh-clone rehearsal and final ZIP pending |
+| T-22 | **Mandatory process:** follow requirements → design → development → testing → presentation; build DB → backend → frontend (slides 3, 11) | Incremental phase gates; agree API contract before frontend integration | Phase approvals and milestone evidence | Followed through database → backend → frontend → tests → documentation; final submission gate pending |
 | T-23 | **Mandatory academic practice:** topic uniqueness; English documents/defense; honest AI/open-source use; both students understand system (slides 4, 10–11) | Topic T-13 proposed; explainable implementation; cite reused code/assets; record genuine contributions | Instructor/topic confirmation; Q&A preparation; README citations | Awaiting confirmation |
 | B-01 | **Bonus (+5):** public cloud deployment (slides 5, 8; student brief) | Deploy frontend, API, persistent MySQL and persistent object storage; HTTPS/configured CORS | Verify public URL and live signup/report/search/claim/upload flows | In scope; not started |
 | B-02 | **Bonus feature:** secure image/file upload (slide 8) | Validated image types/size/content, safe generated names, private evidence access, cloud-compatible object storage | Valid/invalid upload tests; privacy and persistence checks | Private claim evidence upload/download implemented locally; item-photo upload and production object storage remain |
 | B-03 | **Bonus feature:** charts (slide 8) | Responsive charts backed by analytics API and SQL aggregates | Compare chart values with API/database results | Analytics API and Chart.js SPA charts implemented; browser-rendered |
-| B-04 | **Bonus feature:** WebSocket (slide 8) | Authenticated user-specific notifications; polling fallback; no sensitive payload broadcast | Connection/auth/authorization/reconnect tests | REST polling inbox implemented and tested; authenticated WebSocket delivery pending |
+| B-04 | **Bonus feature:** WebSocket (slide 8) | Authenticated user-specific notifications; polling fallback; no sensitive payload broadcast | Connection/auth/authorization/reconnect tests | Authenticated STOMP push implemented; connected, after-commit, unauthorized, and browser live-push tests pass; REST polling remains the fallback |
 | B-05 | **Bonus feature:** mobile-responsive UI (slide 8) | Responsive browsing, forms, cards, navigation, and charts | Verify desktop/tablet/mobile layouts | Responsive SPA implemented; desktop verified; tablet/phone verification pending |
 
 The brief’s additional scope (claims/evidence privacy, rule-based matching, status history, notifications, safekeeping, handover, audit, analytics, expiry/archive) is captured in the proposed design below. These are project goals, not items claimed to have been explicitly listed in every teacher slide.
@@ -274,7 +274,7 @@ The current backend exposes these versioned REST/JSON endpoints. State-changing 
 | `GET /api/v1/admin/analytics/handovers-by-outcome` | Handover counts by outcome | ADMIN |
 | `GET /api/v1/admin/analytics/activity` | Daily activity series for 7–90 days | ADMIN |
 | `GET /api/v1/admin/audit-logs` | Paginated audit timeline with action/resource/actor/date filters | ADMIN |
-This is 80 implemented endpoint routes. Additional planned endpoints include archive/expiry, authenticated WebSocket delivery, and remaining user administration. OpenAPI and the final design report will be expanded as those contracts are implemented.
+This is 80 implemented REST endpoint routes, plus an authenticated STOMP endpoint at `/api/v1/ws` (JWT cookie or bearer handshake; subscribe to `/user/queue/notifications`). Additional planned REST endpoints include archive/expiry and remaining user administration. OpenAPI and the final design report will be expanded as those contracts are implemented.
 
 ## 6. Frontend direction and user journeys
 
@@ -306,16 +306,16 @@ The approved foundation is verified. Continue with the backend incrementally; do
 
 | Phase | Work and exit evidence | Status |
 |---|---|---|
-| 1 — Requirements | Confirm topic/team, finish SRS, use cases, requirements matrix, policy assumptions | In progress: audit only |
-| 2 — Design | Approve MySQL/schema/DFDs/API; ERD, 3NF review, architecture, ≥5 wireframes, state transitions, threat/privacy review | Revised design ready for approval |
+| 1 — Requirements | Confirm topic/team, finish SRS, use cases, requirements matrix, policy assumptions | SRS with five use cases complete; topic/team/student IDs still pending |
+| 2 — Design | Approve MySQL/schema/DFDs/API; ERD, 3NF review, architecture, ≥5 wireframes, state transitions, threat/privacy review | Design report with 3-tier/ERD/state diagrams and six wireframes complete; final approval pending |
 | 3 - Database | MySQL/InnoDB migrations, constraints, seed/config data, schema setup docs | V1-V8 freshly applied and verified on MySQL 8.4.13, including schema/seed metadata and history checks |
-| 4 - Backend | Auth, CRUD/search, claims, storage/handover, notifications, analytics, audit, OpenAPI | Auth, reports, reference data, claims/evidence, matching, safekeeping, handover, notifications, analytics, and audit implemented and tested; WebSocket/OpenAPI remain |
+| 4 - Backend | Auth, CRUD/search, claims, storage/handover, notifications, analytics, audit, OpenAPI | Auth, reports, reference data, claims/evidence, matching, safekeeping, handover, REST/WebSocket notifications, analytics, and audit implemented and tested; OpenAPI remains |
 | 5 — Frontend | Approved visual design, pages, API integration, responsive/accessibility/loading/error states | Found Desk SPA implemented; production build passes; core journeys browser-verified; formal mobile/accessibility audit pending |
-| 6 — Integration | Run full user-to-handover workflow; verify authorization, privacy, DB history and real-time fallback | Backend claim-to-collection passes integration tests; SPA claim-to-collection with second-administrator approval verified in the browser; WebSocket remains |
-| 7 — Testing | ≥15 honest functional cases, ≥5 meaningful unit tests, integration tests, bug log and screenshots | Backend functional/API and unit suites pass 52/52; SPA manually browser-tested; automated UI/E2E and screenshot evidence remain |
-| 8 — Bonus | Secure uploads, database-backed charts, authenticated WebSocket, mobile-responsive UI | Private evidence upload/download and charts implemented; responsive UI implemented; WebSocket and mobile verification remain |
+| 6 — Integration | Run full user-to-handover workflow; verify authorization, privacy, DB history and real-time fallback | Backend claim-to-collection passes integration tests; SPA claim-to-collection with second-administrator approval and a live WebSocket toast were verified in the browser |
+| 7 — Testing | ≥15 honest functional cases, ≥5 meaningful unit tests, integration tests, bug log and screenshots | Backend integration/unit suites pass 54/54; SPA manually browser-tested including live push; automated UI/E2E and screenshot evidence remain |
+| 8 — Bonus | Secure uploads, database-backed charts, authenticated WebSocket, mobile-responsive UI | Private evidence upload/download, charts, authenticated WebSocket, and responsive UI implemented; tablet/phone verification remains |
 | 9 — Deployment | Persistent MySQL/files, secrets via environment, HTTPS/CORS, working public URL; externally test signup, reports, search, uploads, claims, and notifications | In scope; not started |
-| 10 — Submission | SRS, design/test reports, presentation, README/source ZIP, rehearsal and live demo | Not started |
+| 10 — Submission | SRS, design/test reports, presentation, README/source ZIP, rehearsal and live demo | SRS/design/test/API/presentation documents complete; screenshot pack, partner contributions, ZIP, and rehearsal pending |
 
 ### Implementation checklist (all unchecked until verified)
 
@@ -323,9 +323,10 @@ The approved foundation is verified. Continue with the backend incrementally; do
 
 - [ ] Confirm T-13 topic availability, team identities, student IDs, and real contribution split.
 - [x] Approve the revised MySQL/InnoDB model and D8/F50/F52 DFD changes.
-- [ ] Complete the English SRS and at least three detailed use cases.
-- [ ] Complete the API contract/OpenAPI, 3-tier architecture, ERD/3NF notes, and at least five wireframes.
-- [ ] Define configurable storage, matching, expiry, affiliation-verification, and administrator bootstrap settings.
+- [x] Complete the English SRS and at least three detailed use cases.
+- [x] Complete the hand-maintained API reference, 3-tier architecture, ERD/3NF notes, and at least five wireframes.
+- [ ] Generate an OpenAPI specification from the API reference/controllers.
+- [x] Define configurable storage, matching, affiliation-verification, and administrator bootstrap settings; expiry policy/automation remains.
 
 **Database and backend**
 
@@ -340,8 +341,8 @@ The approved foundation is verified. Continue with the backend incrementally; do
 - [x] Implement scheduled/cancelled/completed handovers, concurrent single-non-cancelled/single-completed enforcement, collection confirmation, and custody history.
 - [x] Implement notifications and user-facing notification delivery/read APIs through REST polling.
 - [x] Implement analytics queries and a filterable admin audit history.
-- [ ] Implement authenticated WebSocket notification destinations with the existing REST polling fallback.
-- [ ] Document and validate at least 12 REST endpoints with request/response/status/auth details.
+- [x] Implement authenticated WebSocket notification destinations with the existing REST polling fallback.
+- [x] Document and validate at least 12 REST endpoints with request/response/status/auth details.
 
 **Frontend, testing, bonus, and delivery**
 
@@ -361,7 +362,7 @@ The approved foundation is verified. Continue with the backend incrementally; do
 
 ### Full-system functional-test plan (still in progress)
 
-The eventual functional suite covers registration/duplicate email, valid/invalid login, logout, role denial, lost/found creation and edits, withdrawal/recovery, combined filters/pagination, public/private separation, uploads, matching, claims/evidence privacy, review/request/approve/reject, handover uniqueness, custody, notifications, analytics, audit, archival, and mobile layouts. The backend has 32 HTTP integration tests and 11 unit tests, and the full suite passes 52/52. The SPA's core journeys were manually browser-verified through claim-to-collection with a second administrator; automated UI/E2E tests, WebSocket delivery, expiry, and tablet/phone verification remain.
+The eventual functional suite covers registration/duplicate email, valid/invalid login, logout, role denial, lost/found creation and edits, withdrawal/recovery, combined filters/pagination, public/private separation, uploads, matching, claims/evidence privacy, review/request/approve/reject, handover uniqueness, custody, notifications, analytics, audit, archival, and mobile layouts. The backend has 34 integration tests (including the WebSocket push) and 11 unit tests, and the full suite passes 54/54. The SPA's core journeys were manually browser-verified through claim-to-collection with a second administrator and a live notification push; automated UI/E2E tests, expiry, and tablet/phone verification remain.
 
 Six authentication unit tests and five matching-scorer unit tests pass. Claim transition and report-lifecycle rules currently have integration coverage; additional isolated service unit tests remain useful.
 
@@ -370,9 +371,11 @@ Six authentication unit tests and five matching-scorer unit tests pass. Claim tr
 - `python -m unittest database.test_migrations -v` - **15 passed**; migration tables match the ERD and schema snapshot through V8.
 - `docker compose config --quiet` — **passed** with local validation-only environment values.
 - Flyway fresh-schema verification - **8 migrations applied from empty schema** on MySQL 8.4.13 to `lost_found_v8_fresh_20261211`.
-- `docker compose --profile test run --rm backend-test` - **52 passed, 0 failed, 0 errors** (2 admin insights, 8 auth integration, 6 auth unit, 5 claims/safekeeping integration, 9 database foundation, 5 handover, 4 matching, 3 notification, 5 scorer unit, 5 report integration).
+- `docker compose --profile test run --rm backend-test` - **54 passed, 0 failed, 0 errors** (2 admin insights, 8 auth integration, 6 auth unit, 5 claims/safekeeping integration, 9 database foundation, 5 handover, 4 matching, 3 notification REST, 2 notification WebSocket, 5 scorer unit, 5 report integration).
 - `docker compose --profile test run --rm backend-test mvn -Dtest=NotificationIntegrationTest test` - **3 passed, 0 failed, 0 errors**; claim submission/decision, handover schedule/cancel/complete, report moderation, and confirmed-match notifications, plus ownership, unread counts, read/read-all idempotence, pagination validation, and private-data separation.
 - `docker compose --profile test run --rm backend-test mvn -Dtest=AdminInsightsIntegrationTest test` - **2 passed, 0 failed, 0 errors**; overview counters, category/status/outcome breakdowns, filled 7-day activity series, admin-only access, audit action/resource/actor/date filters, actor display names, and invalid-filter handling.
+- `docker compose --profile test run --rm backend-test mvn -Dtest=NotificationWebSocketIntegrationTest test` - **2 passed, 0 failed, 0 errors**; authenticated STOMP connection, after-commit claim-decision push to the correct recipient, and rejection of a handshake without a token.
+- Browser live-push verification - after the SPA connected to `/api/v1/ws` (HTTP 101), a moderation action triggered a toast and unread badge update within seconds without waiting for the 60-second polling fallback.
 - `cd frontend && npm run build` - **passed** (`vue-tsc` type check plus Vite production build, 2,356 modules transformed).
 - Browser verification against the real API on `http://localhost:5173` - registration/login, lost and found notice creation, moderation, public browse/detail, private claim submission, match explanation, notification read-all, second-administrator claim approval, collection scheduling/completion, safekeeping custody display, analytics charts, and audit filters. No uncaught page errors were observed after the CSRF fix.
 - Fixed an integration defect found during browser testing: the CSRF cookie was scoped to `/api/v1` and could not be read by the SPA; it is now scoped to `/` and state-changing browser requests succeed. The backend suite was rerun after the change and passes 52/52 on a clean schema.
@@ -386,9 +389,9 @@ Six authentication unit tests and five matching-scorer unit tests pass. Claim tr
 
 ## 8. Git, GitHub, and submission plan
 
-- Git is installed; foundation commits b7a9c2c, 26db0dd, b333ad5, auth commit ba0243e, report milestone a78522b, profile/reference-data milestone 807e13c, claims/safekeeping implementation cb0abc4, matching/handover implementation 4ef6eed, notification implementation 1535b99, admin insights implementation a422220, CSRF fix d668740, and frontend implementation c030c33 are pushed to origin/main.
+- Git is installed; foundation commits b7a9c2c, 26db0dd, b333ad5, auth commit ba0243e, report milestone a78522b, profile/reference-data milestone 807e13c, claims/safekeeping implementation cb0abc4, matching/handover implementation 4ef6eed, notification implementation 1535b99, admin insights implementation a422220, CSRF fix d668740, frontend implementation c030c33, and WebSocket push a37a91c are pushed to origin/main.
 - The requested owner is the user's personal account, [`chaimae101`](https://github.com/chaimae101). `gh` is installed at `C:\Program Files\GitHub CLI\gh.exe` (not on `PATH`); invoking it by full path confirmed the active account and HTTPS protocol.
-- Created and verified the private repository https://github.com/chaimae101/university-lost-and-found-system under chaimae101; all implementation milestones through c030c33 are pushed, followed by this documentation update.
+- Created and verified the private repository https://github.com/chaimae101/university-lost-and-found-system under chaimae101; all implementation milestones through a37a91c are pushed, followed by this documentation update.
 - The project directory and initial file list were reviewed before creation. Continue reviewing diffs and secret scans before every push. Never make the repository public or force-push without approval.
 - Auth push ba0243e added token revocation, authentication, user/admin authorization, tests, and setup documentation.
 - Previous milestone pushes passed staged-file secret/path review. `.env`, `backend/target/`, private evidence, dependencies, and build outputs are not tracked.
