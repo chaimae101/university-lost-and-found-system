@@ -122,7 +122,7 @@ public class SecurityConfiguration {
             @Value("${app.security.cookie-same-site}") String sameSite) {
         CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         repository.setCookieCustomizer(cookie -> cookie
-                .path("/api/v1")
+                .path("/")
                 .secure(secure)
                 .sameSite(sameSite));
         return repository;
