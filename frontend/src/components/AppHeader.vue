@@ -20,6 +20,7 @@ let pollTimer: number | undefined
 let disconnectStream: (() => void) | undefined
 
 const isAdmin = computed(() => auth.isAdmin)
+const canManage = computed(() => auth.isStaffOrAdmin)
 const signedIn = computed(() => auth.isAuthenticated)
 
 async function refreshUnread(): Promise<void> {
@@ -110,9 +111,9 @@ onBeforeUnmount(() => {
         </RouterLink>
         <a href="/#how-it-works">How it works</a>
         <RouterLink v-if="signedIn" :to="{ name: 'my-reports' }">My desk</RouterLink>
-        <RouterLink v-if="isAdmin" :to="{ name: 'admin-analytics' }">
+        <RouterLink v-if="canManage" :to="{ name: 'admin-moderation' }">
           <ShieldCheck :size="16" aria-hidden="true" />
-          Admin
+          {{ isAdmin ? 'Admin' : 'Staff' }}
         </RouterLink>
       </nav>
 
@@ -167,8 +168,8 @@ onBeforeUnmount(() => {
       <RouterLink v-if="signedIn" :to="{ name: 'notifications' }" @click="closeMenu">
         Notifications <span v-if="unread" class="chip chip-amber">{{ unread }}</span>
       </RouterLink>
-      <RouterLink v-if="isAdmin" :to="{ name: 'admin-analytics' }" @click="closeMenu">
-        Admin workspace
+      <RouterLink v-if="canManage" :to="{ name: 'admin-moderation' }" @click="closeMenu">
+        {{ isAdmin ? 'Admin workspace' : 'Staff workspace' }}
       </RouterLink>
       <RouterLink v-if="signedIn" :to="{ name: 'report-create' }" @click="closeMenu">
         Report an item

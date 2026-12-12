@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, UserRoundPlus } from '@lucide/vue'
+import { ArrowRight, ShieldCheck, UserRoundPlus } from '@lucide/vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import { errorMessage } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
@@ -13,6 +13,9 @@ const displayName = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
+const universityId = ref('')
+const affiliationType = ref('STUDENT')
+const department = ref('')
 const loading = ref(false)
 const error = ref('')
 
@@ -32,7 +35,14 @@ async function submit(): Promise<void> {
   }
   loading.value = true
   try {
-    await auth.register(email.value.trim(), displayName.value.trim(), password.value)
+    await auth.register(
+      email.value.trim(),
+      displayName.value.trim(),
+      password.value,
+      universityId.value.trim() || undefined,
+      affiliationType.value,
+      department.value.trim() || undefined,
+    )
     await router.push({ name: 'my-reports' })
   } catch (caught) {
     error.value = errorMessage(caught)
@@ -51,6 +61,13 @@ async function submit(): Promise<void> {
         One account covers both lost and found notices. A finder and a claimant are activities,
         not separate account types.
       </p>
+      <p class="notice notice-info">
+        <ShieldCheck :size="18" aria-hidden="true" />
+        <span>
+          Your university ID is private and is never shown in public listings. Entering an ID
+          does not automatically verify your affiliation; staff review is required.
+        </span>
+      </p>
       <form class="stack-form" @submit.prevent="submit">
         <label>
           <span>Display name</span>
@@ -59,6 +76,31 @@ async function submit(): Promise<void> {
         <label>
           <span>Email address</span>
           <input v-model="email" type="email" autocomplete="email" required />
+        </label>
+        <div class="form-grid two">
+          <label>
+            <span>Affiliation</span>
+            <select v-model="affiliationType">
+              <option value="STUDENT">Student</option>
+              <option value="TEACHER">Teacher</option>
+              <option value="STAFF">University staff</option>
+              <option value="OTHER">Other / prefer not to say</option>
+            </select>
+          </label>
+          <label>
+            <span>University ID <span class="optional-label">optional / private</span></span>
+            <input
+              v-model="universityId"
+              type="text"
+              maxlength="64"
+              autocomplete="off"
+              placeholder="Not shown publicly"
+            />
+          </label>
+        </div>
+        <label>
+          <span>Department or school <span class="optional-label">optional</span></span>
+          <input v-model="department" type="text" maxlength="160" />
         </label>
         <div class="form-grid two">
           <label>
@@ -96,6 +138,7 @@ async function submit(): Promise<void> {
     </section>
 
     <aside class="auth-aside">
+      <img class="auth-illustration" src="../assets/hero-desk.svg" alt="" aria-hidden="true" />
       <p class="eyebrow">Why register?</p>
       <h2>Your notices, claims, and matches in one desk drawer.</h2>
       <ul class="plain-list">

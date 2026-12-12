@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Illustration of a found item notice">
+  <rect width="640" height="400" fill="#efe7d8"/>
+  <circle cx="120" cy="90" r="100" fill="#dfe8df" opacity=".6"/>
+  <path d="M0 340c110-24 190 24 300 0s220-10 340 20v40H0z" fill="#e4d5bd"/>
+  <g transform="translate(190 74) rotate(3)">
+    <rect x="0" y="0" width="300" height="250" rx="8" fill="#fbf8f1" stroke="#c4b7a2"/>
+    <rect x="20" y="24" width="88" height="18" fill="#f2dfbd"/>
+    <text x="20" y="68" font-family="Georgia, serif" font-size="24" fill="#173327">Found item</text>
+    <rect x="20" y="92" width="220" height="8" rx="4" fill="#d8cfbf"/>
+    <rect x="20" y="110" width="250" height="8" rx="4" fill="#d8cfbf"/>
+    <rect x="20" y="128" width="190" height="8" rx="4" fill="#d8cfbf"/>
+    <path d="M70 190h120l16 34H54z" fill="#dfe8df" stroke="#244c3a" stroke-width="2"/>
+    <path d="M96 190v-16a34 34 0 0 1 68 0v16" fill="none" stroke="#244c3a" stroke-width="3"/>
+    <circle cx="130" cy="208" r="5" fill="#c9822f"/>
+  </g>
+</svg>

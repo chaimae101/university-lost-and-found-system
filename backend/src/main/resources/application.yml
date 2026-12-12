@@ -35,6 +35,7 @@ app:
     secret: ${BOOTSTRAP_ADMIN_SECRET:}
   storage:
     private-evidence-directory: ${CLAIM_EVIDENCE_DIRECTORY:./private-evidence}
+    report-image-directory: ${REPORT_IMAGE_DIRECTORY:./report-images}
 
 server:
   error:

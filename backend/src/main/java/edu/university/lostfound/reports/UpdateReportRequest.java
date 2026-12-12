@@ -16,5 +16,20 @@ public record UpdateReportRequest(
         @NotNull LocalDateTime occurredAt,
         @Size(max = 4000) String privateIdentifiers,
         @Size(max = 48) String storageArrangementCode,
-        @Positive Long storageLocationId) {
+        @Positive Long storageLocationId,
+        Boolean valuable) {
+
+    public UpdateReportRequest(
+            String title,
+            String publicDescription,
+            Long categoryId,
+            Long eventLocationId,
+            String eventLocationDescription,
+            LocalDateTime occurredAt,
+            String privateIdentifiers,
+            String storageArrangementCode,
+            Long storageLocationId) {
+        this(title, publicDescription, categoryId, eventLocationId, eventLocationDescription,
+                occurredAt, privateIdentifiers, storageArrangementCode, storageLocationId, null);
+    }
 }

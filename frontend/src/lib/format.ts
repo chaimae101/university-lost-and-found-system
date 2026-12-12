@@ -50,6 +50,15 @@ export function localInputToUtc(value: string): string {
 
 export function humanize(value: string | null | undefined): string {
   if (!value) return '—'
+  const labels: Record<string, string> = {
+    RESERVED_FOR_COLLECTION: 'Awaiting collection',
+    AWAITING_STORAGE: 'Awaiting storage',
+    ADDITIONAL_INFO_REQUESTED: 'More information required',
+    RECOVERED: 'Recovered',
+    RETURNED: 'Returned',
+    ARCHIVED: 'Archived',
+  }
+  if (labels[value.toUpperCase()]) return labels[value.toUpperCase()]
   return value
     .toLowerCase()
     .split('_')

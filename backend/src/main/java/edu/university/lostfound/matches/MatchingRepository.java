@@ -67,7 +67,7 @@ public class MatchingRepository {
                 reportId);
     }
 
-    public long activateOrCreate(
+    public Activation activateOrCreate(
             MatchingReport lost,
             MatchingReport found,
             String algorithmVersion,
@@ -86,7 +86,7 @@ public class MatchingRepository {
                     WHERE suggestion_id = ?
                     """,
                     existing.get());
-            return existing.get();
+            return new Activation(existing.get(), false);
         }
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -119,7 +119,7 @@ public class MatchingRepository {
             jdbc.update(
                     "UPDATE match_suggestions SET current_snapshot = TRUE WHERE suggestion_id = ?",
                     winner.get());
-            return winner.get();
+            return new Activation(winner.get(), false);
         }
 
         Number key = keyHolder.getKey();
@@ -128,7 +128,7 @@ public class MatchingRepository {
         }
         long suggestionId = key.longValue();
         insertFactors(suggestionId, score.factors());
-        return suggestionId;
+        return new Activation(suggestionId, true);
     }
 
     public MatchingSettingsRow matchingSettings() {
@@ -585,6 +585,9 @@ public class MatchingRepository {
             Long reviewedBy,
             LocalDateTime reviewedAt,
             LocalDateTime createdAt) {
+    }
+
+    public record Activation(long suggestionId, boolean created) {
     }
 
     public record UserMatchCandidate(long suggestionId, long ownReportId, long otherReportId) {

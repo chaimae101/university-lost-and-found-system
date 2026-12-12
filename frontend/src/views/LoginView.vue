@@ -68,6 +68,7 @@ async function submit(): Promise<void> {
     </section>
 
     <aside class="auth-aside">
+      <img class="auth-illustration" src="../assets/hero-desk.svg" alt="" aria-hidden="true" />
       <p class="eyebrow">A quieter way to recover</p>
       <h2>Private claims.<br />Explainable matches.<br />Documented handovers.</h2>
       <p>

@@ -6,8 +6,18 @@ import edu.university.lostfound.auth.AuthApiException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.util.List;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -20,16 +30,20 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1")
 public class ReportController {
 
     private final ReportService reports;
+    private final ReportImageService reportImages;
 
-    public ReportController(ReportService reports) {
+    public ReportController(ReportService reports, ReportImageService reportImages) {
         this.reports = reports;
+        this.reportImages = reportImages;
     }
 
     @PostMapping("/reports/lost")
@@ -68,6 +82,47 @@ public class ReportController {
     @GetMapping("/items/{reportId}")
     public PublicItemResponse publicDetails(@PathVariable long reportId) {
         return reports.getPublic(reportId);
+    }
+
+    @GetMapping("/items/{reportId}/images/{imageId}")
+    public ResponseEntity<Resource> publicImage(
+            @PathVariable long reportId,
+            @PathVariable long imageId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return imageResponse(
+                reportImages.download(reportId, imageId, jwt == null ? null : userIdOrNull(jwt), isStaff(jwt)),
+                imageId);
+    }
+
+    @GetMapping("/reports/{reportId}/images/{imageId}")
+    public ResponseEntity<Resource> ownImage(
+            @PathVariable long reportId,
+            @PathVariable long imageId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return imageResponse(
+                reportImages.download(reportId, imageId, userId(jwt), isStaff(jwt)),
+                imageId);
+    }
+
+    @PostMapping("/reports/{reportId}/images")
+    public ResponseEntity<ReportImageResponse> uploadImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long reportId,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(required = false) String altText) {
+        ReportImageResponse uploaded = reportImages.upload(reportId, userId(jwt), file, altText);
+        return ResponseEntity.created(URI.create(
+                        "/api/v1/reports/" + reportId + "/images/" + uploaded.imageId()))
+                .body(uploaded);
+    }
+
+    @DeleteMapping("/reports/{reportId}/images/{imageId}")
+    public ResponseEntity<Void> deleteImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long reportId,
+            @PathVariable long imageId) {
+        reportImages.delete(reportId, imageId, userId(jwt));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/reports/mine")
@@ -132,6 +187,43 @@ public class ReportController {
             @Valid @RequestBody ModerationRequest request) {
         reports.moderate(reportId, userId(jwt), request);
         return ResponseEntity.noContent().build();
+    }
+
+    private ResponseEntity<Resource> imageResponse(ReportImageService.ImageDownload image, long imageId) {
+        try {
+            long size = Files.size(image.resource().getFile().toPath());
+            CacheControl cache = image.publicCacheable()
+                    ? CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic()
+                    : CacheControl.noStore().cachePrivate();
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(image.mediaType()))
+                    .contentLength(size)
+                    .cacheControl(cache)
+                    .header("X-Content-Type-Options", "nosniff")
+                    .header(
+                            HttpHeaders.CONTENT_DISPOSITION,
+                            ContentDisposition.inline().filename("report-image-" + imageId).build().toString())
+                    .body(image.resource());
+        } catch (IOException exception) {
+            throw new AuthApiException(HttpStatus.INTERNAL_SERVER_ERROR, "IMAGE_READ_FAILED",
+                    "The report image could not be read.");
+        }
+    }
+
+    private boolean isStaff(Jwt jwt) {
+        if (jwt == null) {
+            return false;
+        }
+        List<String> roles = jwt.getClaimAsStringList("roles");
+        return roles != null && (roles.contains("ADMIN") || roles.contains("STAFF"));
+    }
+
+    private Long userIdOrNull(Jwt jwt) {
+        try {
+            return Long.parseLong(jwt.getSubject());
+        } catch (RuntimeException exception) {
+            return null;
+        }
     }
 
     private long userId(Jwt jwt) {

@@ -342,9 +342,13 @@ class NotificationIntegrationTest {
         publish(foundId);
 
         JsonNode lostOwnerInbox = objectMapper.readTree(get(lostOwner, "/api/v1/notifications").body());
-        assertEquals(1, lostOwnerInbox.path("totalItems").asInt());
-        assertEquals("REPORT_MODERATED", lostOwnerInbox.path("content").get(0).path("eventType").asText());
-        assertEquals(lostId, lostOwnerInbox.path("content").get(0).path("reportId").asLong());
+        assertEquals(2, lostOwnerInbox.path("totalItems").asInt());
+        List<String> lostOwnerEvents = new ArrayList<>();
+        lostOwnerInbox.path("content").forEach(notification ->
+                lostOwnerEvents.add(notification.path("eventType").asText()));
+        assertTrue(lostOwnerEvents.contains("REPORT_MODERATED"), lostOwnerEvents.toString());
+        assertTrue(lostOwnerEvents.contains("MATCH_SUGGESTED"), lostOwnerEvents.toString());
+        assertFalse(lostOwnerInbox.toString().contains(privateFoundIdentifier));
 
         long suggestionId = jdbc.queryForObject(
                 """
@@ -354,6 +358,33 @@ class NotificationIntegrationTest {
                 Long.class,
                 lostId,
                 foundId);
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                lostOwnerId,
+                suggestionId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                reporterId,
+                suggestionId));
+        String suggestedBody = jdbc.queryForObject(
+                """
+                SELECT body FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                String.class,
+                lostOwnerId,
+                suggestionId);
+        assertTrue(suggestedBody.contains(lostTitle));
+        assertFalse(suggestedBody.contains(privateFoundIdentifier));
+        assertTrue(suggestedBody.contains("not proof of ownership"));
         HttpResponse<String> confirmed = patchJson(
                 administrator,
                 "/api/v1/admin/matches/" + suggestionId + "/review",

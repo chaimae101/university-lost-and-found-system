@@ -1,6 +1,7 @@
 package edu.university.lostfound.reports;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record OwnedReportResponse(
         long reportId,
@@ -15,5 +16,7 @@ public record OwnedReportResponse(
         String privateIdentifiers,
         String recoveryStatus,
         String foundItemStatus,
-        String storageArrangementCode) {
+        String storageArrangementCode,
+        boolean valuable,
+        List<ReportImageResponse> images) {
 }

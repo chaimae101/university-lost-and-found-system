@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, FileText, Handshake, PackageCheck, Sparkles } from '@lucide/vue'
+import { Bell, FileText, Handshake, PackageCheck, Sparkles, UserRound } from '@lucide/vue'
 </script>
 
 <template>
@@ -19,5 +19,9 @@ import { Bell, FileText, Handshake, PackageCheck, Sparkles } from '@lucide/vue'
     <RouterLink :to="{ name: 'notifications' }">
       <Bell :size="16" aria-hidden="true" /> Notifications
     </RouterLink>
+    <RouterLink :to="{ name: 'profile' }">
+      <UserRound :size="16" aria-hidden="true" /> Profile
+    </RouterLink>
   </nav>
+
 </template>

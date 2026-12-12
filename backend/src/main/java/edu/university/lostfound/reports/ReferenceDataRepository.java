@@ -72,7 +72,8 @@ public class ReferenceDataRepository {
 
     public List<CampusLocationResponse> findLocations(boolean activeOnly) {
         String sql = """
-                SELECT location_id, location_code, display_name, building_name, active
+                SELECT location_id, location_code, display_name, building_name,
+                       verification_status, notes, active
                 FROM campus_locations
                 """ + (activeOnly ? "WHERE active = TRUE\n" : "") + "ORDER BY display_name, location_id";
         return jdbc.query(sql, (resultSet, rowNumber) -> new CampusLocationResponse(
@@ -80,13 +81,16 @@ public class ReferenceDataRepository {
                 resultSet.getString("location_code"),
                 resultSet.getString("display_name"),
                 resultSet.getString("building_name"),
+                resultSet.getString("verification_status"),
+                resultSet.getString("notes"),
                 resultSet.getBoolean("active")));
     }
 
     public Optional<CampusLocationResponse> findLocation(long locationId) {
         return jdbc.query(
                         """
-                        SELECT location_id, location_code, display_name, building_name, active
+                        SELECT location_id, location_code, display_name, building_name,
+                               verification_status, notes, active
                         FROM campus_locations
                         WHERE location_id = ?
                         """,
@@ -95,21 +99,32 @@ public class ReferenceDataRepository {
                                 resultSet.getString("location_code"),
                                 resultSet.getString("display_name"),
                                 resultSet.getString("building_name"),
+                                resultSet.getString("verification_status"),
+                                resultSet.getString("notes"),
                                 resultSet.getBoolean("active")),
                         locationId)
                 .stream()
                 .findFirst();
     }
 
-    public long createLocation(String code, String displayName, String buildingName, boolean active) {
+    public long createLocation(
+            String code,
+            String displayName,
+            String buildingName,
+            String verificationStatus,
+            String notes,
+            boolean active) {
         jdbc.update(
                 """
-                INSERT INTO campus_locations (location_code, display_name, building_name, active)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO campus_locations
+                    (location_code, display_name, building_name, verification_status, notes, active)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 code,
                 displayName,
                 buildingName,
+                verificationStatus,
+                notes,
                 active);
         return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
     }
@@ -119,16 +134,21 @@ public class ReferenceDataRepository {
             String code,
             String displayName,
             String buildingName,
+            String verificationStatus,
+            String notes,
             boolean active) {
         jdbc.update(
                 """
                 UPDATE campus_locations
-                SET location_code = ?, display_name = ?, building_name = ?, active = ?
+                SET location_code = ?, display_name = ?, building_name = ?,
+                    verification_status = ?, notes = ?, active = ?
                 WHERE location_id = ?
                 """,
                 code,
                 displayName,
                 buildingName,
+                verificationStatus,
+                notes,
                 active,
                 locationId);
     }

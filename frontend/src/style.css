@@ -2188,6 +2188,16 @@ em {
   padding: 1rem;
 }
 
+.filter-panel .search-field {
+  grid-column: span 2;
+}
+
+@media (max-width: 720px) {
+  .filter-panel .search-field {
+    grid-column: span 1;
+  }
+}
+
 .lookup-bar {
   display: flex;
   align-items: flex-end;
@@ -2635,5 +2645,330 @@ em {
 
   .custody-summary {
     align-items: flex-start;
+  }
+}
+
+/* University profile, report images, and reference administration */
+.chip {
+  display: inline-block;
+  padding: 0.18rem 0.5rem;
+  background: var(--paper-deep);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.optional-label {
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.item-card-media {
+  position: relative;
+  height: 150px;
+  margin: -0.3rem -0.15rem 1rem;
+  overflow: hidden;
+  background: var(--paper-deep);
+  border-radius: 5px;
+}
+
+.item-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item-card-media img[aria-hidden="true"] {
+  opacity: 0.9;
+  object-fit: cover;
+}
+
+.valuable-chip {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+  padding: 0.18rem 0.55rem;
+  background: var(--forest-deep);
+  color: var(--amber-soft);
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.notice-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1.2rem;
+}
+
+.notice-gallery a {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--paper-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.notice-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.2s ease;
+}
+
+.notice-gallery a:hover img {
+  transform: scale(1.03);
+}
+
+.image-preview-grid,
+.report-image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.6rem;
+}
+
+.image-preview-grid figure,
+.report-image-tile {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: var(--paper-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.image-preview-grid img,
+.report-image-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-preview-grid figure button,
+.report-image-remove {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  background: var(--forest-deep);
+  color: var(--paper);
+  border: 0;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+
+.image-preview-grid figure button:hover,
+.report-image-remove:hover {
+  background: var(--rust);
+  opacity: 1;
+}
+
+.image-hint {
+  align-self: center;
+  font-size: 0.7rem;
+}
+
+.form-error {
+  margin-top: 0.4rem;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.check-row {
+  display: flex !important;
+  grid-template-columns: none !important;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.check-row input {
+  width: auto;
+  margin-top: 0.25rem;
+  accent-color: var(--forest);
+}
+
+.form-grid > label:not(.search-field) {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.form-grid > label:not(.search-field) > span {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.form-grid > label > input,
+.form-grid > label > select,
+.form-grid > label > textarea {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  outline: 0;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.form-grid > label > input:focus,
+.form-grid > label > select:focus,
+.form-grid > label > textarea:focus {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px rgba(185, 120, 37, 0.14);
+}
+
+.check-row span {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.check-row small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.auth-illustration {
+  width: min(100%, 340px);
+  margin: 0 0 1rem -0.4rem;
+}
+
+.ledger-illustration {
+  width: calc(100% + 0.4rem);
+  max-height: 190px;
+  margin: -0.6rem -0.2rem 0.6rem;
+  object-fit: contain;
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.6fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.profile-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.profile-avatar {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  place-items: center;
+  background: var(--forest-deep);
+  color: var(--amber-soft);
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 1.8rem;
+}
+
+.profile-heading h2 {
+  font-size: 1.7rem;
+}
+
+.profile-badges {
+  margin-top: 0.5rem;
+  align-items: center;
+}
+
+.verification-note {
+  margin-bottom: 0.8rem;
+}
+
+.input-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.6rem;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.input-with-icon svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.input-with-icon input {
+  padding-left: 0;
+  border: 0;
+  background: transparent;
+}
+
+.form-grid.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.form-grid.five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.reference-section {
+  margin-bottom: 1rem;
+}
+
+.reference-add-form {
+  margin: 0.8rem 0;
+  padding: 0.8rem;
+  background: rgba(236, 227, 210, 0.28);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.nested-form {
+  margin-top: 0.8rem;
+  background: rgba(223, 232, 223, 0.4);
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  justify-content: flex-end;
+}
+
+@media (max-width: 1180px) {
+  .form-grid.five,
+  .form-grid.four {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .profile-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .form-grid.five,
+  .form-grid.four {
+    grid-template-columns: 1fr;
+  }
+
+  .item-card-media {
+    height: 180px;
   }
 }

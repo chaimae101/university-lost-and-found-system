@@ -5,5 +5,7 @@ public record CampusLocationResponse(
         String code,
         String displayName,
         String buildingName,
+        String verificationStatus,
+        String notes,
         boolean active) {
 }

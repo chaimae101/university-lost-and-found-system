@@ -77,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(8, applied);
+        assertEquals(9, applied);
     }
 
     @Test
@@ -91,7 +91,7 @@ class DatabaseFoundationTest {
                   AND table_name <> 'flyway_schema_history'
                 """,
                 Integer.class);
-        assertEquals(31, applicationTables);
+        assertEquals(32, applicationTables);
 
         Integer foreignKeys = jdbc.queryForObject(
                 """
@@ -120,6 +120,13 @@ class DatabaseFoundationTest {
         assertColumnExists("match_suggestions", "current_snapshot");
         assertColumnExists("handover_records", "active_or_completed_report_id");
         assertColumnExists("match_suggestions", "review_status");
+        assertColumnExists("users", "university_id");
+        assertColumnExists("users", "affiliation_type");
+        assertColumnExists("users", "verified_by");
+        assertColumnExists("campus_locations", "verification_status");
+        assertColumnExists("found_report_details", "is_valuable");
+        assertIndexExists("users", "uq_users_university_id", "BTREE");
+        assertIndexExists("staff_storage_locations", "ix_staff_storage_location", "BTREE");
     }
 
     @Test
@@ -128,7 +135,7 @@ class DatabaseFoundationTest {
         assertEquals(6, countRows("categories"));
         assertEquals(3, countRows("storage_arrangements"));
         assertEquals(5, countRows("match_factor_types"));
-        assertEquals(10, countRows("system_settings"));
+        assertEquals(12, countRows("system_settings"));
         assertEquals("45", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.minimum_score'",
                 String.class));

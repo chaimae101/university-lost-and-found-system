@@ -163,7 +163,16 @@ public class SecurityConfiguration {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/admin/bootstrap").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers(
+                                "/api/v1/admin/accounts/**",
+                                "/api/v1/admin/categories/**",
+                                "/api/v1/admin/locations/**",
+                                "/api/v1/admin/storage-locations/**",
+                                "/api/v1/admin/analytics/**",
+                                "/api/v1/admin/audit-logs/**",
+                                "/api/v1/admin/safekeeping/settings/**",
+                                "/api/v1/admin/matching/settings/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer

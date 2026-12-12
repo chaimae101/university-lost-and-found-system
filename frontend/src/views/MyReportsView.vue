@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Eye, FilePlus2, RefreshCw, Undo2, WalletCards } from '@lucide/vue'
+import { Eye, FilePlus2, Pencil, RefreshCw, Undo2, WalletCards } from '@lucide/vue'
 import AccountTabs from '../components/AccountTabs.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
+import ReportImageManager from '../components/ReportImageManager.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, humanize } from '../lib/format'
@@ -144,6 +145,16 @@ onMounted(fetchReports)
               </span>
               <span class="ledger-ref">Notice no. {{ report.reportId }}</span>
               <StatusBadge :status="report.publicationStatus" />
+              <StatusBadge
+                v-if="report.reportKind === 'LOST' && report.recoveryStatus"
+                :status="report.recoveryStatus"
+                subtle
+              />
+              <StatusBadge
+                v-if="report.reportKind === 'FOUND' && report.foundItemStatus"
+                :status="report.foundItemStatus"
+                subtle
+              />
             </div>
             <h2>{{ report.title }}</h2>
             <p class="muted">
@@ -155,6 +166,13 @@ onMounted(fetchReports)
             <button class="button button-ghost button-compact" type="button" @click="openDetails(report.reportId)">
               <Eye :size="16" aria-hidden="true" /> Details
             </button>
+            <RouterLink
+              v-if="['SUBMITTED', 'IN_REVIEW', 'PUBLISHED'].includes(report.publicationStatus)"
+              class="button button-ghost button-compact"
+              :to="{ name: 'report-edit', params: { id: report.reportId } }"
+            >
+              <Pencil :size="16" aria-hidden="true" /> Edit
+            </RouterLink>
             <RouterLink
               v-if="report.publicationStatus === 'PUBLISHED'"
               class="button button-ghost button-compact"
@@ -213,6 +231,23 @@ onMounted(fetchReports)
         <LoadingBlock v-if="detailLoading" />
         <template v-else>
           <StatusBadge :status="selected.publicationStatus" />
+          <StatusBadge
+            v-if="selected.reportKind === 'LOST' && selected.recoveryStatus"
+            :status="selected.recoveryStatus"
+            subtle
+          />
+          <StatusBadge
+            v-if="selected.reportKind === 'FOUND' && selected.foundItemStatus"
+            :status="selected.foundItemStatus"
+            subtle
+          />
+          <h3 class="drawer-subheading">Photos</h3>
+          <ReportImageManager
+            :report-id="selected.reportId"
+            :images="selected.images"
+            :editable="['SUBMITTED', 'IN_REVIEW', 'PUBLISHED'].includes(selected.publicationStatus)"
+            @updated="selected.images = $event"
+          />
           <dl class="detail-list">
             <div>
               <dt>Type</dt>
@@ -241,6 +276,10 @@ onMounted(fetchReports)
             <div v-if="selected.storageArrangementCode">
               <dt>Storage arrangement</dt>
               <dd>{{ humanize(selected.storageArrangementCode) }}</dd>
+            </div>
+            <div v-if="selected.reportKind === 'FOUND'">
+              <dt>Special safekeeping</dt>
+              <dd>{{ selected.valuable ? 'Potentially valuable — confirm procedure with staff' : 'Not flagged' }}</dd>
             </div>
           </dl>
           <div class="button-row">

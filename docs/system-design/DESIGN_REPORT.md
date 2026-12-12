@@ -39,7 +39,7 @@ flowchart LR
   end
 
   subgraph Data["Data tier"]
-    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1–V8")]
+    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1–V9")]
   end
 
   SPA -->|"JSON + HttpOnly JWT cookie<br/>X-XSRF-TOKEN"| Security
@@ -91,7 +91,8 @@ validated metadata.
 
 ## 3. Relational model
 
-Fresh V1–V8 schema: **31 application tables, 53 FK column links, 103 indexes, 28 CHECK constraints**.
+Fresh V1–V9 schema: **32 application tables**, with V9 adding university affiliation and verification,
+campus-location verification metadata, the valuable-item flag, and staff storage assignments.
 
 ```mermaid
 erDiagram

@@ -22,11 +22,13 @@ import type {
   AnalyticsOverview,
   CategoryReportCount,
   HandoverOutcomeCount,
+  LocationReportCount,
   StatusCount,
 } from '../types/api'
 
 const overview = ref<AnalyticsOverview | null>(null)
 const categories = ref<CategoryReportCount[]>([])
+const locations = ref<LocationReportCount[]>([])
 const reportStatuses = ref<StatusCount[]>([])
 const claimStatuses = ref<StatusCount[]>([])
 const handoverOutcomes = ref<HandoverOutcomeCount[]>([])
@@ -128,6 +130,20 @@ const categoryChart = computed<ChartData>(() => ({
   ],
 }))
 
+const locationChart = computed<ChartData>(() => ({
+  labels: locations.value.slice(0, 8).map((location) =>
+    location.locationName.replace(' (demonstration location)', ''),
+  ),
+  datasets: [
+    {
+      label: 'Published reports',
+      data: locations.value.slice(0, 8).map((location) => location.reportCount),
+      backgroundColor: amber,
+      borderRadius: 4,
+    },
+  ],
+}))
+
 const claimChart = computed<ChartData>(() => ({
   labels: claimStatuses.value.map((entry) => humanize(entry.status)),
   datasets: [
@@ -156,10 +172,11 @@ async function fetchAnalytics(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const [overviewResponse, categoryResponse, statusResponse, claimResponse, handoverResponse, activityResponse] =
+    const [overviewResponse, categoryResponse, locationResponse, statusResponse, claimResponse, handoverResponse, activityResponse] =
       await Promise.all([
         api.get<AnalyticsOverview>('/api/v1/admin/analytics/overview'),
         api.get<CategoryReportCount[]>('/api/v1/admin/analytics/reports-by-category'),
+        api.get<LocationReportCount[]>('/api/v1/admin/analytics/reports-by-location'),
         api.get<StatusCount[]>('/api/v1/admin/analytics/reports-by-status'),
         api.get<StatusCount[]>('/api/v1/admin/analytics/claims-by-status'),
         api.get<HandoverOutcomeCount[]>('/api/v1/admin/analytics/handovers-by-outcome'),
@@ -169,6 +186,7 @@ async function fetchAnalytics(): Promise<void> {
       ])
     overview.value = overviewResponse.data
     categories.value = categoryResponse.data.filter((category) => category.totalReports > 0)
+    locations.value = locationResponse.data.filter((location) => location.reportCount > 0)
     reportStatuses.value = statusResponse.data
     claimStatuses.value = claimResponse.data
     handoverOutcomes.value = handoverResponse.data
@@ -249,6 +267,20 @@ onMounted(fetchAnalytics)
           <span class="metric-label">Items returned</span>
           <span class="metric-detail">{{ overview.availableFoundItems }} currently available</span>
         </article>
+        <article class="metric-card">
+          <CheckCircle2 :size="20" aria-hidden="true" />
+          <span class="metric-value">{{ overview.recoveryRatePercent.toFixed(1) }}%</span>
+          <span class="metric-label">Lost recovery rate</span>
+          <span class="metric-detail">{{ overview.recoveredLostItems }} recovered notices</span>
+        </article>
+        <article class="metric-card">
+          <Clock3 :size="20" aria-hidden="true" />
+          <span class="metric-value">
+            {{ overview.averageRecoveryDays == null ? '—' : overview.averageRecoveryDays.toFixed(1) }}
+          </span>
+          <span class="metric-label">Avg. recovery days</span>
+          <span class="metric-detail">{{ overview.pendingClaims }} pending · {{ overview.rejectedClaims }} rejected claims</span>
+        </article>
       </section>
 
       <div class="chart-grid">
@@ -280,6 +312,21 @@ onMounted(fetchAnalytics)
             :data="categoryChart"
             :options="chartOptions"
             label="Published lost and found reports grouped by category"
+          />
+        </section>
+
+        <section class="chart-panel">
+          <div class="chart-panel-heading">
+            <div>
+              <p class="eyebrow">Published notices</p>
+              <h2>Reports by location</h2>
+            </div>
+          </div>
+          <ChartPanel
+            type="bar"
+            :data="locationChart"
+            :options="{ ...chartOptions, indexAxis: 'y' }"
+            label="Published reports grouped by campus location"
           />
         </section>
 

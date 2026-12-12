@@ -16,5 +16,20 @@ public record FoundReportRequest(
         @NotNull LocalDateTime occurredAt,
         @NotBlank @Size(max = 48) String storageArrangementCode,
         @Positive Long storageLocationId,
-        @Size(max = 4000) String privateIdentifiers) {
+        @Size(max = 4000) String privateIdentifiers,
+        Boolean valuable) {
+
+    public FoundReportRequest(
+            String title,
+            String publicDescription,
+            Long categoryId,
+            Long eventLocationId,
+            String eventLocationDescription,
+            LocalDateTime occurredAt,
+            String storageArrangementCode,
+            Long storageLocationId,
+            String privateIdentifiers) {
+        this(title, publicDescription, categoryId, eventLocationId, eventLocationDescription,
+                occurredAt, storageArrangementCode, storageLocationId, privateIdentifiers, false);
+    }
 }

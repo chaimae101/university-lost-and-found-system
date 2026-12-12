@@ -36,6 +36,11 @@ public class AnalyticsService {
     }
 
     @Transactional(readOnly = true)
+    public List<LocationReportCountResponse> reportsByLocation() {
+        return analytics.reportsByLocation();
+    }
+
+    @Transactional(readOnly = true)
     public List<ReportStatusCountResponse> reportsByStatus() {
         return analytics.reportsByStatus();
     }

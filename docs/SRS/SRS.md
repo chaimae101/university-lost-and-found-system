@@ -266,7 +266,7 @@ factors, match dismissals and review history, claims/evidence/status history/cla
 handover records/status history, notifications, audit logs, revoked tokens, settings, and
 admin-bootstrap state.
 
-- Fresh V1–V8 schema: 31 application tables, 53 FK column links, 103 indexes, 28 check constraints.
+- Fresh V1–V9 schema: 32 application tables plus the V9 affiliation, verification, valuable-item, and staff assignment additions.
 - Referential integrity and check constraints are enforced in MySQL.
 - Generated nullable unique keys enforce one active claim per claimant/item and at most one
   non-cancelled/single completed handover per found item.
@@ -328,8 +328,8 @@ reason → review history/audit written → on confirmation, both owners receive
 
 The release is acceptable for the course baseline when:
 
-1. V1–V8 Flyway migrations apply cleanly to MySQL 8.4 and all 15 migration/design checks pass.
-2. The full Maven suite passes 54/54 on a clean schema (34 integration including WebSocket, 11 unit,
+1. V1–V9 Flyway migrations apply cleanly to MySQL 8.4 and all 16 migration/design checks pass.
+2. The full Maven suite passes 59/59 on a clean schema (39 integration including WebSocket and demo seed, 11 unit,
    9 database foundation).
 3. `npm run build` completes the Vue type-check and production build.
 4. The browser journeys in `docs/testing/TEST_REPORT.md` pass against the real API, including

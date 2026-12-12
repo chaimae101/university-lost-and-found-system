@@ -125,6 +125,7 @@ class HandoverIntegrationTest {
                     reportId,
                     reportId);
             for (Long matchId : matchIds) {
+                jdbc.update("DELETE FROM notifications WHERE suggestion_id = ?", matchId);
                 jdbc.update("DELETE FROM match_review_history WHERE suggestion_id = ?", matchId);
                 jdbc.update("DELETE FROM match_factors WHERE suggestion_id = ?", matchId);
                 jdbc.update("DELETE FROM match_dismissals WHERE suggestion_id = ?", matchId);

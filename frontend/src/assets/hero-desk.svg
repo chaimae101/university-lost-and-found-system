@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-label="Illustration of the lost and found property desk">
+  <rect width="640" height="480" fill="none"/>
+  <circle cx="514" cy="108" r="120" fill="#f2dfbd" opacity=".55"/>
+  <rect x="72" y="268" width="500" height="22" rx="6" fill="#173327"/>
+  <rect x="96" y="290" width="22" height="126" fill="#244c3a"/>
+  <rect x="526" y="290" width="22" height="126" fill="#244c3a"/>
+  <rect x="126" y="158" width="154" height="112" rx="4" fill="#fbf8f1" stroke="#c4b7a2"/>
+  <rect x="142" y="178" width="58" height="10" fill="#f2dfbd"/>
+  <rect x="142" y="198" width="106" height="6" rx="3" fill="#d8cfbf"/>
+  <rect x="142" y="212" width="92" height="6" rx="3" fill="#d8cfbf"/>
+  <path d="M174 246l16 12 28-30" fill="none" stroke="#2f6b4f" stroke-width="4"/>
+  <rect x="310" y="148" width="126" height="122" rx="8" fill="#dfe8df" stroke="#244c3a"/>
+  <path d="M352 206h42l12 30h-66z" fill="#fbf8f1" stroke="#244c3a" stroke-width="2"/>
+  <path d="M362 206v-14a11 11 0 0 1 22 0v14" fill="none" stroke="#244c3a" stroke-width="3"/>
+  <circle cx="373" cy="220" r="4" fill="#c9822f"/>
+  <rect x="470" y="196" width="92" height="52" rx="4" fill="#fbf8f1" stroke="#c4b7a2"/>
+  <text x="484" y="228" font-family="Georgia, serif" font-size="18" fill="#173327">FOUND</text>
+  <circle cx="500" cy="142" r="28" fill="#173327"/>
+  <text x="486" y="150" font-family="Georgia, serif" font-size="18" fill="#f2dfbd">FD</text>
+  <path d="M600 350c-60-34-120 26-180 0" fill="none" stroke="#c4b7a2" stroke-width="2"/>
+</svg>

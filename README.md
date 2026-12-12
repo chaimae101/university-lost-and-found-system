@@ -2,27 +2,30 @@
 
 A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
 
-**Current stage:** the full-stack Found Desk application is implemented: the Vue SPA and Spring Boot API cover public browse, report submission, matching, private claims, safekeeping, handovers, live notifications, analytics, and audit. Deployment and the final course documents remain in progress.
+**Current stage:** the full-stack Found Desk application is implemented: the Vue SPA and Spring Boot API cover public browse, report submission with optional item photos, matching, private claims, safekeeping, handovers, live notifications, analytics, audit, university-affiliation verification, staff accounts, and an opt-in demonstration data set. Deployment and the final course documents remain in progress.
 
 ## Planned stack
 
 - Frontend: Vue 3, TypeScript, Vite.
 - Backend: Spring Boot, Java, REST/JSON API.
 - Database: MySQL 8.4 with InnoDB and Flyway migrations.
-- Remaining bonus features: secure item-photo uploads and production object storage, database-backed charts, authenticated WebSocket notifications, responsive layouts, and cloud deployment.
+- Persistence: the implemented repositories use Spring `JdbcTemplate` over MySQL. A MyBatis migration is not part of this implementation.
+- Remaining bonus features: production object storage, public deployment, and automated browser E2E tests.
 
 ## Implemented authentication endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/v1/auth/csrf` | Start a CSRF-protected browser request flow and set the CSRF cookie. |
-| `POST` | `/api/v1/auth/register` | Validate account details, hash the password with BCrypt, and assign the regular-user role. |
+| `POST` | `/api/v1/auth/register` | Validate account details, hash the password with BCrypt, store optional private university affiliation fields, and assign the regular-user role. |
 | `POST` | `/api/v1/auth/login` | Verify credentials and set a short-lived HttpOnly JWT cookie. |
 | `POST` | `/api/v1/auth/logout` | Revoke the current JWT identifier and clear the cookie. |
-| `GET` | `/api/v1/users/me` | Return the authenticated user's safe profile and roles. |
-| `PUT` | `/api/v1/users/me` | Update the authenticated user's display name. |
+| `GET` | `/api/v1/users/me` | Return the authenticated user's safe profile, private university identity fields, verification state, and roles. |
+| `PUT` | `/api/v1/users/me` | Update display name and optional university affiliation fields; changing the ID or affiliation type resets manual verification. |
 | `POST` | `/api/v1/admin/bootstrap` | Create the first administrator using the one-time bootstrap secret. |
 | `GET` | `/api/v1/admin/me` | Administrator-only profile route used to verify role authorization. |
+
+University ID, department, and verification notes are returned only to the signed-in owner and authorized administrators. They are never part of public item responses. Entering a university ID does not verify the account; an administrator must review the affiliation. The ID column is unique and duplicate IDs are rejected with `UNIVERSITY_ID_ALREADY_REGISTERED`.
 
 State-changing browser requests must send the `X-XSRF-TOKEN` header matching the CSRF cookie. The API also accepts a standard bearer token for non-browser clients. JWT signatures, issuer, expiration, and revocation are checked. The signing key is supplied through environment configuration and is not stored in SQL or returned by the API.
 
@@ -31,21 +34,24 @@ State-changing browser requests must send the `X-XSRF-TOKEN` header matching the
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/v1/reports/lost` | Create a lost report with separate private identifying details. |
-| `POST` | `/api/v1/reports/found` | Create a found report and its configured initial safekeeping state. |
+| `POST` | `/api/v1/reports/found` | Create a found report, its initial safekeeping state, and an optional valuable-item flag. |
 | `GET` | `/api/v1/items` | Public combined search with kind, keyword, category, location, date, sort, and pagination filters. |
-| `GET` | `/api/v1/items/{reportId}` | Read a published report without confidential details. |
+| `GET` | `/api/v1/items/{reportId}` | Read a published report without confidential details, including its photo metadata and recovery/valuable state. |
+| `GET` | `/api/v1/items/{reportId}/images/{imageId}` | Read an image for a published report, or for its owner/staff when unpublished. |
 | `GET` | `/api/v1/reports/mine` | List the signed-in user's reports. |
-| `GET` | `/api/v1/reports/{reportId}` | Read the owner's report, including their private details. |
+| `GET` | `/api/v1/reports/{reportId}` | Read the owner's report, including private details and image metadata. |
 | `PUT` | `/api/v1/reports/{reportId}` | Edit an eligible own report; active claims/handover block restricted edits. |
 | `DELETE` | `/api/v1/reports/{reportId}` | Soft-withdraw an eligible own report and preserve history. |
 | `POST` | `/api/v1/reports/{reportId}/recovery` | Mark an own lost item recovered and write recovery history. |
+| `POST` | `/api/v1/reports/{reportId}/images` | Upload one PNG, JPEG, or WebP image (`multipart/form-data`, part `file`). |
+| `DELETE` | `/api/v1/reports/{reportId}/images/{imageId}` | Remove an owned report image while the report remains editable. |
 | `GET` | `/api/v1/admin/reports` | View the paginated moderation queue. |
 | `GET` | `/api/v1/admin/reports/{reportId}` | View report details for moderation, including private identifiers. |
 | `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | Apply an allowed moderation transition with a reason. |
 | `GET` | `/api/v1/categories` | List active categories. |
 | `GET` | `/api/v1/locations` | List configured campus locations. |
 
-Public item responses do not include private identifiers. Public search returns published reports only and excludes lost reports marked recovered.
+Public item responses do not include private identifiers, reporter university identity, or claim evidence. Public search returns published reports only and excludes lost reports marked recovered. Public report images are available only for published reports; unpublished images are restricted to the owner, staff, and administrators. Images are limited to five per report, 5 MiB each, and the server validates the file signature rather than trusting the client media type.
 
 ## Implemented category and location administration
 
@@ -70,6 +76,26 @@ The following routes require the `ADMIN` role. DELETE deactivates entries instea
 | `POST` | `/api/v1/admin/storage-locations` | Create a storage location linked to an optional campus location. |
 | `PUT` | `/api/v1/admin/storage-locations/{id}` | Update a storage location and active state. |
 | `DELETE` | `/api/v1/admin/storage-locations/{id}` | Deactivate a storage location while preserving custody references. |
+
+Locations also carry an administrative `verificationStatus` (`VERIFIED`, `UNVERIFIED`, or `PENDING`) and notes. The V9 migration seeds ten generic NUIST-style demonstration locations marked `UNVERIFIED`; they are placeholders, not confirmed official campus names.
+
+## Implemented university accounts and staff permissions
+
+Administrators can search accounts, review affiliation evidence, grant or revoke the `STAFF` role, and suspend or reactivate accounts. Every account change writes an audit record. General staff receive the operational moderation, claim, match, handover, and custody routes; account management, reference data, matching thresholds, analytics, audit logs, and safekeeping guidance settings remain administrator-only.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/accounts` | Paginated account search by name/email/university ID, role, status, and affiliation. |
+| `GET` | `/api/v1/admin/accounts/{userId}` | Read one account with private affiliation and verification details. |
+| `PATCH` | `/api/v1/admin/accounts/{userId}/staff` | Grant or revoke the `STAFF` role. |
+| `PATCH` | `/api/v1/admin/accounts/{userId}/status` | Suspend or reactivate an account with a required reason; the last active administrator cannot be suspended. |
+| `PATCH` | `/api/v1/admin/accounts/{userId}/verification` | Mark an affiliation `UNVERIFIED`, `PENDING`, `VERIFIED`, or `REJECTED` with an optional note. |
+
+The SPA exposes `/admin/accounts` and `/admin/reference` to administrators and limits staff navigation to the workflow screens. Route guards follow the same role split; backend authorization remains authoritative.
+
+## Implemented valuable-item guidance
+
+Found reports may be flagged as potentially valuable. The flag is a workflow hint, not a police registration, proof of value, or a claim about an official procedure. The public report detail tells finders to confirm the appropriate procedure with university police or designated staff. Administrators can configure the displayed guidance and contact instructions at `GET`/`PUT /api/v1/admin/safekeeping/settings`; no invented official procedure is hardcoded.
 
 ## Implemented claims and private evidence
 
@@ -152,8 +178,9 @@ Administrator analytics are read-only SQL aggregates over the operational tables
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/admin/analytics/overview` | Users, published reports, open/approved claims, handovers, and item-state totals. |
+| `GET` | `/api/v1/admin/analytics/overview` | Users, published reports, pending/approved/rejected claims, handovers, item-state totals, recovered lost reports, recovery rate, and average recovery days. |
 | `GET` | `/api/v1/admin/analytics/reports-by-category` | Published lost/found counts grouped by category. |
+| `GET` | `/api/v1/admin/analytics/reports-by-location` | Published report counts grouped by configured campus location. |
 | `GET` | `/api/v1/admin/analytics/reports-by-status` | Report counts grouped by publication status. |
 | `GET` | `/api/v1/admin/analytics/claims-by-status` | Claim counts grouped by status. |
 | `GET` | `/api/v1/admin/analytics/handovers-by-outcome` | Handover counts grouped by outcome. |
@@ -167,11 +194,11 @@ The `frontend/` directory contains the Vue 3 + TypeScript + Vite single-page app
 | Area | Routes |
 |---|---|
 | Public | `/`, `/items/:id`, `/login`, `/register` |
-| Reports | `/reports/new`, `/me/reports` |
-| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications` |
-| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/audit` |
+| Reports | `/reports/new`, `/reports/:id/edit`, `/me/reports` |
+| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications`, `/me/profile` |
+| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/accounts`, `/admin/reference`, `/admin/audit` |
 
-The SPA implements public search/filter/pagination and item detail; lost/found notices; private claims with evidence upload/download; explainable match review and personal dismissal; notification read/read-all; collection details; admin moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js analytics, and audit filtering.
+The SPA implements public search/filter/pagination, report thumbnails and detail galleries with fallback illustrations, optional image upload with previews, lost/found notices, private claims with evidence upload/download, explainable match review and personal dismissal, notification read/read-all, collection details, profile university-affiliation fields, admin moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js analytics including recovery metrics and reports by location, account administration, reference-data management, and audit filtering. Staff navigation exposes the operational workflow screens without the administrator-only account, reference-data, analytics, audit, or guidance settings.
 
 Run it beside the API:
 
@@ -195,7 +222,7 @@ Open `http://localhost:5173` (use `localhost`, not `127.0.0.1`, so the browser o
 - Handover creation requires `claimId` for an approved claim and a future `scheduledAt`. Cancellation requires a reason. Completion requires `completedAt` and claimant confirmation notes; the recorded time cannot be in the future or before the handover was created.
 - Notification access is strictly per recipient: another authenticated user receives `404` for an unknown or foreign notification. The inbox supports zero-based pagination with a maximum page size of 50.
 
-All `/api/v1/admin/**` routes require the `ADMIN` role. State-changing browser calls require CSRF protection. This local filesystem evidence store is not a production object-storage solution; no public deployment is configured.
+General `/api/v1/admin/**` workflow routes require `ADMIN` or `STAFF`; account management, categories, locations, storage locations, analytics, audit logs, matching settings, and safekeeping guidance settings require `ADMIN`. State-changing browser calls require CSRF protection. The local filesystem report-image and claim-evidence stores are not production object-storage solutions; no public deployment is configured.
 
 The original course materials and approved design decisions are tracked in [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md). The revised relational model and diagrams are in [`docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).
 
@@ -204,20 +231,22 @@ The original course materials and approved design decisions are tracked in [`doc
 - [Software Requirements Specification](docs/SRS/SRS.md) — roles, functional/non-functional requirements, five use cases, acceptance criteria, glossary.
 - [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state machines, matching/security/notification design, six wireframes.
 - [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts and the authenticated STOMP endpoint.
-- [Test report](docs/testing/TEST_REPORT.md) — strategy, 32 functional cases, 54/54 results, bug log, coverage gaps.
+- [Test report](docs/testing/TEST_REPORT.md) — strategy, 42 functional cases, 59/59 results, bug log, coverage gaps.
 - [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
 
 ## Repository layout
 
 ```text
 frontend/                 Vue 3 + TypeScript SPA
-backend/                  Spring Boot API (auth, reports, and reference-data administration)
+backend/                  Spring Boot API (auth, reports, matching, claims, handovers, notifications, analytics, audit, accounts)
 database/
   migrations/             Flyway SQL migrations; database source of truth
   schema.sql              Generated DDL snapshot from all schema migrations
   seed.sql                Generated reference-data snapshot
+  demo_seed.sql           Opt-in, idempotent demonstration data
 docs/
   PROJECT_TRACKER.md
+  DEMO_DATA.md            Demonstration accounts, loading, and reset instructions
   SRS/                    Software Requirements Specification
   api/                    REST/STOMP reference
   system-design/          DFD/data proposal + design report
@@ -265,7 +294,15 @@ Prerequisites: Docker Desktop with its engine running, Docker Compose, and Power
 
    The API is available at `http://localhost:8080` by default. Change `API_PORT` in `.env` if that port is in use. This local development service is not a public deployment.
 
-7. To stop local services without removing database data, run `docker compose down`. The MySQL named volume is persistent. Do not remove it unless you intentionally want to delete the local database.
+7. Optionally load the opt-in demonstration data set (never use this on a production database):
+
+   ```powershell
+   docker compose --profile demo run --rm demo-seed
+   ```
+
+   This applies migrations first, then idempotently replaces only the reserved demonstration rows. See [`docs/DEMO_DATA.md`](docs/DEMO_DATA.md) for the demonstration accounts, password, reset commands, and safety notes.
+
+8. To stop local services without removing database data, run `docker compose down`. The MySQL named volume is persistent. Do not remove it unless you intentionally want to delete the local database.
 
 Never commit `.env`, database dumps containing real data, credentials, uploads, or private claim evidence. `.env.example` contains placeholders, not working credentials.
 
@@ -280,12 +317,12 @@ There are **no default administrator credentials**. For the first setup:
 3. Send `POST /api/v1/admin/bootstrap` with that cookie and matching `X-XSRF-TOKEN` header, the `X-Admin-Bootstrap-Secret` header, and JSON fields `email`, `displayName`, and a privately chosen `password`.
 4. The server stores only the BCrypt hash, grants `USER` and `ADMIN` roles, records the bootstrap event, and closes the bootstrap state in one transaction. A second provisioning attempt is rejected.
 
-The secret and chosen password are operator-provided for each installation; neither is a published or hardcoded credential.
+The secret and chosen password are operator-provided for each installation; neither is a published or hardcoded credential. The separate opt-in `demo` profile is the only place with published accounts, and those are explicitly demonstration-only; see [`docs/DEMO_DATA.md`](docs/DEMO_DATA.md).
 
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V8 were freshly applied and verified on MySQL 8.4.13. All 15 migration/design checks pass, and the full Maven suite passes 54/54 (34 integration, 11 unit, 9 database foundation).
-- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission and moderation, public browse, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, analytics charts, audit filters, and a live WebSocket notification toast. A [four-image screenshot pack](docs/testing/screenshots/) is committed; an automated frontend unit/E2E suite is not included yet.
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, report CRUD/search/moderation, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
+- Flyway migrations V1–V9 were freshly applied and verified on MySQL 8.4. All 16 migration/design checks pass, and the full Maven suite passes 59/59 (39 integration, 11 unit, 9 database foundation). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
+- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission with photo previews and moderation, public browse with real image thumbnails and fallback illustrations, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, profile affiliation fields, staff/administrator route separation, analytics charts with recovery and location metrics, audit filters, responsive 390/834/1280 layouts, and a live WebSocket notification toast. A [seven-image screenshot pack](docs/testing/screenshots/) is committed; an automated frontend unit/E2E suite is not included yet.
+- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, university affiliation verification, staff account management, report CRUD/search/moderation, report images, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,11 +40,17 @@ class UserAccountServiceTest {
                 "student@example.test",
                 "stored-hash",
                 "Student",
+                null,
+                "STUDENT",
+                null,
                 "UNVERIFIED",
+                null,
+                null,
+                null,
                 "ACTIVE",
                 List.of("USER"));
         when(users.findByEmail("student@example.test")).thenReturn(Optional.empty());
-        when(users.create(anyString(), anyString(), anyString())).thenReturn(17L);
+        when(users.create(anyString(), anyString(), anyString(), any(), any(), any())).thenReturn(17L);
         when(users.findById(17L)).thenReturn(Optional.of(storedUser));
 
         AuthUserResponse response = service.register(
@@ -57,7 +64,10 @@ class UserAccountServiceTest {
         verify(users).create(
                 org.mockito.ArgumentMatchers.eq("student@example.test"),
                 passwordHash.capture(),
-                org.mockito.ArgumentMatchers.eq("Student"));
+                org.mockito.ArgumentMatchers.eq("Student"),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq("STUDENT"),
+                org.mockito.ArgumentMatchers.isNull());
         assertNotEquals(rawPassword, passwordHash.getValue());
         assertTrue(passwordEncoder.matches(rawPassword, passwordHash.getValue()));
         verify(users).assignRole(17L, "USER", null);
@@ -74,7 +84,7 @@ class UserAccountServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         assertEquals("PASSWORD_TOO_LONG", error.code());
-        verify(users, never()).create(anyString(), anyString(), anyString());
+        verify(users, never()).create(anyString(), anyString(), anyString(), any(), any(), any());
     }
 
     @Test
@@ -91,7 +101,7 @@ class UserAccountServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.status());
         assertEquals("EMAIL_ALREADY_REGISTERED", error.code());
-        verify(users, never()).create(anyString(), anyString(), anyString());
+        verify(users, never()).create(anyString(), anyString(), anyString(), any(), any(), any());
     }
 
     @Test
@@ -144,6 +154,8 @@ class UserAccountServiceTest {
     }
 
     private AuthUser account(String email, String passwordHash, String status) {
-        return new AuthUser(25L, email, passwordHash, "Student", "UNVERIFIED", status, List.of("USER"));
+        return new AuthUser(
+                25L, email, passwordHash, "Student", null, "STUDENT", null,
+                "UNVERIFIED", null, null, null, status, List.of("USER"));
     }
 }

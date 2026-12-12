@@ -52,21 +52,26 @@ accent, editorial typography, and restrained motion.
 | Area | Routes |
 |---|---|
 | Public | `/`, `/items/:id`, `/login`, `/register` |
-| Reports | `/reports/new`, `/me/reports` |
-| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications` |
-| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/audit` |
+| Reports | `/reports/new`, `/reports/:id/edit`, `/me/reports` |
+| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications`, `/me/profile` |
+| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/accounts`, `/admin/reference`, `/admin/audit` |
 
-The SPA covers public browse/search and item detail; lost/found report creation; private claims and
-evidence upload/download; match explanations and dismissal; notification inbox and read actions;
-collection details; admin moderation, claim decisions, match review, handover scheduling and
-completion, custody events, analytics charts, and filterable audit history.
+The SPA covers public browse/search with report thumbnails and fallback illustrations; item detail
+galleries; optional photo preview/upload; lost/found report creation and eligible editing; private
+claims and evidence upload/download; match explanations and dismissal; notification inbox and read
+actions; collection details; university profile fields with verification state; administrator
+moderation, claim decisions, match review, handover scheduling and completion, custody events,
+account/staff management, reference data, analytics charts, and filterable audit history. Staff
+sessions see the operational tabs but not account, reference-data, analytics, audit, or guidance
+settings.
 
 ## Verification
 
 - `npm run build` passes TypeScript checking (`vue-tsc`) and the Vite production build.
-- The core browser journeys were exercised against the real API: register/login, submit and
-  moderate lost/found notices, public browse, private claim submission, match explanation,
-  notification read-all, second-administrator claim approval, collection scheduling/completion,
-  safekeeping, analytics charts, and audit history.
+- The core browser journeys were exercised against the real API, including report-photo upload and
+  gallery, public/unpublished image access, university profile editing, staff/administrator route
+  separation, and desktop/tablet/mobile layout spot checks.
 - An automated frontend unit/component/E2E suite is not included yet; this is recorded as
   remaining test work in `../docs/PROJECT_TRACKER.md`.
+- The opt-in demo accounts and password are documented in `../docs/DEMO_DATA.md`; they are for a
+  disposable local demonstration database only.

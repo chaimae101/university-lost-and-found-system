@@ -9,13 +9,49 @@ import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDateTime, humanize, localInputToUtc } from '../lib/format'
+import { useAuthStore } from '../stores/auth'
 import { useReferenceStore } from '../stores/reference'
 import { useToastStore } from '../stores/toast'
-import type { SafekeepingDetails } from '../types/api'
+import type { SafekeepingDetails, SafekeepingSettings } from '../types/api'
 
 const route = useRoute()
+const auth = useAuthStore()
 const reference = useReferenceStore()
 const toasts = useToastStore()
+
+const settings = ref<SafekeepingSettings | null>(null)
+const settingsForm = reactive({ valuableGuidance: '', contactInstructions: '' })
+const settingsError = ref('')
+const settingsSaving = ref(false)
+
+async function loadSettings(): Promise<void> {
+  if (!auth.isAdmin) return
+  try {
+    const { data } = await api.get<SafekeepingSettings>('/api/v1/admin/safekeeping/settings')
+    settings.value = data
+    settingsForm.valuableGuidance = data.valuableGuidance
+    settingsForm.contactInstructions = data.contactInstructions
+  } catch {
+    // Settings are admin-only; staff can still use the custody workflow.
+  }
+}
+
+async function saveSettings(): Promise<void> {
+  settingsError.value = ''
+  settingsSaving.value = true
+  try {
+    const { data } = await api.put<SafekeepingSettings>('/api/v1/admin/safekeeping/settings', {
+      valuableGuidance: settingsForm.valuableGuidance.trim(),
+      contactInstructions: settingsForm.contactInstructions.trim(),
+    })
+    settings.value = data
+    toasts.push('Safekeeping guidance updated.', 'success')
+  } catch (caught) {
+    settingsError.value = errorMessage(caught)
+  } finally {
+    settingsSaving.value = false
+  }
+}
 
 const reportId = ref(route.query.reportId ? String(route.query.reportId) : '')
 const details = ref<SafekeepingDetails | null>(null)
@@ -134,6 +170,7 @@ async function updateAvailability(): Promise<void> {
 
 onMounted(async () => {
   await reference.load().catch(() => undefined)
+  await loadSettings()
   if (reference.arrangements.length && !eventForm.arrangementCode) {
     eventForm.arrangementCode =
       reference.arrangements.find((option) => option.code === 'FINDER_HELD')?.code ??
@@ -151,6 +188,34 @@ onMounted(async () => {
       description="Append custody events and move a found item between AWAITING_STORAGE and AVAILABLE. Reservation and return are owned by claims and handovers."
     />
     <AdminTabs />
+
+    <section v-if="auth.isAdmin && settings" class="panel settings-banner">
+      <div class="chart-panel-heading">
+        <div>
+          <p class="eyebrow">Valuable items</p>
+          <h2>Demonstration guidance</h2>
+        </div>
+        <ShieldCheck :size="22" aria-hidden="true" />
+      </div>
+      <p class="muted">
+        This text is shown to finders who flag an item as valuable. It is configuration, not a claim
+        that the university police or a collection procedure has been verified.
+      </p>
+      <form class="stack-form" @submit.prevent="saveSettings">
+        <label>
+          <span>Finder guidance</span>
+          <textarea v-model="settingsForm.valuableGuidance" rows="3" maxlength="1000" />
+        </label>
+        <label>
+          <span>Contact / procedure instructions</span>
+          <textarea v-model="settingsForm.contactInstructions" rows="3" maxlength="1000" />
+        </label>
+        <ErrorNotice v-if="settingsError" :message="settingsError" />
+        <button class="button button-secondary button-compact" type="submit" :disabled="settingsSaving">
+          {{ settingsSaving ? 'Saving…' : 'Save guidance' }}
+        </button>
+      </form>
+    </section>
 
     <div class="lookup-bar">
       <label>

@@ -38,6 +38,18 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/reports/:id(\\d+)/edit',
+      name: 'report-edit',
+      component: () => import('../views/ReportEditView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/me/profile',
+      name: 'profile',
+      component: () => import('../views/ProfileView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/me',
       redirect: { name: 'my-reports' },
     },
@@ -73,7 +85,7 @@ const router = createRouter({
     },
     {
       path: '/admin',
-      redirect: { name: 'admin-analytics' },
+      redirect: { name: 'admin-moderation' },
     },
     {
       path: '/admin/analytics',
@@ -85,30 +97,42 @@ const router = createRouter({
       path: '/admin/moderation',
       name: 'admin-moderation',
       component: () => import('../views/AdminModerationView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true },
+      meta: { requiresAuth: true, requiresStaff: true },
     },
     {
       path: '/admin/claims',
       name: 'admin-claims',
       component: () => import('../views/AdminClaimsView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true },
+      meta: { requiresAuth: true, requiresStaff: true },
     },
     {
       path: '/admin/matches',
       name: 'admin-matches',
       component: () => import('../views/AdminMatchesView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true },
+      meta: { requiresAuth: true, requiresStaff: true },
     },
     {
       path: '/admin/handovers',
       name: 'admin-handovers',
       component: () => import('../views/AdminHandoversView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true },
+      meta: { requiresAuth: true, requiresStaff: true },
     },
     {
       path: '/admin/safekeeping',
       name: 'admin-safekeeping',
       component: () => import('../views/AdminSafekeepingView.vue'),
+      meta: { requiresAuth: true, requiresStaff: true },
+    },
+    {
+      path: '/admin/accounts',
+      name: 'admin-accounts',
+      component: () => import('../views/AdminAccountsView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: '/admin/reference',
+      name: 'admin-reference',
+      component: () => import('../views/AdminReferenceView.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
     },
     {
@@ -132,6 +156,9 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { next: to.fullPath } }
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'home' }
+  }
+  if (to.meta.requiresStaff && !auth.isStaffOrAdmin) {
     return { name: 'home' }
   }
   if (to.meta.guestOnly && auth.isAuthenticated) {

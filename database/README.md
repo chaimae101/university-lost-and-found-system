@@ -10,10 +10,12 @@ MySQL 8.4/InnoDB is the approved relational database. Flyway migration scripts i
 - `V6__lost_recovery_history.sql`: records auditable lost-item recovery transitions.
 - `V7__claim_workflow_constraints_and_responses.sql`: one-active-claim-per-claimant/item uniqueness and append-only claimant responses.
 - `V8__matching_review_and_handover_workflows.sql`: immutable match snapshot fingerprints/review history, configurable match thresholds, one non-cancelled handover per item, and append-only handover status history.
+- `V9__university_profiles_locations_and_staff.sql`: private university affiliation fields and verification metadata, verified campus-location status, the valuable-item flag, staff storage assignments, demonstration locations, and configurable valuable-item guidance.
 - `schema.sql` and `seed.sql`: generated snapshots for the course deliverable. `schema.sql` combines DDL migrations; `seed.sql` contains V2 reference rows. Refresh them with `python database/sync_snapshots.py` from the repository root.
+- `demo_seed.sql`: opt-in, idempotent demonstration accounts and workflow data. It is not a Flyway migration and must never be applied to production. See `docs/DEMO_DATA.md`.
 
-Run the local MySQL service with `docker compose up -d mysql`, then apply the canonical migrations with `docker compose --profile migration run --rm migrate`. Run `docker compose --profile test run --rm backend-test` to exercise the schema, seeded data, database connection, transaction rollback, active-claim uniqueness, and handover uniqueness tests.
+Run the local MySQL service with `docker compose up -d mysql`, then apply the canonical migrations with `docker compose --profile migration run --rm migrate`. Load the optional demonstration data with `docker compose --profile demo run --rm demo-seed`. Run `docker compose --profile test run --rm backend-test` to exercise the schema, seeded data, database connection, transaction rollback, claim uniqueness, handover uniqueness, report-image privacy, university verification, staff permissions, and demo-seed idempotency.
 
-The seed data does not create user accounts or passwords. The first administrator is provisioned separately through the tested one-time `/api/v1/admin/bootstrap` endpoint; the operator supplies the secret and chooses the password.
+The reference seed data does not create user accounts or passwords. The first administrator is provisioned separately through the tested one-time `/api/v1/admin/bootstrap` endpoint; the operator supplies the secret and chooses the password. The separate opt-in `demo_seed.sql` creates clearly labelled demonstration accounts only.
 
 Claim evidence file bytes are stored in the application’s private local evidence directory, not in MySQL or a public web root. The database stores an opaque generated key and validated metadata. Production deployment must replace local storage with durable private object storage and retain authorization on downloads.

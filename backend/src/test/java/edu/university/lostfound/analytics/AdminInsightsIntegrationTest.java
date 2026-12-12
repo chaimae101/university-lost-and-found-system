@@ -1,6 +1,7 @@
 package edu.university.lostfound.analytics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,6 +31,7 @@ import edu.university.lostfound.handovers.CompleteHandoverRequest;
 import edu.university.lostfound.handovers.CreateHandoverRequest;
 import edu.university.lostfound.reports.FoundReportRequest;
 import edu.university.lostfound.reports.ModerationRequest;
+import edu.university.lostfound.safekeeping.SafekeepingSettingsRequest;
 import edu.university.lostfound.security.JwtTokenService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,6 +155,7 @@ class AdminInsightsIntegrationTest {
                 jdbc.update("DELETE FROM notifications WHERE recipient_id = ?", id);
                 jdbc.update("DELETE FROM audit_logs WHERE actor_id = ?", id);
                 jdbc.update("DELETE FROM revoked_tokens WHERE user_id = ?", id);
+                jdbc.update("UPDATE system_settings SET updated_by = NULL WHERE updated_by = ?", id);
                 jdbc.update("DELETE FROM user_roles WHERE user_id = ? OR assigned_by = ?", id, id);
                 jdbc.update("DELETE FROM users WHERE user_id = ?", id);
             }
@@ -173,6 +176,23 @@ class AdminInsightsIntegrationTest {
         assertTrue(overview.path("approvedClaims").asLong() >= 1);
         assertTrue(overview.path("completedHandovers").asLong() >= 1);
         assertTrue(overview.path("returnedFoundItems").asLong() >= 1);
+        assertTrue(overview.path("pendingClaims").isIntegralNumber());
+        assertTrue(overview.path("rejectedClaims").isIntegralNumber());
+        assertTrue(overview.path("recoveredLostItems").isIntegralNumber());
+        assertTrue(overview.path("recoveryRatePercent").isNumber());
+        assertTrue(overview.path("averageRecoveryDays").isNull()
+                || overview.path("averageRecoveryDays").isNumber());
+
+        JsonNode locations = objectMapper.readTree(get(
+                administrator,
+                "/api/v1/admin/analytics/reports-by-location",
+                adminBearer).body());
+        assertTrue(locations.isArray());
+        assertTrue(locations.size() >= 10);
+        for (JsonNode location : locations) {
+            assertFalse(location.path("locationName").asText().isBlank());
+            assertTrue(location.path("reportCount").isIntegralNumber());
+        }
 
         JsonNode categories = objectMapper.readTree(get(
                 administrator,
@@ -228,6 +248,44 @@ class AdminInsightsIntegrationTest {
                 adminBearer).statusCode());
         assertEquals(403, get(claimant, "/api/v1/admin/analytics/overview").statusCode());
         assertEquals(401, get(anonymous(), "/api/v1/admin/analytics/overview").statusCode());
+    }
+
+    @Test
+    void safekeepingGuidanceIsAdminOnlyAndAuditable() throws Exception {
+        String path = "/api/v1/admin/safekeeping/settings";
+        JsonNode current = objectMapper.readTree(get(administrator, path, adminBearer).body());
+        String originalGuidance = current.path("valuableGuidance").asText();
+        String originalContact = current.path("contactInstructions").asText();
+        try {
+            HttpResponse<String> updated = send(
+                    administrator,
+                    "PUT",
+                    path,
+                    fetchCsrf(administrator),
+                    objectMapper.writeValueAsString(new SafekeepingSettingsRequest(
+                            "Demonstration valuable-item guidance for the integration test.",
+                            "Contact the demonstration property desk before depositing anything valuable.")),
+                    adminBearer);
+            assertEquals(200, updated.statusCode(), updated.body());
+            assertTrue(updated.body().contains("Demonstration valuable-item guidance"));
+            assertEquals(1, jdbc.queryForObject(
+                    """
+                    SELECT COUNT(*) FROM audit_logs
+                    WHERE actor_id = ? AND action_code = 'SAFEKEEPING_SETTINGS_UPDATED'
+                    """,
+                    Integer.class,
+                    administratorId));
+            assertEquals(403, get(claimant, path).statusCode());
+        } finally {
+            send(
+                    administrator,
+                    "PUT",
+                    path,
+                    fetchCsrf(administrator),
+                    objectMapper.writeValueAsString(new SafekeepingSettingsRequest(
+                            originalGuidance, originalContact)),
+                    adminBearer);
+        }
     }
 
     @Test

@@ -37,7 +37,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.storage.report-image-directory=target/test-report-images")
 class ReportIntegrationTest {
 
     private static final String TEST_PASSWORD = "Report Test Password 62!";
@@ -484,6 +486,154 @@ class ReportIntegrationTest {
     }
 
     @Test
+    void reportImagesAreValidatedScopedAndShownOnlyOnEligibleReports() throws Exception {
+        String universityId = "REPORT-IMAGE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        HttpResponse<String> updatedProfile = putJson(
+                reporter,
+                "/api/v1/users/me",
+                fetchCsrf(reporter),
+                new edu.university.lostfound.auth.UpdateProfileRequest(
+                        "Report Test User", universityId, "STUDENT", "Demonstration Department"),
+                null);
+        assertEquals(200, updatedProfile.statusCode(), updatedProfile.body());
+
+        FoundReportRequest request = new FoundReportRequest(
+                "Compact camera with a strap",
+                "Black compact camera in a worn fabric case.",
+                categoryOther,
+                campusLocationId,
+                "North Library reading room",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(2),
+                "FINDER_HELD",
+                null,
+                "DEMO PRIVATE CAMERA DETAIL",
+                true);
+        HttpResponse<String> created = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                request,
+                null);
+        assertEquals(201, created.statusCode(), created.body());
+        OwnedReportResponse report = objectMapper.readValue(created.body(), OwnedReportResponse.class);
+        assertTrue(report.valuable());
+        assertTrue(report.images().isEmpty());
+
+        HttpResponse<String> updateWithoutValuableFlag = putJson(
+                reporter,
+                "/api/v1/reports/" + report.reportId(),
+                fetchCsrf(reporter),
+                new UpdateReportRequest(
+                        "Compact camera with a strap",
+                        "Black compact camera in a worn fabric case.",
+                        categoryOther,
+                        campusLocationId,
+                        "North Library reading room",
+                        LocalDateTime.now(ZoneOffset.UTC).minusHours(2),
+                        "DEMO PRIVATE CAMERA DETAIL",
+                        "FINDER_HELD",
+                        null),
+                null);
+        assertEquals(200, updateWithoutValuableFlag.statusCode(), updateWithoutValuableFlag.body());
+        assertTrue(objectMapper.readTree(updateWithoutValuableFlag.body()).path("valuable").asBoolean());
+
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=");
+        HttpResponse<String> uploaded = postMultipart(
+                reporter,
+                "/api/v1/reports/" + report.reportId() + "/images",
+                fetchCsrf(reporter),
+                png,
+                "image/png",
+                "camera.png");
+        assertEquals(201, uploaded.statusCode(), uploaded.body());
+        long imageId = objectMapper.readTree(uploaded.body()).path("imageId").asLong();
+        assertEquals("image/png", objectMapper.readTree(uploaded.body()).path("mediaType").asText());
+
+        HttpResponse<String> ownerDetail = get(reporter, "/api/v1/reports/" + report.reportId());
+        assertEquals(200, ownerDetail.statusCode(), ownerDetail.body());
+        assertEquals(1, objectMapper.readTree(ownerDetail.body()).path("images").size());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM item_images WHERE report_id = ?",
+                Integer.class,
+                report.reportId()));
+
+        HttpResponse<String> unpublishedPublic = get(newBrowser(), "/api/v1/items/" + report.reportId());
+        assertEquals(404, unpublishedPublic.statusCode());
+        assertEquals(404, get(
+                newBrowser(),
+                "/api/v1/items/" + report.reportId() + "/images/" + imageId).statusCode());
+
+        HttpResponse<String> ownerImage = get(
+                reporter,
+                "/api/v1/reports/" + report.reportId() + "/images/" + imageId);
+        assertEquals(200, ownerImage.statusCode());
+        assertTrue(ownerImage.headers().firstValue("content-type").orElse("").startsWith("image/png"));
+        assertTrue(ownerImage.headers().firstValue("cache-control").orElse("").contains("no-store"));
+
+        BrowserSession stranger = registerAndLogin(newEmail("image-stranger"));
+        assertEquals(404, get(
+                stranger,
+                "/api/v1/reports/" + report.reportId() + "/images/" + imageId).statusCode());
+
+        runModeration(report.reportId(), "PUBLISHED");
+        HttpResponse<String> publicDetail = get(newBrowser(), "/api/v1/items/" + report.reportId());
+        assertEquals(200, publicDetail.statusCode(), publicDetail.body());
+        assertEquals(1, objectMapper.readTree(publicDetail.body()).path("images").size());
+        assertTrue(objectMapper.readTree(publicDetail.body()).path("valuable").asBoolean());
+        assertFalse(publicDetail.body().contains("DEMO PRIVATE CAMERA DETAIL"));
+        assertFalse(publicDetail.body().contains(universityId));
+        assertFalse(publicDetail.body().contains("Demonstration Department"));
+
+        HttpResponse<String> publicImage = get(
+                newBrowser(),
+                "/api/v1/items/" + report.reportId() + "/images/" + imageId);
+        assertEquals(200, publicImage.statusCode());
+        assertTrue(publicImage.headers().firstValue("cache-control").orElse("").contains("public"));
+
+        HttpResponse<String> publicSearch = get(
+                newBrowser(),
+                "/api/v1/items?keyword=" + urlEncode("Compact camera"));
+        assertEquals(200, publicSearch.statusCode(), publicSearch.body());
+        JsonNode searchContent = objectMapper.readTree(publicSearch.body()).path("content");
+        assertEquals(1, searchContent.size());
+        assertEquals(1, searchContent.get(0).path("images").size());
+
+        byte[] notAnImage = "this is not an image".getBytes(StandardCharsets.UTF_8);
+        assertEquals(400, postMultipart(
+                reporter,
+                "/api/v1/reports/" + report.reportId() + "/images",
+                fetchCsrf(reporter),
+                notAnImage,
+                "image/png",
+                "not-an-image.png").statusCode());
+
+        for (int index = 0; index < 4; index++) {
+            assertEquals(201, postMultipart(
+                    reporter,
+                    "/api/v1/reports/" + report.reportId() + "/images",
+                    fetchCsrf(reporter),
+                    png,
+                    "image/png",
+                    "extra-" + index + ".png").statusCode());
+        }
+        assertEquals(409, postMultipart(
+                reporter,
+                "/api/v1/reports/" + report.reportId() + "/images",
+                fetchCsrf(reporter),
+                png,
+                "image/png",
+                "too-many.png").statusCode());
+
+        assertEquals(204, delete(
+                reporter,
+                "/api/v1/reports/" + report.reportId() + "/images/" + imageId,
+                fetchCsrf(reporter)).statusCode());
+        HttpResponse<String> afterDelete = get(newBrowser(), "/api/v1/items/" + report.reportId());
+        assertEquals(4, objectMapper.readTree(afterDelete.body()).path("images").size());
+    }
+
+    @Test
     void combinedFiltersAndPaginationReturnOnlyMatchingPublishedReports() throws Exception {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
         OwnedReportResponse first = createAndPublishLost(
@@ -614,6 +764,15 @@ class ReportIntegrationTest {
                 adminBearer);
         assertEquals(204, moderated.statusCode(), moderated.body());
         return report;
+    }
+
+    private void runModeration(long reportId, String status) throws Exception {
+        assertEquals(204, patchJson(
+                admin,
+                "/api/v1/admin/reports/" + reportId + "/moderation",
+                fetchCsrf(admin),
+                new ModerationRequest(status, "Test report reviewed"),
+                adminBearer).statusCode());
     }
 
     private FoundReportRequest foundRequest(
@@ -760,6 +919,31 @@ class ReportIntegrationTest {
             String path,
             String csrf) throws Exception {
         return send(browser, "DELETE", path, csrf, null, null);
+    }
+
+    private HttpResponse<String> postMultipart(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            byte[] content,
+            String contentType,
+            String filename) throws Exception {
+        String boundary = "----lostfound-" + UUID.randomUUID();
+        byte[] prefix = ("--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n"
+                + "Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+        body.write(prefix);
+        body.write(content);
+        body.write(suffix);
+        HttpRequest request = HttpRequest.newBuilder(uri(path))
+                .header("Accept", "application/json")
+                .header("X-XSRF-TOKEN", csrf)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        return browser.client().send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> send(

@@ -7,6 +7,7 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, reportKindLabel } from '../lib/format'
+import { publicImageUrl } from '../lib/images'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import type { ClaimDetails, PublicItem } from '../types/api'
@@ -103,8 +104,31 @@ onMounted(fetchItem)
             </span>
             <span class="notice-ref">Notice no. {{ item.reportId }}</span>
           </div>
+          <div v-if="item.images.length" class="notice-gallery">
+            <a
+              v-for="image in item.images"
+              :key="image.imageId"
+              :href="publicImageUrl(item.reportId, image.imageId)"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <img
+                :src="publicImageUrl(item.reportId, image.imageId)"
+                :alt="image.altText || item.title"
+                loading="lazy"
+              />
+            </a>
+          </div>
           <p class="eyebrow">{{ item.categoryName }}</p>
           <h1>{{ item.title }}</h1>
+          <p v-if="item.valuable" class="notice notice-info">
+            <ShieldCheck :size="18" aria-hidden="true" />
+            <span>
+              This item was reported as potentially valuable. If you found it, contact the
+              university police station or designated university staff to confirm the appropriate
+              safekeeping procedure before depositing it. The exact arrangements may vary.
+            </span>
+          </p>
           <p class="notice-description">{{ item.publicDescription }}</p>
           <dl class="notice-facts">
             <div>

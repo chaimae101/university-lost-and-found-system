@@ -10,6 +10,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => user.value !== null)
   const isAdmin = computed(() => user.value?.roles.includes('ADMIN') ?? false)
+  const isStaff = computed(() => user.value?.roles.includes('STAFF') ?? false)
+  const isStaffOrAdmin = computed(() => isAdmin.value || isStaff.value)
   const displayName = computed(() => user.value?.displayName ?? 'Guest')
 
   async function bootstrap(): Promise<void> {
@@ -43,10 +45,31 @@ export const useAuthStore = defineStore('auth', () => {
     email: string,
     displayName: string,
     password: string,
+    universityId?: string,
+    affiliationType?: string,
+    department?: string,
   ): Promise<void> {
     await ensureCsrf()
-    await api.post('/api/v1/auth/register', { email, displayName, password })
+    await api.post('/api/v1/auth/register', {
+      email,
+      displayName,
+      password,
+      universityId: universityId || null,
+      affiliationType: affiliationType || 'STUDENT',
+      department: department || null,
+    })
     await login(email, password)
+  }
+
+  async function updateProfile(payload: {
+    displayName: string
+    universityId: string | null
+    affiliationType: string
+    department: string | null
+  }): Promise<void> {
+    await ensureCsrf()
+    const { data } = await api.put<AuthUser>('/api/v1/users/me', payload)
+    user.value = data
   }
 
   async function logout(): Promise<void> {
@@ -68,10 +91,13 @@ export const useAuthStore = defineStore('auth', () => {
     ready,
     isAuthenticated,
     isAdmin,
+    isStaff,
+    isStaffOrAdmin,
     displayName,
     bootstrap,
     login,
     register,
+    updateProfile,
     logout,
     refresh,
   }

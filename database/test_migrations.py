@@ -50,8 +50,26 @@ class MigrationContractTests(unittest.TestCase):
                 "V6__lost_recovery_history.sql",
                 "V7__claim_workflow_constraints_and_responses.sql",
                 "V8__matching_review_and_handover_workflows.sql",
+                "V9__university_profiles_locations_and_staff.sql",
             ],
         )
+
+    def test_v9_university_profiles_locations_and_staff(self):
+        migration = (
+            MIGRATIONS / "V9__university_profiles_locations_and_staff.sql"
+        ).read_text(encoding="utf-8")
+        for expected in (
+            "university_id VARCHAR(64)",
+            "affiliation_type VARCHAR(24)",
+            "department VARCHAR(160)",
+            "verification_note VARCHAR(500)",
+            "CREATE TABLE staff_storage_locations",
+            "is_valuable BOOLEAN",
+            "verification_status VARCHAR(16)",
+            "safekeeping.valuable_guidance",
+            "safekeeping.contact_instructions",
+        ):
+            self.assertIn(expected, migration)
 
     def test_schema_has_required_related_tables_and_foreign_keys(self):
         schema = (MIGRATIONS / "V1__initial_schema.sql").read_text(encoding="utf-8")

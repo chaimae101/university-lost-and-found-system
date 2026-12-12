@@ -10,8 +10,39 @@ export interface AuthUser {
   userId: number
   email: string
   displayName: string
-  affiliationStatus: string
+  universityId: string | null
+  affiliationType: 'STUDENT' | 'TEACHER' | 'STAFF' | 'OTHER' | string
+  department: string | null
+  affiliationStatus: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED' | string
+  verificationNote: string | null
+  verifiedBy: number | null
+  verifiedAt: string | null
+  accountStatus: string
   roles: string[]
+}
+
+export interface ReportImage {
+  imageId: number
+  mediaType: string
+  sizeBytes: number
+  altText: string | null
+  uploadedAt: string
+}
+
+export interface AdminAccount {
+  userId: number
+  email: string
+  displayName: string
+  universityId: string | null
+  affiliationType: string
+  department: string | null
+  affiliationStatus: string
+  verificationNote: string | null
+  verifiedBy: number | null
+  verifiedAt: string | null
+  accountStatus: string
+  roles: string[]
+  createdAt: string
 }
 
 export interface CategoryOption {
@@ -24,6 +55,28 @@ export interface LocationOption {
   locationId: number
   code: string
   displayName: string
+}
+
+export interface CategoryAdmin extends CategoryOption {
+  active: boolean
+}
+
+export interface CampusLocationAdmin {
+  locationId: number
+  code: string
+  displayName: string
+  buildingName: string | null
+  verificationStatus: 'VERIFIED' | 'UNVERIFIED' | 'PENDING' | string
+  notes: string | null
+  active: boolean
+}
+
+export interface StorageLocationAdmin {
+  storageLocationId: number
+  code: string
+  displayName: string
+  campusLocationId: number | null
+  active: boolean
 }
 
 export interface StorageArrangementOption {
@@ -54,6 +107,9 @@ export interface PublicItem {
   eventLocationDescription: string
   publicationStatus: string
   foundItemStatus: string | null
+  recoveryStatus: string | null
+  valuable: boolean
+  images: ReportImage[]
 }
 
 export interface OwnedReport {
@@ -70,6 +126,8 @@ export interface OwnedReport {
   recoveryStatus: string | null
   foundItemStatus: string | null
   storageArrangementCode: string | null
+  valuable: boolean
+  images: ReportImage[]
 }
 
 export interface ClaimSummary {
@@ -198,11 +256,23 @@ export interface AnalyticsOverview {
   lostReports: number
   foundReports: number
   openClaims: number
+  pendingClaims: number
   approvedClaims: number
+  rejectedClaims: number
   scheduledHandovers: number
   completedHandovers: number
   availableFoundItems: number
   returnedFoundItems: number
+  recoveredLostItems: number
+  recoveryRatePercent: number
+  averageRecoveryDays: number | null
+}
+
+export interface LocationReportCount {
+  locationId: number | null
+  locationCode: string
+  locationName: string
+  reportCount: number
 }
 
 export interface CategoryReportCount {
@@ -284,6 +354,11 @@ export interface AdminMatchDetails {
     reason: string
     changedAt: string
   }[]
+}
+
+export interface SafekeepingSettings {
+  valuableGuidance: string
+  contactInstructions: string
 }
 
 export interface SafekeepingDetails {

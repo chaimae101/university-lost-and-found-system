@@ -57,16 +57,33 @@ Public. Ensures a CSRF cookie exists. **204 No Content**, `Set-Cookie: XSRF-TOKE
 Public + CSRF.
 
 ```json
-{ "email": "student@example.test", "displayName": "Student Name", "password": "at-least-12-characters" }
+{
+  "email": "student@example.test",
+  "displayName": "Student Name",
+  "password": "at-least-12-characters",
+  "universityId": "optional-private-id",
+  "affiliationType": "STUDENT",
+  "department": "optional department"
+}
 ```
+
+`affiliationType` is `STUDENT`, `TEACHER`, `STAFF`, or `OTHER` (default `STUDENT`). The university ID is
+private and unique; it never appears in public item responses and does not verify the account. New
+accounts start `UNVERIFIED`.
 
 **201 Created**
 
 ```json
-{ "userId": 12, "email": "student@example.test", "displayName": "Student Name", "affiliationStatus": "UNVERIFIED", "roles": ["USER"] }
+{
+  "userId": 12, "email": "student@example.test", "displayName": "Student Name",
+  "universityId": "optional-private-id", "affiliationType": "STUDENT",
+  "department": "optional department", "affiliationStatus": "UNVERIFIED",
+  "verificationNote": null, "verifiedBy": null, "verifiedAt": null,
+  "accountStatus": "ACTIVE", "roles": ["USER"]
+}
 ```
 
-Errors: `400` validation/duplicate email.
+Errors: `400` validation, `409 EMAIL_ALREADY_REGISTERED`, `409 UNIVERSITY_ID_ALREADY_REGISTERED`.
 
 ### POST `/auth/login`
 
@@ -79,8 +96,11 @@ Authenticated + CSRF. Revokes the token identifier and clears the cookie. **204*
 
 ### GET `/users/me`
 
-Authenticated. **200** returns the current `AuthUserResponse`. `PUT /users/me` with
-`{ "displayName": "..." }` updates the display name.
+Authenticated. **200** returns the current `AuthUserResponse` including private affiliation fields,
+verification state, and account status. `PUT /users/me` with
+`{ "displayName": "...", "universityId": "...", "affiliationType": "STUDENT", "department": "..." }`
+updates the profile. Changing the university ID or affiliation type resets verification to
+`UNVERIFIED`; changing only the display name or department preserves it.
 
 ## 3. Public browse and item detail
 
@@ -109,17 +129,31 @@ Public. Query parameters:
     "publicDescription": "Blue leather wallet with a silver clasp.",
     "occurredAt": "2026-12-11T15:32:00",
     "eventLocationDescription": "North Library second floor",
-    "publicationStatus": "PUBLISHED", "foundItemStatus": "AVAILABLE"
+    "publicationStatus": "PUBLISHED", "foundItemStatus": "AVAILABLE",
+    "recoveryStatus": null, "valuable": true,
+    "images": [{
+      "imageId": 7, "mediaType": "image/png", "sizeBytes": 48213,
+      "altText": "Blue wallet on the desk", "uploadedAt": "2026-12-11T15:35:00"
+    }]
   }],
   "page": 0, "size": 20, "totalItems": 1, "totalPages": 1
 }
 ```
 
-Private identifiers/evidence are never included.
+Private identifiers, reporter university identity, and claim evidence are never included. Published
+found reports expose the potentially-valuable flag as a workflow hint, not proof of value or an
+official police registration.
 
 ### GET `/items/{reportId}`
 
-Public. **200** `PublicItemResponse`; `404` if not published/unknown.
+Public. **200** `PublicItemResponse`; `404` if not published/unknown or if a lost notice is already
+recovered.
+
+### GET `/items/{reportId}/images/{imageId}`
+
+Public for published reports. Unpublished images are visible only to the report owner, `STAFF`, or
+`ADMIN`. Returns the stored image with `X-Content-Type-Options: nosniff`; published images are
+publicly cacheable for one hour and non-public images use `no-store`.
 
 ## 4. Reports
 
@@ -148,12 +182,15 @@ Authenticated + CSRF. Same public/private fields plus:
 ```json
 {
   "storageArrangementCode": "FINDER_HELD",
-  "storageLocationId": null
+  "storageLocationId": null,
+  "valuable": true
 }
 ```
 
 `storageArrangementCode` is required. If the arrangement requires a storage location/custodian, the
-request must satisfy that policy. **201** `OwnedReportResponse`.
+request must satisfy that policy. `valuable` is an optional hint for items requiring special care; it
+does not register the item with the police or assert an official procedure. **201**
+`OwnedReportResponse`.
 
 ### GET `/reports/mine`
 
@@ -169,6 +206,17 @@ it does not delete rows.
 
 Owner-only + CSRF. `{ "reason": "Owner recovered the item." }`; marks an open lost notice recovered
 and writes recovery history. **200** updated report.
+
+### POST `/reports/{reportId}/images`
+
+Owner-only + CSRF, `multipart/form-data` part `file`. Accepts PNG, JPEG, or WebP up to 5 MiB. A report
+may have at most five images. The server validates the file signature and returns **201**
+`ReportImageResponse`. Images can be uploaded while the report is editable; a found report with an
+active claim, reservation, or completed handover is locked.
+
+### DELETE `/reports/{reportId}/images/{imageId}`
+
+Owner-only + CSRF. Removes one image while the report remains editable. **204**.
 
 ### GET `/admin/reports`
 
@@ -321,6 +369,13 @@ Appends custody; validates arrangement requirements and event time. A complete d
 Admin + CSRF. `{ "status": "AVAILABLE", "reason": "..." }`; only `AWAITING_STORAGE`/`AVAILABLE` are
 accepted. Reservation/return are owned by claims/handovers. **200** updated details.
 
+### GET / PUT `/admin/safekeeping/settings`
+
+Admin (+ CSRF for PUT). Reads or replaces the configurable valuable-item guidance and contact
+instructions (`valuableGuidance`, `contactInstructions`, both required, maximum 1,000 characters).
+This is demonstration configuration, not an official university or police procedure. Writes are
+audited as `SAFEKEEPING_SETTINGS_UPDATED`.
+
 ## 8. Handovers
 
 ### GET `/handovers/mine`
@@ -395,7 +450,25 @@ Authenticated WebSocket handshake using the JWT cookie or `Authorization: Bearer
 `/user/queue/notifications`. After-commit payloads use the same `NotificationResponse` shape. REST
 inbox remains the fallback.
 
-## 10. Analytics and audit
+## 10. Account administration
+
+All routes require `ADMIN` (+ CSRF on writes).
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/admin/accounts` | Paginated search with `q`, `role`, `status`, `affiliation`, `page`, `size`. |
+| `GET` | `/admin/accounts/{userId}` | One account including private affiliation fields. |
+| `PATCH` | `/admin/accounts/{userId}/staff` | `{ "staff": true|false }` grants/revokes `STAFF`. |
+| `PATCH` | `/admin/accounts/{userId}/status` | `{ "status": "ACTIVE"|"SUSPENDED", "reason": "..." }`. Self-suspension and removing the last active administrator are rejected. |
+| `PATCH` | `/admin/accounts/{userId}/verification` | `{ "status": "UNVERIFIED"|"PENDING"|"VERIFIED"|"REJECTED", "note": "..." }`. |
+
+`GET /admin/analytics/**`, `/admin/audit-logs/**`, `/admin/categories/**`,
+`/admin/locations/**`, `/admin/storage-locations/**`, `/admin/matching/settings/**`, and
+`/admin/safekeeping/settings/**` remain ADMIN-only. The remaining operational `/admin/**` workflow
+routes accept `ADMIN` or `STAFF`. Staff cannot grant staff, verify affiliations, suspend accounts, or
+change reference data.
+
+## 11. Analytics and audit
 
 ### GET `/admin/analytics/overview`
 
@@ -404,14 +477,21 @@ Admin. **200**:
 ```json
 {
   "totalUsers": 2, "publishedReports": 2, "lostReports": 1, "foundReports": 1,
-  "openClaims": 1, "approvedClaims": 0, "scheduledHandovers": 0,
-  "completedHandovers": 0, "availableFoundItems": 1, "returnedFoundItems": 0
+  "openClaims": 1, "pendingClaims": 1, "approvedClaims": 0, "rejectedClaims": 0,
+  "scheduledHandovers": 0, "completedHandovers": 0,
+  "availableFoundItems": 1, "returnedFoundItems": 0,
+  "recoveredLostItems": 0, "recoveryRatePercent": 0.0, "averageRecoveryDays": null
 }
 ```
 
 ### GET `/admin/analytics/reports-by-category`
 
 Admin. **200** array of `{ categoryId, categoryCode, categoryName, lostReports, foundReports, totalReports }`.
+
+### GET `/admin/analytics/reports-by-location`
+
+Admin. **200** array of `{ locationId, locationCode, locationName, reportCount }` for configured
+campus locations.
 
 ### GET `/admin/analytics/reports-by-status`
 
@@ -446,7 +526,7 @@ dates), `page`, `size`. **200** `ReportPage<AuditLogResponse>`:
 
 Invalid date range/IDs/page → `400`.
 
-## 11. Reference data
+## 12. Reference data
 
 Public reads: `GET /categories`, `GET /locations`, `GET /storage-arrangements`,
 `GET /storage-locations`.

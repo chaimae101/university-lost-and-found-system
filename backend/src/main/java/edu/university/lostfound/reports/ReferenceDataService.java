@@ -107,6 +107,8 @@ public class ReferenceDataService {
                 normalizeCode(request.code()),
                 request.displayName().trim(),
                 normalizeOptional(request.buildingName()),
+                normalizeVerification(request.verificationStatus()),
+                normalizeOptional(request.notes()),
                 request.active() == null || request.active());
         return location(id);
     }
@@ -119,6 +121,8 @@ public class ReferenceDataService {
                 normalizeCode(request.code()),
                 request.displayName().trim(),
                 normalizeOptional(request.buildingName()),
+                normalizeVerification(request.verificationStatus()),
+                normalizeOptional(request.notes()),
                 request.active() == null || request.active());
         return location(id);
     }
@@ -135,6 +139,10 @@ public class ReferenceDataService {
 
     private String normalizeOptional(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String normalizeVerification(String value) {
+        return value == null || value.isBlank() ? "UNVERIFIED" : value.trim().toUpperCase(Locale.ROOT);
     }
 
     private void validateCampusLocation(Long campusLocationId) {

@@ -1,0 +1,151 @@
+package edu.university.lostfound.reports;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import edu.university.lostfound.auth.AuthApiException;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class ReportImageService {
+
+    private static final int MAX_IMAGES_PER_REPORT = 5;
+    private final ReportRepository reports;
+    private final ReportImageStorage storage;
+
+    public ReportImageService(ReportRepository reports, ReportImageStorage storage) {
+        this.reports = reports;
+        this.storage = storage;
+    }
+
+    @Transactional
+    public ReportImageResponse upload(
+            long reportId,
+            long userId,
+            MultipartFile upload,
+            String altText) {
+        ReportRepository.ReportState state = requireEditableOwner(reportId, userId);
+        if (reports.imageCount(reportId) >= MAX_IMAGES_PER_REPORT) {
+            throw new AuthApiException(HttpStatus.CONFLICT, "IMAGE_LIMIT_REACHED",
+                    "A report can have no more than five images.");
+        }
+        ReportImageStorage.StoredFile file = storage.store(upload);
+        try {
+            long imageId = reports.createImage(
+                    reportId,
+                    userId,
+                    file.objectKey(),
+                    file.mediaType(),
+                    file.sizeBytes(),
+                    file.sha256Hex(),
+                    normalizeAltText(altText));
+            registerRollbackCleanup(file.objectKey());
+            reports.audit(userId, "REPORT_IMAGE_ADDED", reportId, "Report image added");
+            return reports.imagesForReport(reportId).stream()
+                    .filter(image -> image.imageId() == imageId)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Saved image metadata could not be reloaded."));
+        } catch (RuntimeException exception) {
+            storage.delete(file.objectKey());
+            throw exception;
+        }
+    }
+
+    @Transactional
+    public void delete(long reportId, long imageId, long userId) {
+        requireEditableOwner(reportId, userId);
+        ReportRepository.ImageRow image = reports.findImage(reportId, imageId)
+                .orElseThrow(this::notFound);
+        if (!reports.deleteImage(reportId, imageId)) {
+            throw notFound();
+        }
+        registerCommitCleanup(image.objectKey());
+        reports.audit(userId, "REPORT_IMAGE_REMOVED", reportId, "Report image removed");
+    }
+
+    @Transactional(readOnly = true)
+    public ImageDownload download(
+            long reportId,
+            long imageId,
+            Long userId,
+            boolean staffOrAdmin) {
+        ReportRepository.ImageRow image = reports.findImage(reportId, imageId)
+                .orElseThrow(this::notFound);
+        ReportRepository.ReportState state = reports.findState(reportId)
+                .orElseThrow(this::notFound);
+        boolean published = "PUBLISHED".equals(state.publicationStatus());
+        boolean owner = userId != null && state.reporterId() == userId;
+        if (!published && !owner && !staffOrAdmin) {
+            throw notFound();
+        }
+        return new ImageDownload(
+                new FileSystemResource(storage.existingFile(image.objectKey())),
+                image.mediaType(),
+                published);
+    }
+
+    private ReportRepository.ReportState requireEditableOwner(long reportId, long userId) {
+        ReportRepository.ReportState state = reports.findState(reportId)
+                .orElseThrow(this::notFound);
+        if (state.reporterId() != userId) {
+            throw notFound();
+        }
+        boolean editablePublication = List.of("SUBMITTED", "IN_REVIEW", "PUBLISHED")
+                .contains(state.publicationStatus());
+        boolean foundBlocked = "FOUND".equals(state.kind())
+                && (List.of("RESERVED_FOR_COLLECTION", "RETURNED").contains(state.foundItemStatus())
+                    || reports.hasActiveClaim(reportId));
+        boolean lostRecovered = "LOST".equals(state.kind()) && "RECOVERED".equals(state.recoveryStatus());
+        if (!editablePublication || foundBlocked || lostRecovered) {
+            throw new AuthApiException(HttpStatus.CONFLICT, "REPORT_IMAGES_LOCKED",
+                    "Images can no longer be changed for this report.");
+        }
+        return state;
+    }
+
+    private void registerRollbackCleanup(String objectKey) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    storage.delete(objectKey);
+                }
+            }
+        });
+    }
+
+    private void registerCommitCleanup(String objectKey) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            storage.delete(objectKey);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                storage.delete(objectKey);
+            }
+        });
+    }
+
+    private String normalizeAltText(String altText) {
+        return altText == null || altText.isBlank() ? null : altText.trim();
+    }
+
+    private AuthApiException notFound() {
+        return new AuthApiException(HttpStatus.NOT_FOUND, "REPORT_IMAGE_NOT_FOUND",
+                "Report image was not found.");
+    }
+
+    public record ImageDownload(Resource resource, String mediaType, boolean publicCacheable) {
+    }
+}

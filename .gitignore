@@ -25,6 +25,7 @@ __pycache__/
 mysql-data/
 **/uploads/
 **/private-evidence/
+**/report-images/
 *.sql.gz
 
 # IDE, OS, and logs

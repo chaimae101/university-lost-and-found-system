@@ -29,7 +29,9 @@ public class AnalyticsRepository {
                      WHERE publication_status = 'PUBLISHED' AND report_kind = 'FOUND') AS found_reports,
                     (SELECT COUNT(*) FROM claims
                      WHERE status IN ('PENDING', 'UNDER_REVIEW', 'ADDITIONAL_INFO_REQUESTED')) AS open_claims,
+                    (SELECT COUNT(*) FROM claims WHERE status = 'PENDING') AS pending_claims,
                     (SELECT COUNT(*) FROM claims WHERE status = 'APPROVED') AS approved_claims,
+                    (SELECT COUNT(*) FROM claims WHERE status = 'REJECTED') AS rejected_claims,
                     (SELECT COUNT(*) FROM handover_records WHERE outcome = 'SCHEDULED') AS scheduled_handovers,
                     (SELECT COUNT(*) FROM handover_records WHERE outcome = 'COMPLETED') AS completed_handovers,
                     (SELECT COUNT(*) FROM found_report_details f
@@ -37,7 +39,17 @@ public class AnalyticsRepository {
                      WHERE f.found_item_status = 'AVAILABLE'
                        AND r.publication_status = 'PUBLISHED') AS available_found_items,
                     (SELECT COUNT(*) FROM found_report_details
-                     WHERE found_item_status = 'RETURNED') AS returned_found_items
+                     WHERE found_item_status = 'RETURNED') AS returned_found_items,
+                    (SELECT COUNT(*) FROM lost_report_details
+                     WHERE recovery_status = 'RECOVERED') AS recovered_lost_items,
+                    (SELECT ROUND(
+                        100.0 * SUM(CASE WHEN recovery_status = 'RECOVERED' THEN 1 ELSE 0 END)
+                        / NULLIF(COUNT(*), 0), 1)
+                     FROM lost_report_details) AS recovery_rate_percent,
+                    (SELECT AVG(TIMESTAMPDIFF(HOUR, r.created_at, h.changed_at)) / 24.0
+                     FROM lost_recovery_history h
+                     JOIN item_reports r ON r.report_id = h.lost_report_id
+                     WHERE h.to_status = 'RECOVERED') AS average_recovery_days
                 """,
                 (resultSet, rowNumber) -> new AnalyticsOverviewResponse(
                         resultSet.getLong("total_users"),
@@ -45,11 +57,16 @@ public class AnalyticsRepository {
                         resultSet.getLong("lost_reports"),
                         resultSet.getLong("found_reports"),
                         resultSet.getLong("open_claims"),
+                        resultSet.getLong("pending_claims"),
                         resultSet.getLong("approved_claims"),
+                        resultSet.getLong("rejected_claims"),
                         resultSet.getLong("scheduled_handovers"),
                         resultSet.getLong("completed_handovers"),
                         resultSet.getLong("available_found_items"),
-                        resultSet.getLong("returned_found_items")));
+                        resultSet.getLong("returned_found_items"),
+                        resultSet.getLong("recovered_lost_items"),
+                        resultSet.getDouble("recovery_rate_percent"),
+                        nullableDouble(resultSet, "average_recovery_days")));
     }
 
     public List<CategoryReportCountResponse> reportsByCategory() {
@@ -73,6 +90,25 @@ public class AnalyticsRepository {
                         resultSet.getLong("lost_count"),
                         resultSet.getLong("found_count"),
                         resultSet.getLong("total_count")));
+    }
+
+    public List<LocationReportCountResponse> reportsByLocation() {
+        return jdbc.query(
+                """
+                SELECT l.location_id, l.location_code, l.display_name,
+                       COUNT(r.report_id) AS report_count
+                FROM campus_locations l
+                LEFT JOIN item_reports r
+                       ON r.event_location_id = l.location_id
+                      AND r.publication_status = 'PUBLISHED'
+                GROUP BY l.location_id, l.location_code, l.display_name
+                ORDER BY report_count DESC, l.display_name ASC
+                """,
+                (resultSet, rowNumber) -> new LocationReportCountResponse(
+                        nullableLong(resultSet, "location_id"),
+                        resultSet.getString("location_code"),
+                        resultSet.getString("display_name"),
+                        resultSet.getLong("report_count")));
     }
 
     public List<ReportStatusCountResponse> reportsByStatus() {
@@ -158,6 +194,18 @@ public class AnalyticsRepository {
                 since,
                 since,
                 since);
+    }
+
+    private Long nullableLong(java.sql.ResultSet resultSet, String column)
+            throws java.sql.SQLException {
+        long value = resultSet.getLong(column);
+        return resultSet.wasNull() ? null : value;
+    }
+
+    private Double nullableDouble(java.sql.ResultSet resultSet, String column)
+            throws java.sql.SQLException {
+        double value = resultSet.getDouble(column);
+        return resultSet.wasNull() ? null : value;
     }
 
     public record ActivityRow(

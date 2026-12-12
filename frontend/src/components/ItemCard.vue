@@ -3,9 +3,16 @@ import { computed } from 'vue'
 import { CalendarDays, MapPin } from '@lucide/vue'
 import type { PublicItem } from '../types/api'
 import { formatDate, reportKindLabel, truncate } from '../lib/format'
+import { firstImage, publicImageUrl } from '../lib/images'
+import lostFallback from '../assets/item-lost.svg'
+import foundFallback from '../assets/item-found.svg'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps<{ item: PublicItem }>()
+const leadImage = computed(() => firstImage(props.item.images))
+const fallbackImage = computed(() =>
+  props.item.reportKind === 'LOST' ? lostFallback : foundFallback,
+)
 
 const unavailable = computed(
   () =>
@@ -22,6 +29,16 @@ const unavailable = computed(
         {{ reportKindLabel(item.reportKind) }}
       </span>
       <span class="item-card-category">{{ item.categoryName }}</span>
+    </div>
+    <div class="item-card-media">
+      <img
+        v-if="leadImage"
+        :src="publicImageUrl(item.reportId, leadImage.imageId)"
+        :alt="leadImage.altText || item.title"
+        loading="lazy"
+      />
+      <img v-else :src="fallbackImage" :alt="''" aria-hidden="true" />
+      <span v-if="item.valuable" class="valuable-chip">Valuable · special care</span>
     </div>
     <h3 class="item-card-title">
       <RouterLink :to="{ name: 'item-detail', params: { id: item.reportId } }">

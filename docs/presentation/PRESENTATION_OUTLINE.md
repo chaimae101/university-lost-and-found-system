@@ -12,7 +12,7 @@
 3. **Scope and actors** — guest, registered user, claimant, administrator/staff; finder/claimant are
    activities, not account types.
 4. **Three-tier architecture** — Vue SPA → Spring Security/services → MySQL/evidence/STOMP.
-5. **Data model and invariants** — 31 tables, histories, generated unique keys, immutable snapshots,
+5. **Data model and invariants** — 32 tables, histories, generated unique keys, immutable snapshots,
    notification resource constraint.
 6. **From notice to handover** — seven-step workflow; approval ≠ collection.
 7. **Explainable matching** — category/title/description/time/location, thresholds, strength vs review,
@@ -20,7 +20,7 @@
 8. **Privacy and security by design** — JWT/CSRF/roles/conflicts/evidence/public-private/live push/audit.
 9. **The Found Desk SPA** — visual direction, route map, states, responsive behaviour.
 10. **Operational visibility** — overview/breakdowns/activity/audit/Charts.
-11. **Testing evidence** — 54/54, 15 migration checks, frontend build, browser journeys, CSRF bug fix.
+11. **Testing evidence** — 59/59, 16 migration checks, frontend build, browser journeys, CSRF bug fix.
 12. **Challenges and decisions** — CSRF scope, separation of duties, concurrency, privacy boundaries,
     test-database discipline.
 13. **Repository and deliverables** — frontend/backend/database/docs folders; secrets excluded.

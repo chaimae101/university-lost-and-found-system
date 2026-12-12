@@ -10,14 +10,23 @@ const props = defineProps<{
 const tone = computed(() => {
   const status = (props.status ?? '').toUpperCase()
   if (
-    ['PUBLISHED', 'APPROVED', 'CONFIRMED', 'COMPLETED', 'STRONG', 'AVAILABLE', 'ACTIVE'].includes(
-      status,
-    )
+    [
+      'PUBLISHED',
+      'APPROVED',
+      'CONFIRMED',
+      'COMPLETED',
+      'STRONG',
+      'AVAILABLE',
+      'ACTIVE',
+      'VERIFIED',
+      'RETURNED',
+      'RECOVERED',
+    ].includes(status)
   ) {
     return 'positive'
   }
   if (
-    ['REJECTED', 'CANCELLED', 'DISMISSED', 'EXPIRED', 'ARCHIVED', 'RETURNED', 'REVOKED'].includes(
+    ['REJECTED', 'CANCELLED', 'DISMISSED', 'EXPIRED', 'ARCHIVED', 'REVOKED', 'SUSPENDED', 'CLOSED'].includes(
       status,
     )
   ) {

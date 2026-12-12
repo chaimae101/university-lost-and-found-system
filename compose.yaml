@@ -22,7 +22,7 @@ services:
 
   migrate:
     image: flyway/flyway:11
-    profiles: ["migration"]
+    profiles: ["migration", "demo"]
     command: ["-connectRetries=60", "migrate"]
     environment:
       FLYWAY_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
@@ -53,9 +53,31 @@ services:
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
     volumes:
       - ./backend:/workspace/backend
-      - ./database/migrations:/workspace/database/migrations:ro
+      - ./database:/workspace/database:ro
       - maven_cache:/root/.m2
     depends_on:
+      mysql:
+        condition: service_healthy
+
+  demo-seed:
+    image: mysql:8.4
+    profiles: ["demo"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        echo "Applying opt-in demonstration data..."
+        mysql --host=mysql --user="$$MYSQL_USER" --password="$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" < /seed/demo_seed.sql
+        echo "Demonstration data loaded. Accounts use @demo.lostfound.test and password DemoPass!2026."
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-lost_found}
+      MYSQL_USER: ${MYSQL_USER:-lost_found_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - ./database/demo_seed.sql:/seed/demo_seed.sql:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       mysql:
         condition: service_healthy
 
@@ -80,6 +102,8 @@ services:
     volumes:
       - ./backend:/workspace/backend
       - ./database/migrations:/workspace/database/migrations:ro
+      - ./private-evidence:/workspace/backend/private-evidence
+      - ./report-images:/workspace/backend/report-images
       - maven_cache:/root/.m2
     depends_on:
       mysql:

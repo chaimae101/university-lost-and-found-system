@@ -21,7 +21,8 @@ public class ReportRepository {
     private static final String PUBLIC_SELECT = """
             SELECT r.report_id, r.report_kind, c.category_code, c.display_name AS category_name,
                    r.title, r.public_description, r.occurred_at, r.event_location_description,
-                   r.publication_status, f.found_item_status
+                   r.publication_status, f.found_item_status, l.recovery_status,
+                   COALESCE(f.is_valuable, FALSE) AS is_valuable
             FROM item_reports r
             JOIN categories c ON c.category_id = r.category_id
             LEFT JOIN lost_report_details l ON l.report_id = r.report_id
@@ -88,14 +89,24 @@ public class ReportRepository {
     }
 
     public void createFoundDetails(long reportId, String itemStatus, String privateIdentifiers) {
+        createFoundDetails(reportId, itemStatus, privateIdentifiers, false);
+    }
+
+    public void createFoundDetails(
+            long reportId,
+            String itemStatus,
+            String privateIdentifiers,
+            boolean valuable) {
         jdbc.update(
                 """
-                INSERT INTO found_report_details (report_id, found_item_status, private_identifiers)
-                VALUES (?, ?, ?)
+                INSERT INTO found_report_details
+                    (report_id, found_item_status, private_identifiers, is_valuable)
+                VALUES (?, ?, ?, ?)
                 """,
                 reportId,
                 itemStatus,
-                privateIdentifiers);
+                privateIdentifiers,
+                valuable);
     }
 
     public Optional<StorageArrangementPolicy> findStorageArrangement(String code) {
@@ -237,6 +248,7 @@ public class ReportRepository {
                                l.recovery_status,
                                f.private_identifiers AS found_private_identifiers,
                                f.found_item_status,
+                               COALESCE(f.is_valuable, FALSE) AS is_valuable,
                                (
                                    SELECT sa.arrangement_code
                                    FROM custody_events ce
@@ -268,7 +280,9 @@ public class ReportRepository {
                                     privateIdentifiers,
                                     resultSet.getString("recovery_status"),
                                     resultSet.getString("found_item_status"),
-                                    resultSet.getString("storage_arrangement_code"));
+                                    resultSet.getString("storage_arrangement_code"),
+                                    resultSet.getBoolean("is_valuable"),
+                                    imagesForReport(resultSet.getLong("report_id")));
                         },
                         reportId,
                         ownerId)
@@ -286,6 +300,7 @@ public class ReportRepository {
                                l.recovery_status,
                                f.private_identifiers AS found_private_identifiers,
                                f.found_item_status,
+                               COALESCE(f.is_valuable, FALSE) AS is_valuable,
                                (
                                    SELECT sa.arrangement_code
                                    FROM custody_events ce
@@ -317,7 +332,9 @@ public class ReportRepository {
                                     privateIdentifiers,
                                     resultSet.getString("recovery_status"),
                                     resultSet.getString("found_item_status"),
-                                    resultSet.getString("storage_arrangement_code"));
+                                    resultSet.getString("storage_arrangement_code"),
+                                    resultSet.getBoolean("is_valuable"),
+                                    imagesForReport(resultSet.getLong("report_id")));
                         },
                         reportId)
                 .stream()
@@ -333,6 +350,7 @@ public class ReportRepository {
                        l.recovery_status,
                        f.private_identifiers AS found_private_identifiers,
                        f.found_item_status,
+                       COALESCE(f.is_valuable, FALSE) AS is_valuable,
                        (
                            SELECT sa.arrangement_code
                            FROM custody_events ce
@@ -377,7 +395,9 @@ public class ReportRepository {
                     privateIdentifiers,
                     resultSet.getString("recovery_status"),
                     resultSet.getString("found_item_status"),
-                    resultSet.getString("storage_arrangement_code"));
+                    resultSet.getString("storage_arrangement_code"),
+                    resultSet.getBoolean("is_valuable"),
+                    imagesForReport(resultSet.getLong("report_id")));
         }, args.toArray());
     }
 
@@ -444,7 +464,10 @@ public class ReportRepository {
                         nullableDateTime(resultSet, "occurred_at"),
                         resultSet.getString("event_location_description"),
                         resultSet.getString("publication_status"),
-                        resultSet.getString("found_item_status")));
+                        resultSet.getString("found_item_status"),
+                        resultSet.getString("recovery_status"),
+                        resultSet.getBoolean("is_valuable"),
+                        imagesForReport(resultSet.getLong("report_id"))));
         long totalItems = total == null ? 0 : total;
         int totalPages = (int) ((totalItems + filter.size() - 1) / filter.size());
         return new ReportPage<>(items, filter.page(), filter.size(), totalItems, totalPages);
@@ -470,7 +493,10 @@ public class ReportRepository {
                                 nullableDateTime(resultSet, "occurred_at"),
                                 resultSet.getString("event_location_description"),
                                 resultSet.getString("publication_status"),
-                                resultSet.getString("found_item_status")),
+                                resultSet.getString("found_item_status"),
+                                resultSet.getString("recovery_status"),
+                                resultSet.getBoolean("is_valuable"),
+                                imagesForReport(resultSet.getLong("report_id"))),
                         reportId)
                 .stream()
                 .findFirst();
@@ -524,7 +550,10 @@ public class ReportRepository {
                         nullableDateTime(resultSet, "occurred_at"),
                         resultSet.getString("event_location_description"),
                         resultSet.getString("publication_status"),
-                        resultSet.getString("found_item_status")));
+                        resultSet.getString("found_item_status"),
+                        resultSet.getString("recovery_status"),
+                        resultSet.getBoolean("is_valuable"),
+                        imagesForReport(resultSet.getLong("report_id"))));
         long totalItems = total == null ? 0 : total;
         int totalPages = totalItems == 0 ? 0 : (int) ((totalItems + size - 1) / size);
         return new ReportPage<>(content, page, size, totalItems, totalPages);
@@ -534,7 +563,8 @@ public class ReportRepository {
         return jdbc.query(
                         """
                         SELECT r.report_id, r.reporter_id, r.report_kind, r.publication_status,
-                               l.recovery_status, f.found_item_status
+                               l.recovery_status, f.found_item_status,
+                               COALESCE(f.is_valuable, FALSE) AS is_valuable
                         FROM item_reports r
                         LEFT JOIN lost_report_details l ON l.report_id = r.report_id
                         LEFT JOIN found_report_details f ON f.report_id = r.report_id
@@ -546,7 +576,8 @@ public class ReportRepository {
                                 resultSet.getString("report_kind"),
                                 resultSet.getString("publication_status"),
                                 resultSet.getString("recovery_status"),
-                                resultSet.getString("found_item_status")),
+                                resultSet.getString("found_item_status"),
+                                resultSet.getBoolean("is_valuable")),
                         reportId)
                 .stream()
                 .findFirst();
@@ -611,15 +642,120 @@ public class ReportRepository {
     }
 
     public void updateFoundDetails(long reportId, String privateIdentifiers, String foundStatus) {
+        updateFoundDetails(reportId, privateIdentifiers, foundStatus, false);
+    }
+
+    public void updateFoundDetails(
+            long reportId,
+            String privateIdentifiers,
+            String foundStatus,
+            boolean valuable) {
         jdbc.update(
                 """
                 UPDATE found_report_details
-                SET private_identifiers = ?, found_item_status = ?
+                SET private_identifiers = ?, found_item_status = ?, is_valuable = ?
                 WHERE report_id = ?
                 """,
                 privateIdentifiers,
                 foundStatus,
+                valuable,
                 reportId);
+    }
+
+    public List<ReportImageResponse> imagesForReport(long reportId) {
+        return jdbc.query(
+                """
+                SELECT image_id, media_type, size_bytes, alt_text, uploaded_at
+                FROM item_images
+                WHERE report_id = ?
+                ORDER BY uploaded_at ASC, image_id ASC
+                """,
+                (resultSet, rowNumber) -> new ReportImageResponse(
+                        resultSet.getLong("image_id"),
+                        resultSet.getString("media_type"),
+                        resultSet.getLong("size_bytes"),
+                        resultSet.getString("alt_text"),
+                        localDateTime(resultSet.getTimestamp("uploaded_at"))),
+                reportId);
+    }
+
+    public long createImage(
+            long reportId,
+            long uploadedBy,
+            String objectKey,
+            String mediaType,
+            long sizeBytes,
+            String sha256Hex,
+            String altText) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    """
+                    INSERT INTO item_images
+                        (report_id, uploaded_by, object_key, media_type, size_bytes, sha256_hex, alt_text)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    Statement.RETURN_GENERATED_KEYS);
+            statement.setLong(1, reportId);
+            statement.setLong(2, uploadedBy);
+            statement.setString(3, objectKey);
+            statement.setString(4, mediaType);
+            statement.setLong(5, sizeBytes);
+            statement.setString(6, sha256Hex);
+            statement.setString(7, altText);
+            return statement;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("The database did not return an image identifier.");
+        }
+        return key.longValue();
+    }
+
+    public Optional<ImageRow> findImage(long reportId, long imageId) {
+        return jdbc.query(
+                        """
+                        SELECT image_id, report_id, object_key, media_type, size_bytes, alt_text, uploaded_at
+                        FROM item_images
+                        WHERE report_id = ? AND image_id = ?
+                        """,
+                        (resultSet, rowNumber) -> new ImageRow(
+                                resultSet.getLong("image_id"),
+                                resultSet.getLong("report_id"),
+                                resultSet.getString("object_key"),
+                                resultSet.getString("media_type"),
+                                resultSet.getLong("size_bytes"),
+                                resultSet.getString("alt_text"),
+                                localDateTime(resultSet.getTimestamp("uploaded_at"))),
+                        reportId,
+                        imageId)
+                .stream()
+                .findFirst();
+    }
+
+    public int imageCount(long reportId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM item_images WHERE report_id = ?",
+                Integer.class,
+                reportId);
+        return count == null ? 0 : count;
+    }
+
+    public boolean deleteImage(long reportId, long imageId) {
+        return jdbc.update(
+                "DELETE FROM item_images WHERE report_id = ? AND image_id = ?",
+                reportId,
+                imageId) == 1;
+    }
+
+    public record ImageRow(
+            long imageId,
+            long reportId,
+            String objectKey,
+            String mediaType,
+            long sizeBytes,
+            String altText,
+            LocalDateTime uploadedAt) {
     }
 
     public void changePublicationStatus(long reportId, String expectedStatus, String nextStatus) {
@@ -663,7 +799,8 @@ public class ReportRepository {
             String kind,
             String publicationStatus,
             String recoveryStatus,
-            String foundItemStatus) {
+            String foundItemStatus,
+            boolean valuable) {
     }
 
     public record PublicSearchFilter(
@@ -683,6 +820,10 @@ public class ReportRepository {
     private Long nullableLong(java.sql.ResultSet resultSet, String column) throws java.sql.SQLException {
         long value = resultSet.getLong(column);
         return resultSet.wasNull() ? null : value;
+    }
+
+    private LocalDateTime localDateTime(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toLocalDateTime();
     }
 
     private LocalDateTime nullableDateTime(java.sql.ResultSet resultSet, String column)

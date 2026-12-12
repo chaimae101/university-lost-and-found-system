@@ -56,12 +56,16 @@ public class MatchingService {
             if (score.score().signum() <= 0) {
                 continue;
             }
-            matches.activateOrCreate(
+            MatchingRepository.Activation activation = matches.activateOrCreate(
                     lost,
                     found,
                     settings.algorithmVersion(),
                     sourceFingerprint(lost, found),
                     score);
+            if (activation.created()) {
+                notifications.matchSuggested(lost.reporterId(), activation.suggestionId(), lost.title());
+                notifications.matchSuggested(found.reporterId(), activation.suggestionId(), found.title());
+            }
         }
     }
 

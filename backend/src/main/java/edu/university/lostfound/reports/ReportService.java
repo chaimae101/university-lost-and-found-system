@@ -84,7 +84,8 @@ public class ReportService {
         reports.createFoundDetails(
                 reportId,
                 initialItemStatus,
-                normalizePrivateDetails(request.privateIdentifiers()));
+                normalizePrivateDetails(request.privateIdentifiers()),
+                Boolean.TRUE.equals(request.valuable()));
         reports.createReportStatusHistory(reportId, null, "SUBMITTED", reporterId, "Report submitted");
         reports.createItemStateHistory(reportId, null, initialItemStatus, reporterId, "Found report submitted");
 
@@ -375,7 +376,8 @@ public class ReportService {
         reports.updateFoundDetails(
                 reportId,
                 normalizePrivateDetails(request.privateIdentifiers()),
-                nextItemStatus);
+                nextItemStatus,
+                request.valuable() == null ? state.valuable() : request.valuable());
         reports.createCustodyEvent(
                 reportId,
                 arrangement.arrangementId(),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CheckCircle2, FilePlus2, ShieldCheck } from '@lucide/vue'
+import { CheckCircle2, FilePlus2, ImagePlus, ShieldCheck, X } from '@lucide/vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import LoadingBlock from '../components/LoadingBlock.vue'
 import { api, errorMessage } from '../lib/api'
@@ -19,7 +19,11 @@ const kind = ref<'LOST' | 'FOUND'>(
 const loadingReference = ref(true)
 const submitting = ref(false)
 const error = ref('')
+const imageError = ref('')
+const imageWarning = ref('')
 const created = ref<OwnedReport | null>(null)
+const photoInput = ref<HTMLInputElement | null>(null)
+const photos = ref<{ file: File; preview: string }[]>([])
 
 function localNow(): string {
   return new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
@@ -37,6 +41,7 @@ const form = reactive({
   privateIdentifiers: '',
   storageArrangementCode: '',
   storageLocationId: '',
+  valuable: false,
 })
 
 const selectedArrangement = computed(() => reference.arrangement(form.storageArrangementCode))
@@ -64,7 +69,59 @@ function setKind(next: 'LOST' | 'FOUND'): void {
   kind.value = next
   created.value = null
   error.value = ''
+  imageWarning.value = ''
   void router.replace({ query: { kind: next } })
+}
+
+function addPhotos(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  imageError.value = ''
+  if (photos.value.length + files.length > 5) {
+    imageError.value = 'You can attach at most five photos.'
+    input.value = ''
+    return
+  }
+  for (const file of files) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      imageError.value = 'Only PNG, JPEG, or WebP images are accepted.'
+      continue
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      imageError.value = 'Each photo must be 5 MiB or smaller.'
+      continue
+    }
+    photos.value.push({ file, preview: URL.createObjectURL(file) })
+  }
+  input.value = ''
+}
+
+function removePhoto(index: number): void {
+  const photo = photos.value[index]
+  if (photo) URL.revokeObjectURL(photo.preview)
+  photos.value.splice(index, 1)
+}
+
+async function uploadPhotos(reportId: number): Promise<void> {
+  if (!photos.value.length) return
+  const failed: string[] = []
+  for (const photo of photos.value) {
+    const formData = new FormData()
+    formData.append('file', photo.file)
+    try {
+      await api.post(`/api/v1/reports/${reportId}/images`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    } catch (caught) {
+      failed.push(errorMessage(caught))
+    }
+  }
+  photos.value.forEach((photo) => URL.revokeObjectURL(photo.preview))
+  photos.value = []
+  if (failed.length) {
+    imageWarning.value =
+      `The notice was saved, but ${failed.length} photo(s) could not be uploaded: ${failed[0]}`
+  }
 }
 
 async function submit(): Promise<void> {
@@ -83,6 +140,7 @@ async function submit(): Promise<void> {
       eventLocationDescription: form.eventLocationDescription.trim(),
       occurredAt: localInputToUtc(form.occurredAt),
       privateIdentifiers: form.privateIdentifiers.trim() || null,
+      valuable: kind.value === 'FOUND' ? form.valuable : null,
     }
     const payload =
       kind.value === 'LOST'
@@ -98,6 +156,7 @@ async function submit(): Promise<void> {
       kind.value === 'LOST' ? '/api/v1/reports/lost' : '/api/v1/reports/found',
       payload,
     )
+    await uploadPhotos(data.reportId)
     created.value = data
   } catch (caught) {
     error.value = errorMessage(caught)
@@ -168,6 +227,7 @@ onMounted(async () => {
         <strong>{{ created.publicationStatus.toLowerCase().replace('_', ' ') }}</strong>. The desk
         will review it before it appears on the public ledger.
       </p>
+      <p v-if="imageWarning" class="notice notice-error">{{ imageWarning }}</p>
       <div class="button-row">
         <RouterLink class="button button-primary" :to="{ name: 'my-reports' }">
           Open my reports
@@ -256,9 +316,50 @@ onMounted(async () => {
           </div>
         </section>
 
-        <section v-if="kind === 'FOUND'" class="form-section">
+        <section class="form-section">
           <div class="form-section-heading">
             <span>02</span>
+            <div>
+              <h2>Photos <span class="optional-label">optional</span></h2>
+              <p>
+                A clear photo helps the campus identify the item. Recommended for found items,
+                but never required — do not share a photo when it is unsafe or impractical.
+              </p>
+            </div>
+          </div>
+          <input
+            ref="photoInput"
+            class="sr-only"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            @change="addPhotos"
+          />
+          <div v-if="photos.length" class="image-preview-grid">
+            <figure v-for="(photo, index) in photos" :key="photo.preview">
+              <img :src="photo.preview" alt="Selected item preview" />
+              <button type="button" aria-label="Remove photo" @click="removePhoto(index)">
+                <X :size="15" aria-hidden="true" />
+              </button>
+            </figure>
+          </div>
+          <div class="button-row">
+            <button
+              class="button button-secondary button-compact"
+              type="button"
+              :disabled="photos.length >= 5"
+              @click="photoInput?.click()"
+            >
+              <ImagePlus :size="16" aria-hidden="true" /> Choose photos
+            </button>
+            <span class="muted image-hint">PNG, JPEG, WebP · 5 MiB each · up to 5</span>
+          </div>
+          <ErrorNotice v-if="imageError" :message="imageError" />
+        </section>
+
+        <section v-if="kind === 'FOUND'" class="form-section">
+          <div class="form-section-heading">
+            <span>03</span>
             <div>
               <h2>Where the item is now</h2>
               <p>Tell the desk how the found item is being kept.</p>
@@ -290,11 +391,22 @@ onMounted(async () => {
               </option>
             </select>
           </label>
+          <label class="check-row">
+            <input v-model="form.valuable" type="checkbox" />
+            <span>
+              This may be a valuable item or require special safekeeping.
+              <small>
+                If it is valuable, contact the university police station or designated university
+                staff to confirm the appropriate procedure before depositing it. The exact
+                arrangements may vary; the application does not register the item with the police.
+              </small>
+            </span>
+          </label>
         </section>
 
         <section class="form-section">
           <div class="form-section-heading">
-            <span>{{ kind === 'FOUND' ? '03' : '02' }}</span>
+            <span>{{ kind === 'FOUND' ? '04' : '03' }}</span>
             <div>
               <h2>Private identifiers</h2>
               <p>Optional. Only authorised reviewers can see this field.</p>

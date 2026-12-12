@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 import edu.university.lostfound.auth.AuthApiException;
+import edu.university.lostfound.auth.UserRepository;
 import edu.university.lostfound.reports.ReportPage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,12 +19,15 @@ public class NotificationService {
 
     private final NotificationRepository notifications;
     private final NotificationPushService push;
+    private final UserRepository users;
 
     public NotificationService(
             NotificationRepository notifications,
-            NotificationPushService push) {
+            NotificationPushService push,
+            UserRepository users) {
         this.notifications = notifications;
         this.push = push;
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +79,32 @@ public class NotificationService {
                 null,
                 claimId,
                 null);
+        claimSubmittedToReviewers(claimId, reportTitle);
+    }
+
+    public void claimSubmittedToReviewers(long claimId, String reportTitle) {
+        for (Long reviewerId : users.findAdministratorIds()) {
+            create(
+                    reviewerId,
+                    "CLAIM_SUBMITTED_REVIEW",
+                    "New claim awaiting review",
+                    "A new private claim was submitted for \"" + reportTitle + "\".",
+                    null,
+                    claimId,
+                    null);
+        }
+    }
+
+    public void matchSuggested(long recipientId, long suggestionId, String reportTitle) {
+        create(
+                recipientId,
+                "MATCH_SUGGESTED",
+                "Possible match found",
+                "A possible match was found for your report \"" + reportTitle
+                        + "\". Review the suggestion; it is not proof of ownership.",
+                null,
+                null,
+                suggestionId);
     }
 
     public void claimStatusChanged(

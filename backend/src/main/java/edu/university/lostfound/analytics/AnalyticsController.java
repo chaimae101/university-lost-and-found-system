@@ -27,6 +27,11 @@ public class AnalyticsController {
         return analytics.reportsByCategory();
     }
 
+    @GetMapping("/reports-by-location")
+    public List<LocationReportCountResponse> reportsByLocation() {
+        return analytics.reportsByLocation();
+    }
+
     @GetMapping("/reports-by-status")
     public List<ReportStatusCountResponse> reportsByStatus() {
         return analytics.reportsByStatus();

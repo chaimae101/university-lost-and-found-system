@@ -147,6 +147,7 @@ onMounted(async () => {
         </div>
       </div>
       <aside class="hero-ledger" aria-label="Desk notes">
+        <img class="ledger-illustration" src="../assets/hero-desk.svg" alt="" aria-hidden="true" />
         <div class="ledger-pin" aria-hidden="true" />
         <p class="ledger-kicker">Notice to campus</p>
         <p class="ledger-quote">

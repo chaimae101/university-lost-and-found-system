@@ -179,6 +179,12 @@ erDiagram
         bigint campus_location_id FK
         boolean active
     }
+    STAFF_STORAGE_LOCATIONS {
+        bigint user_id PK, FK
+        bigint storage_location_id PK, FK
+        bigint assigned_by FK
+        datetime assigned_at
+    }
     CUSTODY_EVENTS {
         bigint custody_event_id PK
         bigint found_report_id FK
@@ -331,6 +337,8 @@ erDiagram
     FOUND_REPORT_DETAILS ||--o{ ITEM_STATE_HISTORY : has
     STORAGE_ARRANGEMENTS ||--o{ CUSTODY_EVENTS : describes
     STORAGE_LOCATIONS ||--o{ CUSTODY_EVENTS : locates
+    USERS ||--o{ STAFF_STORAGE_LOCATIONS : assigned
+    STORAGE_LOCATIONS ||--o{ STAFF_STORAGE_LOCATIONS : staffed_by
     CAMPUS_LOCATIONS o|--o{ STORAGE_LOCATIONS : contains
     FOUND_REPORT_DETAILS ||--o{ CUSTODY_EVENTS : custody_history
     USERS ||--o{ CUSTODY_EVENTS : custodian_or_recorder
