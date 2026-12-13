@@ -1,3 +1,7 @@
+<script setup lang="ts">
+const year = new Date().getFullYear()
+</script>
+
 <template>
   <footer class="site-footer">
     <div class="footer-inner">
@@ -5,15 +9,26 @@
         <p class="footer-brand">The Found Desk</p>
         <p class="footer-note">
           A university lost &amp; found desk for reporting, matching, claiming, and collection.
+          Built around privacy, clear ownership checks, and documented handovers.
         </p>
       </div>
       <div class="footer-links">
-        <RouterLink :to="{ name: 'home' }">Browse</RouterLink>
-        <RouterLink :to="{ name: 'report-create' }">Report an item</RouterLink>
+        <RouterLink :to="{ name: 'home' }">Browse the ledger</RouterLink>
+        <RouterLink :to="{ name: 'report-create', query: { kind: 'LOST' } }">Report a lost item</RouterLink>
+        <RouterLink :to="{ name: 'report-create', query: { kind: 'FOUND' } }">Report a found item</RouterLink>
         <RouterLink :to="{ name: 'my-reports' }">My desk</RouterLink>
         <a href="/#how-it-works">How it works</a>
       </div>
-      <p class="footer-meta">Private course project · No public deployment claimed</p>
+      <div class="footer-links">
+        <a href="/#recently-returned">Recently returned</a>
+        <a href="/#private-by-design">Private by design</a>
+        <RouterLink :to="{ name: 'login' }">Sign in</RouterLink>
+        <RouterLink :to="{ name: 'register' }">Create an account</RouterLink>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© {{ year }} The Found Desk</span>
+      <span class="footer-meta">Private course project · No public deployment claimed</span>
     </div>
   </footer>
 </template>

@@ -8,6 +8,7 @@ import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, reportKindLabel } from '../lib/format'
 import { publicImageUrl } from '../lib/images'
+import { itemPhoto } from '../lib/photos'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import type { ClaimDetails, PublicItem } from '../types/api'
@@ -24,6 +25,9 @@ const privateSubmission = ref('')
 const claimError = ref('')
 const claimLoading = ref(false)
 const submittedClaim = ref<ClaimDetails | null>(null)
+const fallbackPhoto = computed(() =>
+  item.value ? itemPhoto(item.value) : null,
+)
 
 const canClaim = computed(() => {
   if (!item.value || !auth.isAuthenticated) return false
@@ -119,6 +123,13 @@ onMounted(fetchItem)
               />
             </a>
           </div>
+          <img
+            v-else-if="fallbackPhoto"
+            class="notice-fallback"
+            :src="fallbackPhoto"
+            alt=""
+            aria-hidden="true"
+          />
           <p class="eyebrow">{{ item.categoryName }}</p>
           <h1>{{ item.title }}</h1>
           <p v-if="item.valuable" class="notice notice-info">

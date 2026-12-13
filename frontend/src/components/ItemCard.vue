@@ -4,15 +4,12 @@ import { CalendarDays, MapPin } from '@lucide/vue'
 import type { PublicItem } from '../types/api'
 import { formatDate, reportKindLabel, truncate } from '../lib/format'
 import { firstImage, publicImageUrl } from '../lib/images'
-import lostFallback from '../assets/item-lost.svg'
-import foundFallback from '../assets/item-found.svg'
+import { itemPhoto } from '../lib/photos'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps<{ item: PublicItem }>()
 const leadImage = computed(() => firstImage(props.item.images))
-const fallbackImage = computed(() =>
-  props.item.reportKind === 'LOST' ? lostFallback : foundFallback,
-)
+const fallbackImage = computed(() => itemPhoto(props.item))
 
 const unavailable = computed(
   () =>
@@ -37,7 +34,7 @@ const unavailable = computed(
         :alt="leadImage.altText || item.title"
         loading="lazy"
       />
-      <img v-else :src="fallbackImage" :alt="''" aria-hidden="true" />
+      <img v-else :src="fallbackImage" :alt="''" aria-hidden="true" loading="lazy" />
       <span v-if="item.valuable" class="valuable-chip">Valuable · special care</span>
     </div>
     <h3 class="item-card-title">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Bell, LogOut, Menu, Plus, Search, ShieldCheck, X } from '@lucide/vue'
+import { Bell, LogOut, Menu, Plus, Search, ShieldCheck, Sparkles, X } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 import { useReferenceStore } from '../stores/reference'
 import { useToastStore } from '../stores/toast'
@@ -22,6 +22,7 @@ let disconnectStream: (() => void) | undefined
 const isAdmin = computed(() => auth.isAdmin)
 const canManage = computed(() => auth.isStaffOrAdmin)
 const signedIn = computed(() => auth.isAuthenticated)
+const initial = computed(() => auth.displayName.trim().slice(0, 1).toUpperCase() || 'F')
 
 async function refreshUnread(): Promise<void> {
   if (!auth.isAuthenticated) {
@@ -67,6 +68,7 @@ watch(
     void refreshUnread()
   },
 )
+
 watch(
   () => auth.isAuthenticated,
   async (signedInNow) => {
@@ -106,13 +108,13 @@ onBeforeUnmount(() => {
 
       <nav class="desktop-nav" aria-label="Primary">
         <RouterLink :to="{ name: 'home' }">
-          <Search :size="16" aria-hidden="true" />
+          <Search :size="15" aria-hidden="true" />
           Browse
         </RouterLink>
         <a href="/#how-it-works">How it works</a>
         <RouterLink v-if="signedIn" :to="{ name: 'my-reports' }">My desk</RouterLink>
         <RouterLink v-if="canManage" :to="{ name: 'admin-moderation' }">
-          <ShieldCheck :size="16" aria-hidden="true" />
+          <ShieldCheck :size="15" aria-hidden="true" />
           {{ isAdmin ? 'Admin' : 'Staff' }}
         </RouterLink>
       </nav>
@@ -124,7 +126,7 @@ onBeforeUnmount(() => {
           :to="{ name: 'notifications' }"
           aria-label="Notifications"
         >
-          <Bell :size="19" aria-hidden="true" />
+          <Bell :size="18" aria-hidden="true" />
           <span v-if="unread > 0" class="notification-count">{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
         <RouterLink
@@ -132,13 +134,13 @@ onBeforeUnmount(() => {
           class="button button-primary button-compact"
           :to="{ name: 'report-create' }"
         >
-          <Plus :size="17" aria-hidden="true" />
+          <Plus :size="16" aria-hidden="true" />
           Report an item
         </RouterLink>
         <template v-if="signedIn">
-          <span class="header-user">{{ auth.displayName }}</span>
+          <span class="header-user" :title="auth.displayName">{{ auth.displayName }}</span>
           <button class="icon-button" type="button" aria-label="Sign out" @click="logout">
-            <LogOut :size="18" aria-hidden="true" />
+            <LogOut :size="17" aria-hidden="true" />
           </button>
         </template>
         <template v-else>
@@ -155,32 +157,35 @@ onBeforeUnmount(() => {
           aria-label="Toggle navigation"
           @click="mobileOpen = !mobileOpen"
         >
-          <X v-if="mobileOpen" :size="22" aria-hidden="true" />
-          <Menu v-else :size="22" aria-hidden="true" />
+          <X v-if="mobileOpen" :size="21" aria-hidden="true" />
+          <Menu v-else :size="21" aria-hidden="true" />
         </button>
       </div>
     </div>
 
-    <nav v-if="mobileOpen" id="mobile-navigation" class="mobile-nav" aria-label="Mobile">
-      <RouterLink :to="{ name: 'home' }" @click="closeMenu">Browse items</RouterLink>
-      <a href="/#how-it-works" @click="closeMenu">How it works</a>
-      <RouterLink v-if="signedIn" :to="{ name: 'my-reports' }" @click="closeMenu">My desk</RouterLink>
-      <RouterLink v-if="signedIn" :to="{ name: 'notifications' }" @click="closeMenu">
-        Notifications <span v-if="unread" class="chip chip-amber">{{ unread }}</span>
-      </RouterLink>
-      <RouterLink v-if="canManage" :to="{ name: 'admin-moderation' }" @click="closeMenu">
-        {{ isAdmin ? 'Admin workspace' : 'Staff workspace' }}
-      </RouterLink>
-      <RouterLink v-if="signedIn" :to="{ name: 'report-create' }" @click="closeMenu">
-        Report an item
-      </RouterLink>
-      <RouterLink v-if="!signedIn" :to="{ name: 'login' }" @click="closeMenu">Sign in</RouterLink>
-      <RouterLink v-if="!signedIn" :to="{ name: 'register' }" @click="closeMenu">
-        Create an account
-      </RouterLink>
-      <button v-if="signedIn" class="mobile-signout" type="button" @click="logout">
-        Sign out
-      </button>
-    </nav>
+    <Transition name="mobile-menu">
+      <nav v-if="mobileOpen" id="mobile-navigation" class="mobile-nav" aria-label="Mobile">
+        <RouterLink :to="{ name: 'home' }" @click="closeMenu">Browse items</RouterLink>
+        <a href="/#how-it-works" @click="closeMenu">How it works</a>
+        <RouterLink v-if="signedIn" :to="{ name: 'my-reports' }" @click="closeMenu">My desk</RouterLink>
+        <RouterLink v-if="signedIn" :to="{ name: 'profile' }" @click="closeMenu">Profile</RouterLink>
+        <RouterLink v-if="signedIn" :to="{ name: 'notifications' }" @click="closeMenu">
+          Notifications <span v-if="unread" class="chip chip-amber">{{ unread }}</span>
+        </RouterLink>
+        <RouterLink v-if="canManage" :to="{ name: 'admin-moderation' }" @click="closeMenu">
+          {{ isAdmin ? 'Admin workspace' : 'Staff workspace' }}
+        </RouterLink>
+        <RouterLink v-if="signedIn" :to="{ name: 'report-create' }" @click="closeMenu">
+          <Sparkles :size="15" aria-hidden="true" /> Report an item
+        </RouterLink>
+        <RouterLink v-if="!signedIn" :to="{ name: 'login' }" @click="closeMenu">Sign in</RouterLink>
+        <RouterLink v-if="!signedIn" :to="{ name: 'register' }" @click="closeMenu">
+          Create an account
+        </RouterLink>
+        <button v-if="signedIn" class="mobile-signout" type="button" @click="logout">
+          Sign out
+        </button>
+      </nav>
+    </Transition>
   </header>
 </template>

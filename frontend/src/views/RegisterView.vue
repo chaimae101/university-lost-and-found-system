@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, ShieldCheck, UserRoundPlus } from '@lucide/vue'
+import { ArrowRight, ShieldCheck, Sparkles, UserRoundPlus } from '@lucide/vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import { errorMessage } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
+import heroCampus from '../assets/photos/hero-campus.webp'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -56,7 +57,7 @@ async function submit(): Promise<void> {
   <div class="auth-view">
     <section class="auth-card">
       <p class="eyebrow">Open a desk account</p>
-      <h1>Join the desk</h1>
+      <h1>Join the<br />Found Desk.</h1>
       <p class="auth-lede">
         One account covers both lost and found notices. A finder and a claimant are activities,
         not separate account types.
@@ -89,13 +90,7 @@ async function submit(): Promise<void> {
           </label>
           <label>
             <span>University ID <span class="optional-label">optional / private</span></span>
-            <input
-              v-model="universityId"
-              type="text"
-              maxlength="64"
-              autocomplete="off"
-              placeholder="Not shown publicly"
-            />
+            <input v-model="universityId" type="text" maxlength="64" autocomplete="off" placeholder="Not shown publicly" />
           </label>
         </div>
         <label>
@@ -105,30 +100,18 @@ async function submit(): Promise<void> {
         <div class="form-grid two">
           <label>
             <span>Password</span>
-            <input
-              v-model="password"
-              type="password"
-              autocomplete="new-password"
-              minlength="12"
-              required
-            />
+            <input v-model="password" type="password" autocomplete="new-password" minlength="12" required />
             <small>At least 12 characters.</small>
           </label>
           <label>
             <span>Confirm password</span>
-            <input
-              v-model="confirmPassword"
-              type="password"
-              autocomplete="new-password"
-              minlength="12"
-              required
-            />
+            <input v-model="confirmPassword" type="password" autocomplete="new-password" minlength="12" required />
           </label>
         </div>
         <ErrorNotice v-if="error" :message="error" />
         <button class="button button-primary button-wide" type="submit" :disabled="loading">
           <UserRoundPlus :size="17" aria-hidden="true" />
-          {{ loading ? 'Creating account…' : 'Create account' }}
+          {{ loading ? 'Creating account…' : 'Create my account' }}
         </button>
       </form>
       <p class="auth-switch">
@@ -138,14 +121,14 @@ async function submit(): Promise<void> {
     </section>
 
     <aside class="auth-aside">
-      <img class="auth-illustration" src="../assets/hero-desk.svg" alt="" aria-hidden="true" />
+      <img class="auth-aside-photo" :src="heroCampus" alt="A university campus building" />
       <p class="eyebrow">Why register?</p>
       <h2>Your notices, claims, and matches in one desk drawer.</h2>
       <ul class="plain-list">
-        <li>Submit lost and found notices and track their moderation status.</li>
-        <li>Receive explainable match suggestions from public report facts.</li>
-        <li>Make private claims with evidence and follow each decision.</li>
-        <li>See collection appointments and desk notifications.</li>
+        <li><Sparkles :size="14" aria-hidden="true" /> Submit lost and found notices and track their moderation status.</li>
+        <li><Sparkles :size="14" aria-hidden="true" /> Receive explainable match suggestions from public report facts.</li>
+        <li><ShieldCheck :size="14" aria-hidden="true" /> Make private claims with evidence and follow each decision.</li>
+        <li><ArrowRight :size="14" aria-hidden="true" /> See collection appointments and desk notifications.</li>
       </ul>
       <RouterLink class="text-link inline-link" :to="{ name: 'home' }">
         Browse the public ledger first

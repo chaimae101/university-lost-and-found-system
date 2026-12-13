@@ -180,6 +180,24 @@ Verified against the real API on `http://localhost:5173`:
     account-administration screens; mobile navigation, stacked filters, and table overflow behave as
     intended.
 
+### 2026 visual redesign verification
+
+The redesign was reviewed against the real API in the browser:
+
+1. Public home at desktop/tablet/phone widths: hero collage, ticker, process cards, live stats,
+   category photography, safety section, returned notices, and final CTA.
+2. Public item detail at 390/834/1200 px: image fallback, status/facts, valuable-item guidance, and
+   private claim panel.
+3. Login and registration split-screen layouts, including the private university-ID explanation.
+4. Student desk with live summary cards and notice thumbnails; report form with progress rail,
+   photo drop zone, and sticky submission panel.
+5. Admin analytics, accounts, moderation, claims, and safekeeping pages at desktop width; navy admin
+   header, metric cards, charts, tables, and drawers.
+6. Mobile admin accounts table shows the horizontal-scroll hint and remains usable.
+7. Console checked on the redesigned public, student, and admin pages; no new page errors beyond the
+   known pre-existing demo match-suggestion conflict documented below.
+8. `npm run build` passes `vue-tsc` and Vite after the redesign.
+
 ## 8. Bug log
 
 | ID | Severity | Description | Resolution | Status |
@@ -191,6 +209,7 @@ Verified against the real API on `http://localhost:5173`:
 | BUG-05 | Low | Test database pollution from manual UI fixtures broke clean-schema assumptions | Reset local schema before final suite; manual verification isolated from regression evidence | Resolved operationally |
 | BUG-06 | Low | Deprecated icon package warning | Switched to `@lucide/vue` | Fixed |
 | BUG-07 | Low | TypeScript 7 conflicted with vue-tsc/Volar peer range | Pinned TypeScript 6.0.3; build passes | Fixed |
+| BUG-08 | Medium | Demo seed has confirmed match suggestions whose lost reports are already recovered; `GET /api/v1/matches` returns `409 MATCH_SUGGESTION_STALE` for that demo dataset | Redesigned matches view shows a calm refresh notice instead of a raw error; a future demo-seed/backend cleanup should deactivate stale suggestions | Open — backend/demo-data follow-up |
 
 Earlier development failures retained for honesty: Spring translated a MySQL CHECK error to
 `UncategorizedSQLException` (assertion corrected); initial auth/import/context errors were fixed before
@@ -201,7 +220,10 @@ isolated Docker network only.
 
 - No automated frontend component/E2E suite; browser journeys are manual.
 - A formal keyboard/screen-reader audit remains; desktop/tablet/mobile layout was spot-checked for the
-  new image, profile, account, reference-data, and analytics screens.
+  redesigned public, student, and admin screens, including the 390/834/1280 comparison.
+- The public homepage uses category photography as an illustrative fallback when a report has no
+  uploaded photo; this is decorative, not evidence of the actual item.
+- The demo match-suggestion conflict in BUG-08 needs a future demo-seed/backend cleanup.
 - No load/performance or 5xx fault-injection suite.
 - Archive/expiry automation, OpenAPI generation, and cloud deployment are not implemented.
 - The simple STOMP broker targets one API instance; horizontal scaling needs a broker relay/sticky
@@ -217,8 +239,10 @@ isolated Docker network only.
 - `docs/PROJECT_TRACKER.md` — milestone evidence, commands, decisions, and known gaps.
 - `docs/api/API_REFERENCE.md` — request/response/status contracts.
 - `docs/DEMO_DATA.md` — opt-in demonstration accounts, loading, and reset instructions.
+- `docs/design/FRONTEND_REDESIGN.md` — 2026 visual direction, design system, new components, and known issues.
+- `docs/PHOTO_CREDITS.md` — Unsplash sources, photographers, and licensing.
 - `frontend/README.md` — SPA setup and verification notes.
-- `docs/testing/screenshots/` — seven committed browser screenshots of the home, private claim drawer, match explanation, admin analytics, account administration, university profile, and the 390/834/1280 responsive comparison (synthetic data only).
+- `docs/testing/screenshots/` — nine committed browser screenshots: four “before” views and five 2026 redesign views (home, browse, student desk, admin analytics, responsive comparison; synthetic data only).
 - Backend reports: `backend/target/surefire-reports/` (generated, not committed).
 - Database contract tests: `database/test_migrations.py`.
 - The remaining final-submission task is a full screenshot sequence for the live demo/rehearsal; the

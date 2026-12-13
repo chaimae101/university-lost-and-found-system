@@ -1,19 +1,36 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Eye, FilePlus2, Pencil, RefreshCw, Undo2, WalletCards } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  ArrowRight,
+  Bell,
+  Eye,
+  FilePlus2,
+  Handshake,
+  PackageCheck,
+  Pencil,
+  RefreshCw,
+  Sparkles,
+  Undo2,
+  WalletCards,
+} from '@lucide/vue'
 import AccountTabs from '../components/AccountTabs.vue'
+import CountUp from '../components/CountUp.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import LoadingBlock from '../components/LoadingBlock.vue'
-import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import ReportImageManager from '../components/ReportImageManager.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, humanize } from '../lib/format'
+import { firstImage, ownerImageUrl } from '../lib/images'
+import { itemPhoto } from '../lib/photos'
+import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import type { OwnedReport, Page } from '../types/api'
+import heroStudents from '../assets/photos/hero-students.webp'
 
+const auth = useAuthStore()
 const toasts = useToastStore()
 const reports = ref<OwnedReport[]>([])
 const selected = ref<OwnedReport | null>(null)
@@ -25,6 +42,37 @@ const status = ref('')
 const page = ref(0)
 const totalPages = ref(0)
 const totalItems = ref(0)
+const summary = ref({ claims: 0, handovers: 0, notifications: 0 })
+
+const firstName = computed(() => auth.displayName.split(' ')[0] || 'there')
+const nextStep = computed(() => {
+  if (summary.value.claims > 0) return 'A private claim is moving through the desk.'
+  if (summary.value.handovers > 0) return 'A collection appointment is on your desk.'
+  if (totalItems.value > 0) return 'Your notices are on the public ledger. Keep an eye on new matches.'
+  return 'Post your first lost or found notice and let the campus help.'
+})
+
+function reportThumb(report: OwnedReport): string {
+  const lead = firstImage(report.images)
+  return lead ? ownerImageUrl(report.reportId, lead.imageId) : itemPhoto(report)
+}
+
+async function fetchSummary(): Promise<void> {
+  try {
+    const [claims, handovers, notifications] = await Promise.all([
+      api.get<{ totalItems: number }>('/api/v1/claims', { params: { size: 1 } }),
+      api.get<{ totalItems: number }>('/api/v1/handovers/mine', { params: { size: 1 } }),
+      api.get<{ unreadCount: number }>('/api/v1/notifications/unread-count'),
+    ])
+    summary.value = {
+      claims: claims.data.totalItems,
+      handovers: handovers.data.totalItems,
+      notifications: notifications.data.unreadCount,
+    }
+  } catch {
+    // The report list is the primary content; summary cards are supplementary.
+  }
+}
 
 async function fetchReports(): Promise<void> {
   loading.value = true
@@ -86,22 +134,77 @@ function changePage(nextPage: number): void {
   void fetchReports()
 }
 
-onMounted(fetchReports)
+onMounted(() => {
+  void fetchReports()
+  void fetchSummary()
+})
 </script>
 
 <template>
   <div class="account-view">
-    <PageHeader
-      eyebrow="My desk"
-      title="My reports"
-      description="Every notice you have posted, its moderation state, and the actions still available to you."
-    >
-      <template #actions>
-        <RouterLink class="button button-primary" :to="{ name: 'report-create' }">
-          <FilePlus2 :size="17" aria-hidden="true" /> New notice
-        </RouterLink>
-      </template>
-    </PageHeader>
+    <section class="desk-hero">
+      <div class="desk-hero-copy">
+        <p class="eyebrow">Your desk</p>
+        <h1>Welcome back,<br />{{ firstName }}.</h1>
+        <p>
+          Everything you have posted, claimed, matched, and collected lives here. Pick up where
+          you left off — or start a new notice for the campus.
+        </p>
+        <div class="button-row">
+          <RouterLink class="button button-primary" :to="{ name: 'report-create', query: { kind: 'LOST' } }">
+            <FilePlus2 :size="16" aria-hidden="true" /> Report a lost item
+          </RouterLink>
+          <RouterLink class="button button-secondary" :to="{ name: 'report-create', query: { kind: 'FOUND' } }">
+            <Sparkles :size="16" aria-hidden="true" /> Report a found item
+          </RouterLink>
+        </div>
+      </div>
+      <div class="desk-hero-art">
+        <img :src="heroStudents" alt="Students studying together on campus" />
+      </div>
+    </section>
+
+    <div class="desk-stat-grid">
+      <RouterLink class="desk-stat-card" :to="{ name: 'my-reports' }">
+        <span>
+          <span class="desk-stat-value"><CountUp :value="totalItems" /></span>
+          <span class="desk-stat-label">My notices</span>
+          <span class="desk-stat-detail">Lost and found reports</span>
+        </span>
+        <FilePlus2 :size="18" aria-hidden="true" />
+      </RouterLink>
+      <RouterLink class="desk-stat-card" :to="{ name: 'my-claims' }">
+        <span>
+          <span class="desk-stat-value"><CountUp :value="summary.claims" /></span>
+          <span class="desk-stat-label">Private claims</span>
+          <span class="desk-stat-detail">Ownership reviews in motion</span>
+        </span>
+        <Handshake :size="18" aria-hidden="true" />
+      </RouterLink>
+      <RouterLink class="desk-stat-card" :to="{ name: 'my-handovers' }">
+        <span>
+          <span class="desk-stat-value"><CountUp :value="summary.handovers" /></span>
+          <span class="desk-stat-label">Collections</span>
+          <span class="desk-stat-detail">Scheduled and completed</span>
+        </span>
+        <PackageCheck :size="18" aria-hidden="true" />
+      </RouterLink>
+      <RouterLink class="desk-stat-card" :to="{ name: 'notifications' }">
+        <span>
+          <span class="desk-stat-value"><CountUp :value="summary.notifications" /></span>
+          <span class="desk-stat-label">Unread updates</span>
+          <span class="desk-stat-detail">From the desk and the campus</span>
+        </span>
+        <Bell :size="18" aria-hidden="true" />
+      </RouterLink>
+    </div>
+
+    <p class="desk-tip">
+      <Bell :size="16" aria-hidden="true" />
+      <span><strong>Next up:</strong> {{ nextStep }}</span>
+      <RouterLink class="text-link" :to="{ name: 'notifications' }">Open notifications <ArrowRight :size="13" aria-hidden="true" /></RouterLink>
+    </p>
+
     <AccountTabs />
 
     <div class="toolbar">
@@ -138,6 +241,9 @@ onMounted(fetchReports)
     <template v-else>
       <div v-if="reports.length" class="ledger-list">
         <article v-for="report in reports" :key="report.reportId" class="ledger-row">
+          <div class="ledger-row-thumb">
+            <img :src="reportThumb(report)" alt="" aria-hidden="true" loading="lazy" />
+          </div>
           <div class="ledger-row-main">
             <div class="ledger-row-topline">
               <span class="kind-stamp" :class="`kind-${report.reportKind.toLowerCase()}`">

@@ -37,13 +37,13 @@ const loading = ref(true)
 const error = ref('')
 const activityDays = ref(30)
 
-const gridColor = 'rgba(120, 104, 76, 0.14)'
-const textColor = '#4d554e'
-const forest = '#244c3a'
-const forestSoft = 'rgba(36, 76, 58, 0.22)'
-const amber = '#c9822f'
-const amberSoft = 'rgba(201, 130, 47, 0.2)'
-const rust = '#a64735'
+const gridColor = 'rgba(17, 25, 54, 0.1)'
+const textColor = '#3d4664'
+const forest = '#2457e6'
+const forestSoft = 'rgba(36, 87, 230, 0.18)'
+const amber = '#ff6b4a'
+const amberSoft = 'rgba(255, 107, 74, 0.18)'
+const rust = '#8b5cf6'
 
 const chartOptions: ChartOptions = {
   plugins: {
@@ -66,6 +66,7 @@ const chartOptions: ChartOptions = {
 
 const doughnutOptions: ChartOptions<any> = {
   cutout: '62%',
+  font: { family: "'DM Sans', sans-serif" },
   plugins: {
     legend: {
       position: 'bottom',
@@ -150,7 +151,7 @@ const claimChart = computed<ChartData>(() => ({
     {
       label: 'Claims',
       data: claimStatuses.value.map((entry) => entry.count),
-      backgroundColor: ['#2f6b4f', '#c9822f', '#b97825', '#3f6b8a', '#a64735', '#8a8a7f'],
+      backgroundColor: ['#087f5b', '#ff6b4a', '#2457e6', '#8b5cf6', '#c9f36b', '#cbb8ff'],
       borderWidth: 0,
     },
   ],
@@ -162,7 +163,7 @@ const handoverChart = computed<ChartData>(() => ({
     {
       label: 'Handovers',
       data: handoverOutcomes.value.map((entry) => entry.count),
-      backgroundColor: [forest, '#8a8a7f', '#2f6b4f'],
+      backgroundColor: [forest, '#cbb8ff', '#087f5b'],
       borderRadius: 4,
     },
   ],

@@ -23,10 +23,12 @@ const page = ref(0)
 const totalPages = ref(0)
 const totalItems = ref(0)
 const detailLoading = ref(false)
+const staleMatches = ref(false)
 
 async function fetchMatches(): Promise<void> {
   loading.value = true
   error.value = ''
+  staleMatches.value = false
   try {
     const params: Record<string, string | number> = { page: page.value, size: 10 }
     if (strength.value) params.strength = strength.value
@@ -35,7 +37,15 @@ async function fetchMatches(): Promise<void> {
     totalPages.value = data.totalPages
     totalItems.value = data.totalItems
   } catch (caught) {
-    error.value = errorMessage(caught)
+    const message = errorMessage(caught)
+    if (message.toLowerCase().includes('no longer current')) {
+      staleMatches.value = true
+      matches.value = []
+      totalPages.value = 0
+      totalItems.value = 0
+    } else {
+      error.value = message
+    }
   } finally {
     loading.value = false
   }
@@ -92,6 +102,11 @@ onMounted(fetchMatches)
     </div>
 
     <ErrorNotice v-if="error" :message="error" />
+    <p v-if="staleMatches" class="notice notice-info">
+      <Sparkles :size="18" aria-hidden="true" />
+      The desk is refreshing a few older suggestions. Current suggestions will reappear as the
+      public reports change.
+    </p>
     <LoadingBlock v-if="loading" />
     <template v-else>
       <div v-if="matches.length" class="match-list">

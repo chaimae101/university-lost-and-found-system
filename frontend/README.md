@@ -1,8 +1,15 @@
 # The Found Desk — Vue frontend
 
 Vue 3 + TypeScript + Vite single-page application for the University Lost and Found Management
-System. The visual direction is “The Found Desk”: warm paper surfaces, deep forest ink, one amber
-accent, editorial typography, and restrained motion.
+System. The 2026 visual identity is a colourful university editorial platform: deep navy, cobalt,
+warm cream, coral, lime, and lavender; Bricolage Grotesque display type; locally stored documentary
+photography; collage compositions; sticker-like labels; and restrained, reduced-motion-aware
+animation.
+
+The design system lives in `src/redesign.css`, loaded after the legacy structural stylesheet. It
+keeps the existing component classes and API integration while replacing the visual language. The
+redesign report is at [`../docs/design/FRONTEND_REDESIGN.md`](../docs/design/FRONTEND_REDESIGN.md)
+and photo credits/licensing are at [`../docs/PHOTO_CREDITS.md`](../docs/PHOTO_CREDITS.md).
 
 ## Run locally
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, KeyRound } from '@lucide/vue'
+import { ArrowRight, KeyRound, ShieldCheck, Sparkles } from '@lucide/vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import { errorMessage } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
+import heroLibrary from '../assets/photos/hero-library.webp'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -42,9 +43,10 @@ async function submit(): Promise<void> {
   <div class="auth-view">
     <section class="auth-card">
       <p class="eyebrow">Return to the desk</p>
-      <h1>Sign in</h1>
+      <h1>Good to see<br />you again.</h1>
       <p class="auth-lede">
         Pick up your reports, private claims, match suggestions, and collection appointments.
+        Everything is waiting where you left it.
       </p>
       <form class="stack-form" @submit.prevent="submit">
         <label>
@@ -58,7 +60,7 @@ async function submit(): Promise<void> {
         <ErrorNotice v-if="error" :message="error" />
         <button class="button button-primary button-wide" type="submit" :disabled="loading">
           <KeyRound :size="17" aria-hidden="true" />
-          {{ loading ? 'Signing in…' : 'Sign in' }}
+          {{ loading ? 'Signing in…' : 'Sign in to my desk' }}
         </button>
       </form>
       <p class="auth-switch">
@@ -68,13 +70,18 @@ async function submit(): Promise<void> {
     </section>
 
     <aside class="auth-aside">
-      <img class="auth-illustration" src="../assets/hero-desk.svg" alt="" aria-hidden="true" />
+      <img class="auth-aside-photo" :src="heroLibrary" alt="University students working together in a library" />
       <p class="eyebrow">A quieter way to recover</p>
       <h2>Private claims.<br />Explainable matches.<br />Documented handovers.</h2>
       <p>
         The Found Desk keeps public notices and private ownership evidence separate, so the
         campus can search freely without exposing what should stay confidential.
       </p>
+      <ul class="plain-list">
+        <li><ShieldCheck :size="14" aria-hidden="true" /> Private ownership evidence</li>
+        <li><Sparkles :size="14" aria-hidden="true" /> Match suggestions with reasons</li>
+        <li><ArrowRight :size="14" aria-hidden="true" /> Collection recorded in person</li>
+      </ul>
       <RouterLink class="text-link inline-link" :to="{ name: 'home' }">
         Continue browsing without signing in
         <ArrowRight :size="15" aria-hidden="true" />

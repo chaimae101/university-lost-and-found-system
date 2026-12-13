@@ -189,7 +189,7 @@ Administrator analytics are read-only SQL aggregates over the operational tables
 
 ## Implemented frontend
 
-The `frontend/` directory contains the Vue 3 + TypeScript + Vite single-page application. It uses the “Found Desk” visual system: warm paper surfaces, deep forest ink, an amber accent, editorial typography, and responsive layouts. Authentication uses the backend’s HttpOnly JWT cookie; Axios supplies the root-scoped CSRF cookie on state-changing requests.
+The `frontend/` directory contains the Vue 3 + TypeScript + Vite single-page application. Its 2026 visual identity is a colourful university editorial platform: deep navy, cobalt, cream, coral, lime, and lavender; Bricolage Grotesque display type; locally stored documentary photography; collage compositions; sticker-like labels; and restrained motion. Authentication uses the backend's HttpOnly JWT cookie; Axios supplies the root-scoped CSRF cookie on state-changing requests. See the [frontend redesign report](docs/design/FRONTEND_REDESIGN.md) and [photography credits](docs/PHOTO_CREDITS.md).
 
 | Area | Routes |
 |---|---|
@@ -232,6 +232,8 @@ The original course materials and approved design decisions are tracked in [`doc
 - [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state machines, matching/security/notification design, six wireframes.
 - [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts and the authenticated STOMP endpoint.
 - [Test report](docs/testing/TEST_REPORT.md) — strategy, 42 functional cases, 59/59 results, bug log, coverage gaps.
+- [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette, new components, photography, and known issues.
+- [Photography credits](docs/PHOTO_CREDITS.md) — Unsplash sources and licensing.
 - [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
 
 ## Repository layout
@@ -323,6 +325,6 @@ The secret and chosen password are operator-provided for each installation; neit
 
 - Requirements and revised database/DFD proposal reviewed and approved.
 - Flyway migrations V1–V9 were freshly applied and verified on MySQL 8.4. All 16 migration/design checks pass, and the full Maven suite passes 59/59 (39 integration, 11 unit, 9 database foundation). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
-- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission with photo previews and moderation, public browse with real image thumbnails and fallback illustrations, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, profile affiliation fields, staff/administrator route separation, analytics charts with recovery and location metrics, audit filters, responsive 390/834/1280 layouts, and a live WebSocket notification toast. A [seven-image screenshot pack](docs/testing/screenshots/) is committed; an automated frontend unit/E2E suite is not included yet.
+- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission with photo previews and moderation, public browse with real image thumbnails and fallback illustrations, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, profile affiliation fields, staff/administrator route separation, analytics charts with recovery and location metrics, audit filters, responsive 390/834/1280 layouts, and a live WebSocket notification toast. A [nine-image screenshot pack](docs/testing/screenshots/) with before/after redesign evidence is committed; the visual redesign is documented in [docs/design/FRONTEND_REDESIGN.md](docs/design/FRONTEND_REDESIGN.md). An automated frontend unit/E2E suite is not included yet.
 - Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, university affiliation verification, staff account management, report CRUD/search/moderation, report images, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.

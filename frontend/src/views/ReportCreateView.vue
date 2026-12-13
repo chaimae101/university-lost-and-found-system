@@ -8,6 +8,7 @@ import { api, errorMessage } from '../lib/api'
 import { localInputToUtc } from '../lib/format'
 import { useReferenceStore } from '../stores/reference'
 import type { OwnedReport } from '../types/api'
+import libraryShelves from '../assets/photos/library-shelves.webp'
 
 const route = useRoute()
 const router = useRouter()
@@ -218,6 +219,12 @@ onMounted(async () => {
       </button>
     </div>
 
+    <div class="form-progress" aria-label="Notice progress">
+      <span class="active"><b>01</b> Public facts</span>
+      <span><b>02</b> Photos &amp; safekeeping</span>
+      <span><b>03</b> Private details &amp; review</span>
+    </div>
+
     <section v-if="created" class="panel success-panel">
       <CheckCircle2 :size="34" aria-hidden="true" />
       <p class="eyebrow">Notice submitted</p>
@@ -343,7 +350,11 @@ onMounted(async () => {
               </button>
             </figure>
           </div>
-          <div class="button-row">
+          <div class="photo-dropzone">
+            <div>
+              <strong>Show the campus what to look for.</strong>
+              <p class="muted">A clear, well-lit photo makes matching and identification much easier.</p>
+            </div>
             <button
               class="button button-secondary button-compact"
               type="button"
@@ -427,6 +438,7 @@ onMounted(async () => {
 
       <aside class="notice-form-side">
         <section class="panel quiet-panel sticky-panel">
+          <img class="form-aside-photo" :src="libraryShelves" alt="Library shelves" loading="lazy" />
           <p class="eyebrow">Before you submit</p>
           <ul class="plain-list">
             <li>Public notices never include private identifiers or evidence.</li>
