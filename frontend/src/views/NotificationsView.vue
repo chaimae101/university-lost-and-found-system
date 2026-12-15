@@ -75,10 +75,29 @@ async function markAllRead(): Promise<void> {
 }
 
 function targetLink(notification: NotificationItem): RouteLocationRaw {
-  if (notification.claimId) return { name: 'my-claims' }
-  if (notification.suggestionId) return { name: 'my-matches' }
-  if (notification.reportId) return { name: 'my-reports' }
-  return { name: 'my-reports' }
+  const eventType = notification.eventType
+  if (notification.suggestionId && eventType.startsWith('MATCH_')) {
+    return { name: 'my-matches', query: { suggestion: String(notification.suggestionId) } }
+  }
+  if (eventType === 'CLAIM_SUBMITTED_REVIEW' && notification.claimId) {
+    return { name: 'admin-claims', query: { claim: String(notification.claimId) } }
+  }
+  if (eventType.startsWith('CLAIM_') && notification.claimId) {
+    return { name: 'my-claims', query: { claim: String(notification.claimId) } }
+  }
+  if (eventType.startsWith('HANDOVER_') && notification.reportId) {
+    return { name: 'item-detail', params: { id: notification.reportId } }
+  }
+  if (notification.reportId) {
+    return { name: 'my-reports', query: { report: String(notification.reportId) } }
+  }
+  if (notification.suggestionId) {
+    return { name: 'my-matches', query: { suggestion: String(notification.suggestionId) } }
+  }
+  if (notification.claimId) {
+    return { name: 'my-claims', query: { claim: String(notification.claimId) } }
+  }
+  return { name: 'notifications' }
 }
 
 function handleLiveNotification(): void {
