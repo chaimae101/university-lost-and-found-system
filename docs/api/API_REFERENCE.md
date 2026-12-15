@@ -240,7 +240,11 @@ Admin + CSRF.
 ```
 
 Valid transitions: `SUBMITTED`→`IN_REVIEW|PUBLISHED|REJECTED`; `IN_REVIEW`→`SUBMITTED|PUBLISHED|REJECTED`;
-`PUBLISHED`→`EXPIRED|ARCHIVED`. **204**. Errors: `409 INVALID_REPORT_TRANSITION`.
+`PUBLISHED`→`EXPIRED|ARCHIVED`. `STAFF` or `ADMIN` + CSRF. A rejection requires a non-blank
+reason; the decision is persisted with actor/reason in status history, audited, and notified to the
+reporter. **204**. Errors: `400 MODERATION_REASON_REQUIRED`,
+`409 INVALID_REPORT_TRANSITION|REPORT_HAS_ACTIVE_CLAIM|ITEM_STATE_LOCKED`. Found reports with active
+claims or reserved/returned items cannot be archived or expired.
 
 ## 5. Claims and evidence
 
@@ -318,7 +322,8 @@ threshold are persisted and notified.
 
 ### GET `/matches/{suggestionId}`
 
-Report owner. **200** `UserMatchResponse`; foreign/dismissed → `404`.
+Report owner. **200** `UserMatchResponse`; foreign/dismissed/unknown → `404`; a no-longer-eligible
+current snapshot returns `409 MATCH_SUGGESTION_STALE`.
 
 ### POST `/matches/{suggestionId}/dismiss`
 
