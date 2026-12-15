@@ -98,37 +98,65 @@ public class NotificationRepository {
                 recipientId);
     }
 
-    public long create(
+    public CreatedNotification createOnce(
             long recipientId,
             String eventType,
             String title,
             String body,
             Long reportId,
             Long claimId,
-            Long suggestionId) {
+            Long suggestionId,
+            String dedupeKey) {
+        Optional<Long> existing = findIdByDedupeKey(recipientId, dedupeKey);
+        if (existing.isPresent()) {
+            return new CreatedNotification(existing.get(), false);
+        }
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement statement = connection.prepareStatement(
-                    """
-                    INSERT INTO notifications
-                        (recipient_id, event_type, title, body, report_id, claim_id, suggestion_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    Statement.RETURN_GENERATED_KEYS);
-            statement.setLong(1, recipientId);
-            statement.setString(2, eventType);
-            statement.setString(3, title);
-            statement.setString(4, body);
-            setNullableLong(statement, 5, reportId);
-            setNullableLong(statement, 6, claimId);
-            setNullableLong(statement, 7, suggestionId);
-            return statement;
-        }, keyHolder);
+        try {
+            jdbc.update(connection -> {
+                PreparedStatement statement = connection.prepareStatement(
+                        """
+                        INSERT INTO notifications
+                            (recipient_id, event_type, title, body, report_id, claim_id,
+                             suggestion_id, dedupe_key)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        Statement.RETURN_GENERATED_KEYS);
+                statement.setLong(1, recipientId);
+                statement.setString(2, eventType);
+                statement.setString(3, title);
+                statement.setString(4, body);
+                setNullableLong(statement, 5, reportId);
+                setNullableLong(statement, 6, claimId);
+                setNullableLong(statement, 7, suggestionId);
+                statement.setString(8, dedupeKey);
+                return statement;
+            }, keyHolder);
+        } catch (org.springframework.dao.DuplicateKeyException concurrentInsert) {
+            Optional<Long> winner = findIdByDedupeKey(recipientId, dedupeKey);
+            if (winner.isPresent()) {
+                return new CreatedNotification(winner.get(), false);
+            }
+            throw concurrentInsert;
+        }
         Number key = keyHolder.getKey();
         if (key == null) {
             throw new IllegalStateException("The database did not return a notification identifier.");
         }
-        return key.longValue();
+        return new CreatedNotification(key.longValue(), true);
+    }
+
+    private Optional<Long> findIdByDedupeKey(long recipientId, String dedupeKey) {
+        return jdbc.query(
+                        """
+                        SELECT notification_id FROM notifications
+                        WHERE recipient_id = ? AND dedupe_key = ?
+                        """,
+                        (resultSet, rowNumber) -> resultSet.getLong("notification_id"),
+                        recipientId,
+                        dedupeKey)
+                .stream()
+                .findFirst();
     }
 
     private void setNullableLong(PreparedStatement statement, int index, Long value)
@@ -160,5 +188,8 @@ public class NotificationRepository {
 
     private LocalDateTime localDateTime(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toLocalDateTime();
+    }
+
+    public record CreatedNotification(long notificationId, boolean created) {
     }
 }

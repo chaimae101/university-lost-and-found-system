@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +32,14 @@ public class AdminMatchingSettingsController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody MatchingSettingsRequest request) {
         return matching.updateSettings(userId(jwt), request);
+    }
+
+    @PostMapping("/reconcile")
+    public MatchReconcileResponse reconcile() {
+        int reportsRecomputed = matching.reconcileAll();
+        return new MatchReconcileResponse(
+                reportsRecomputed,
+                matching.getSettings().algorithmVersion());
     }
 
     private long userId(Jwt jwt) {

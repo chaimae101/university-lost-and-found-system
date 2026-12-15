@@ -53,7 +53,7 @@ public class MatchingService {
             MatchingReport lost = "LOST".equals(source.reportKind()) ? source : candidate;
             MatchingReport found = "FOUND".equals(source.reportKind()) ? source : candidate;
             RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, settings.weights());
-            if (score.score().signum() <= 0) {
+            if (score.score().compareTo(settings.minimumScore()) < 0) {
                 continue;
             }
             MatchingRepository.Activation activation = matches.activateOrCreate(
@@ -69,6 +69,32 @@ public class MatchingService {
         }
     }
 
+    @Transactional
+    public int reconcileAll() {
+        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
+        return reconcile(settings);
+    }
+
+    @Transactional
+    public boolean reconcileIfNeeded() {
+        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
+        String reconciledVersion = matches.findSetting("matching.reconciled_version").orElse("");
+        if (settings.algorithmVersion().equals(reconciledVersion)) {
+            return false;
+        }
+        reconcile(settings);
+        return true;
+    }
+
+    private int reconcile(MatchingRepository.MatchingSettingsRow settings) {
+        List<Long> reportIds = matches.findRecomputableReportIds();
+        for (Long reportId : reportIds) {
+            recomputeForReport(reportId);
+        }
+        matches.updateSetting("matching.reconciled_version", settings.algorithmVersion());
+        return reportIds.size();
+    }
+
     @Transactional(readOnly = true)
     public ReportPage<UserMatchResponse> listForUser(long userId, String strength, int page, int size) {
         validatePage(page, size);
@@ -76,11 +102,13 @@ public class MatchingService {
         MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
         long total = matches.countForUser(
                 userId,
+                settings.algorithmVersion(),
                 settings.minimumScore(),
                 settings.strongScore(),
                 normalizedStrength);
         List<UserMatchResponse> content = matches.listForUser(
                         userId,
+                        settings.algorithmVersion(),
                         settings.minimumScore(),
                         settings.strongScore(),
                         normalizedStrength,
@@ -138,11 +166,13 @@ public class MatchingService {
         MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
         long total = matches.countForAdmin(
                 status,
+                settings.algorithmVersion(),
                 settings.minimumScore(),
                 settings.strongScore(),
                 normalizedStrength);
         List<AdminMatchSummaryResponse> content = matches.listForAdmin(
                         status,
+                        settings.algorithmVersion(),
                         settings.minimumScore(),
                         settings.strongScore(),
                         normalizedStrength,
@@ -326,7 +356,11 @@ public class MatchingService {
         weights.put("CHARACTERISTICS", settings.characteristicsWeight());
         weights.put("DATE", settings.dateWeight());
         weights.put("LOCATION", settings.locationWeight());
-        return new MatchingSettingsResponse(settings.minimumScore(), settings.strongScore(), Map.copyOf(weights));
+        return new MatchingSettingsResponse(
+                settings.minimumScore(),
+                settings.strongScore(),
+                Map.copyOf(weights),
+                settings.algorithmVersion());
     }
 
     private String explanation(String code) {
@@ -393,8 +427,7 @@ public class MatchingService {
         if (!suggestion.currentSnapshot()
                 || suggestion.score().compareTo(minimumScore) < 0
                 || !eligible(lost)
-                || !eligible(found)
-                || !sourceFingerprint(lost, found).equals(suggestion.sourceFingerprint())) {
+                || !eligible(found)) {
             throw conflict("MATCH_SUGGESTION_STALE", "This match is no longer current or eligible.");
         }
     }

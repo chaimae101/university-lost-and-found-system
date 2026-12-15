@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
-import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.matches.MatchingRecomputeScheduler;
 import edu.university.lostfound.notifications.NotificationService;
 import edu.university.lostfound.reports.ReportPage;
 import org.springframework.dao.DuplicateKeyException;
@@ -36,17 +36,17 @@ public class ClaimService {
 
     private final ClaimRepository claims;
     private final ClaimEvidenceStorage evidenceStorage;
-    private final MatchingService matching;
+    private final MatchingRecomputeScheduler matchingRecompute;
     private final NotificationService notifications;
 
     public ClaimService(
             ClaimRepository claims,
             ClaimEvidenceStorage evidenceStorage,
-            MatchingService matching,
+            MatchingRecomputeScheduler matchingRecompute,
             NotificationService notifications) {
         this.claims = claims;
         this.evidenceStorage = evidenceStorage;
-        this.matching = matching;
+        this.matchingRecompute = matchingRecompute;
         this.notifications = notifications;
     }
 
@@ -212,7 +212,7 @@ public class ClaimService {
                     "RESERVED_FOR_COLLECTION",
                     reviewerId,
                     "Claim approved");
-            matching.recomputeForReport(state.foundReportId());
+            matchingRecompute.recomputeAfterCommit(state.foundReportId());
         }
         claims.audit(reviewerId, "CLAIM_REVIEWED", claimId, "Claim status changed to " + target);
         ClaimDetailsResponse updated = details(claimId);

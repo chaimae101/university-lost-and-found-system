@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
-import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.matches.MatchingRecomputeScheduler;
 import edu.university.lostfound.notifications.NotificationService;
 import edu.university.lostfound.reports.ReportPage;
 import edu.university.lostfound.safekeeping.CustodyEventResponse;
@@ -23,17 +23,17 @@ public class HandoverService {
     private static final Set<String> OUTCOMES = Set.of("SCHEDULED", "CANCELLED", "COMPLETED");
     private final HandoverRepository handovers;
     private final SafekeepingRepository safekeeping;
-    private final MatchingService matching;
+    private final MatchingRecomputeScheduler matchingRecompute;
     private final NotificationService notifications;
 
     public HandoverService(
             HandoverRepository handovers,
             SafekeepingRepository safekeeping,
-            MatchingService matching,
+            MatchingRecomputeScheduler matchingRecompute,
             NotificationService notifications) {
         this.handovers = handovers;
         this.safekeeping = safekeeping;
-        this.matching = matching;
+        this.matchingRecompute = matchingRecompute;
         this.notifications = notifications;
     }
 
@@ -82,6 +82,7 @@ public class HandoverService {
         handovers.audit(administratorId, "HANDOVER_SCHEDULED", handoverId, "Collection handover scheduled");
         notifications.handoverScheduled(
                 claim.claimantId(),
+                handoverId,
                 claim.foundReportId(),
                 claim.reportTitle(),
                 scheduledAt);
@@ -106,6 +107,7 @@ public class HandoverService {
         handovers.audit(administratorId, "HANDOVER_CANCELLED", handoverId, "Scheduled collection cancelled");
         notifications.handoverCancelled(
                 state.claimantId(),
+                handoverId,
                 state.foundReportId(),
                 state.reportTitle(),
                 reason);
@@ -184,9 +186,10 @@ public class HandoverService {
         handovers.audit(administratorId, "HANDOVER_COMPLETED", handoverId, "Physical collection confirmed");
         notifications.handoverCompleted(
                 state.claimantId(),
+                handoverId,
                 state.foundReportId(),
                 state.reportTitle());
-        matching.recomputeForReport(state.foundReportId());
+        matchingRecompute.recomputeAfterCommit(state.foundReportId());
         return details(handoverId);
     }
 

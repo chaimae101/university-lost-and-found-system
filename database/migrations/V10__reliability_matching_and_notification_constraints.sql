@@ -20,9 +20,9 @@ ON DUPLICATE KEY UPDATE setting_key = setting_key;
 UPDATE system_settings SET setting_value = 'rules-v2'
 WHERE setting_key = 'matching.algorithm_version';
 
-UPDATE system_settings SET setting_value = '25'
+UPDATE system_settings SET setting_value = '30'
 WHERE setting_key = 'matching.weight.category';
-UPDATE system_settings SET setting_value = '25'
+UPDATE system_settings SET setting_value = '20'
 WHERE setting_key = 'matching.weight.name';
 UPDATE system_settings SET setting_value = '20'
 WHERE setting_key = 'matching.weight.description';

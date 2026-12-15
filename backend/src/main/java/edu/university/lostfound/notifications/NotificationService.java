@@ -1,7 +1,11 @@
 package edu.university.lostfound.notifications;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
 
 import edu.university.lostfound.auth.AuthApiException;
 import edu.university.lostfound.auth.UserRepository;
@@ -78,7 +82,8 @@ public class NotificationService {
                 "Your claim for \"" + reportTitle + "\" is pending review.",
                 null,
                 claimId,
-                null);
+                null,
+                "claim-submitted:" + claimId);
         claimSubmittedToReviewers(claimId, reportTitle);
     }
 
@@ -91,7 +96,8 @@ public class NotificationService {
                     "A new private claim was submitted for \"" + reportTitle + "\".",
                     null,
                     claimId,
-                    null);
+                    null,
+                    "claim-review:" + claimId);
         }
     }
 
@@ -104,7 +110,8 @@ public class NotificationService {
                         + "\". Review the suggestion; it is not proof of ownership.",
                 null,
                 null,
-                suggestionId);
+                suggestionId,
+                "match-suggested:" + suggestionId);
     }
 
     public void claimStatusChanged(
@@ -125,7 +132,15 @@ public class NotificationService {
         if (reason != null && !reason.isBlank()) {
             body += " Reason: " + reason;
         }
-        create(claimantId, "CLAIM_STATUS_CHANGED", claimTitle(status), body, null, claimId, null);
+        create(
+                claimantId,
+                "CLAIM_STATUS_CHANGED",
+                claimTitle(status),
+                body,
+                null,
+                claimId,
+                null,
+                "claim-status:" + claimId + ":" + status + ":" + shortHash(reason));
     }
 
     public void reportModerated(
@@ -153,11 +168,13 @@ public class NotificationService {
                 body,
                 reportId,
                 null,
-                null);
+                null,
+                "report-moderated:" + reportId + ":" + status + ":" + shortHash(reason));
     }
 
     public void handoverScheduled(
             long claimantId,
+            long handoverId,
             long reportId,
             String reportTitle,
             LocalDateTime scheduledAt) {
@@ -169,11 +186,13 @@ public class NotificationService {
                         + HANDOVER_TIME.format(scheduledAt) + ".",
                 reportId,
                 null,
-                null);
+                null,
+                "handover-scheduled:" + handoverId);
     }
 
     public void handoverCancelled(
             long claimantId,
+            long handoverId,
             long reportId,
             String reportTitle,
             String reason) {
@@ -189,10 +208,15 @@ public class NotificationService {
                 body,
                 reportId,
                 null,
-                null);
+                null,
+                "handover-cancelled:" + handoverId);
     }
 
-    public void handoverCompleted(long claimantId, long reportId, String reportTitle) {
+    public void handoverCompleted(
+            long claimantId,
+            long handoverId,
+            long reportId,
+            String reportTitle) {
         create(
                 claimantId,
                 "HANDOVER_COMPLETED",
@@ -201,7 +225,8 @@ public class NotificationService {
                         + "\" was confirmed. The item is now recorded as returned.",
                 reportId,
                 null,
-                null);
+                null,
+                "handover-completed:" + handoverId);
     }
 
     public void matchConfirmed(long recipientId, long suggestionId, String reportTitle) {
@@ -213,7 +238,8 @@ public class NotificationService {
                         + reportTitle + "\". Open the suggestion to review the details.",
                 null,
                 null,
-                suggestionId);
+                suggestionId,
+                "match-confirmed:" + suggestionId);
     }
 
     private void create(
@@ -223,17 +249,31 @@ public class NotificationService {
             String body,
             Long reportId,
             Long claimId,
-            Long suggestionId) {
-        long notificationId = notifications.create(
+            Long suggestionId,
+            String dedupeKey) {
+        NotificationRepository.CreatedNotification created = notifications.createOnce(
                 recipientId,
                 eventType,
                 truncate(title, 160),
                 truncate(body, MAX_BODY_LENGTH),
                 reportId,
                 claimId,
-                suggestionId);
-        notifications.findForUser(notificationId, recipientId)
-                .ifPresent(created -> push.publishAfterCommit(recipientId, created));
+                suggestionId,
+                dedupeKey);
+        if (created.created()) {
+            notifications.findForUser(created.notificationId(), recipientId)
+                    .ifPresent(row -> push.publishAfterCommit(recipientId, row));
+        }
+    }
+
+    private String shortHash(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest((value == null ? "" : value.strip()).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes).substring(0, 12);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is required by the Java runtime.", exception);
+        }
     }
 
     private String claimTitle(String status) {

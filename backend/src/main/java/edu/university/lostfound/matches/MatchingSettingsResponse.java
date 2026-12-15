@@ -6,5 +6,6 @@ import java.util.Map;
 public record MatchingSettingsResponse(
         BigDecimal minimumScore,
         BigDecimal strongScore,
-        Map<String, BigDecimal> weights) {
+        Map<String, BigDecimal> weights,
+        String algorithmVersion) {
 }

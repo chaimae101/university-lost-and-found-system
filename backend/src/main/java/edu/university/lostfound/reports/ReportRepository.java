@@ -29,6 +29,9 @@ public class ReportRepository {
             LEFT JOIN found_report_details f ON f.report_id = r.report_id
             """;
 
+    private static final java.util.Set<String> SEARCH_STOP_WORDS = java.util.Set.of(
+            "a", "an", "and", "at", "for", "from", "in", "of", "on", "or", "the", "to", "with");
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
 
@@ -410,13 +413,10 @@ public class ReportRepository {
                         ? null
                         : "%" + filter.locationKeyword() + "%")
                 .addValue("from", filter.from())
-                .addValue("to", filter.to())
-                .addValue("keyword", filter.keyword())
-                .addValue("keywordLike", filter.keyword() == null
-                        ? null
-                        : "%" + filter.keyword() + "%");
-        String filters = """
+                .addValue("to", filter.to());
+        StringBuilder filters = new StringBuilder("""
                 WHERE r.publication_status = 'PUBLISHED'
+                  AND (r.expires_at IS NULL OR r.expires_at > CURRENT_TIMESTAMP(6))
                   AND (r.report_kind <> 'LOST' OR l.recovery_status = 'OPEN')
                   AND (:kind IS NULL OR r.report_kind = :kind)
                   AND (:categoryId IS NULL OR r.category_id = :categoryId)
@@ -424,15 +424,9 @@ public class ReportRepository {
                   AND (:locationKeyword IS NULL OR r.event_location_description LIKE :locationKeyword)
                   AND (:from IS NULL OR r.occurred_at >= :from)
                   AND (:to IS NULL OR r.occurred_at <= :to)
-                  AND (
-                      :keyword IS NULL
-                      OR MATCH(r.title, r.public_description, r.event_location_description)
-                           AGAINST (:keyword IN NATURAL LANGUAGE MODE)
-                      OR r.title LIKE :keywordLike
-                      OR r.public_description LIKE :keywordLike
-                      OR r.event_location_description LIKE :keywordLike
-                  )
-                """;
+                """);
+        appendKeywordFilters(filters, parameters, filter.keyword());
+
         Long total = namedJdbc.queryForObject(
                 """
                 SELECT COUNT(*)
@@ -473,11 +467,68 @@ public class ReportRepository {
         return new ReportPage<>(items, filter.page(), filter.size(), totalItems, totalPages);
     }
 
+    private void appendKeywordFilters(
+            StringBuilder filters,
+            MapSqlParameterSource parameters,
+            String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return;
+        }
+        String normalized = keyword.toLowerCase(java.util.Locale.ROOT);
+        List<String> tokens = new ArrayList<>();
+        for (String token : normalized.split("[^\\p{L}\\p{N}]+")) {
+            if (token.length() > 1
+                    && !SEARCH_STOP_WORDS.contains(token)
+                    && !tokens.contains(token)) {
+                tokens.add(token);
+            }
+        }
+        for (int index = 0; index < tokens.size(); index++) {
+            String token = tokens.get(index);
+            List<String> prefixes = searchPrefixes(token);
+            filters.append(" AND (");
+            for (int prefixIndex = 0; prefixIndex < prefixes.size(); prefixIndex++) {
+                String parameterName = "keyword" + index + "_" + prefixIndex;
+                parameters.addValue(parameterName, "%" + prefixes.get(prefixIndex) + "%");
+                if (prefixIndex > 0) {
+                    filters.append(" OR ");
+                }
+                filters.append("(r.title LIKE :").append(parameterName)
+                        .append(" OR r.public_description LIKE :").append(parameterName)
+                        .append(" OR r.event_location_description LIKE :").append(parameterName)
+                        .append(")");
+            }
+            filters.append(")");
+        }
+    }
+
+    private List<String> searchPrefixes(String token) {
+        List<String> prefixes = new ArrayList<>();
+        prefixes.add(token);
+        if (token.length() > 5 && token.endsWith("ing")) {
+            prefixes.add(token.substring(0, token.length() - 3));
+        }
+        if (token.length() > 4 && token.endsWith("ies")) {
+            prefixes.add(token.substring(0, token.length() - 3) + "y");
+        }
+        if (token.length() > 4 && token.endsWith("es")) {
+            prefixes.add(token.substring(0, token.length() - 2));
+        }
+        if (token.length() > 3 && token.endsWith("s")) {
+            prefixes.add(token.substring(0, token.length() - 1));
+        }
+        if (token.startsWith("handwrit")) {
+            prefixes.add("handwrit");
+        }
+        return prefixes.stream().distinct().toList();
+    }
+
     public Optional<PublicItemResponse> findPublicReport(long reportId) {
         return jdbc.query(
                 PUBLIC_SELECT + """
                         WHERE r.report_id = ?
                           AND r.publication_status = 'PUBLISHED'
+                          AND (r.expires_at IS NULL OR r.expires_at > CURRENT_TIMESTAMP(6))
                           AND (r.report_kind <> 'LOST' OR EXISTS (
                               SELECT 1 FROM lost_report_details l
                               WHERE l.report_id = r.report_id AND l.recovery_status = 'OPEN'
@@ -561,26 +612,42 @@ public class ReportRepository {
 
     public Optional<ReportState> findState(long reportId) {
         return jdbc.query(
-                        """
-                        SELECT r.report_id, r.reporter_id, r.report_kind, r.publication_status,
-                               l.recovery_status, f.found_item_status,
-                               COALESCE(f.is_valuable, FALSE) AS is_valuable
-                        FROM item_reports r
-                        LEFT JOIN lost_report_details l ON l.report_id = r.report_id
-                        LEFT JOIN found_report_details f ON f.report_id = r.report_id
-                        WHERE r.report_id = ?
-                        """,
-                        (resultSet, rowNumber) -> new ReportState(
-                                resultSet.getLong("report_id"),
-                                resultSet.getLong("reporter_id"),
-                                resultSet.getString("report_kind"),
-                                resultSet.getString("publication_status"),
-                                resultSet.getString("recovery_status"),
-                                resultSet.getString("found_item_status"),
-                                resultSet.getBoolean("is_valuable")),
+                        stateSelect() + "WHERE r.report_id = ?",
+                        (resultSet, rowNumber) -> mapState(resultSet),
                         reportId)
                 .stream()
                 .findFirst();
+    }
+
+    public Optional<ReportState> findStateForUpdate(long reportId) {
+        return jdbc.query(
+                        stateSelect() + "WHERE r.report_id = ? FOR UPDATE",
+                        (resultSet, rowNumber) -> mapState(resultSet),
+                        reportId)
+                .stream()
+                .findFirst();
+    }
+
+    private String stateSelect() {
+        return """
+                SELECT r.report_id, r.reporter_id, r.report_kind, r.publication_status,
+                       l.recovery_status, f.found_item_status,
+                       COALESCE(f.is_valuable, FALSE) AS is_valuable
+                FROM item_reports r
+                LEFT JOIN lost_report_details l ON l.report_id = r.report_id
+                LEFT JOIN found_report_details f ON f.report_id = r.report_id
+                """;
+    }
+
+    private ReportState mapState(java.sql.ResultSet resultSet) throws java.sql.SQLException {
+        return new ReportState(
+                resultSet.getLong("report_id"),
+                resultSet.getLong("reporter_id"),
+                resultSet.getString("report_kind"),
+                resultSet.getString("publication_status"),
+                resultSet.getString("recovery_status"),
+                resultSet.getString("found_item_status"),
+                resultSet.getBoolean("is_valuable"));
     }
 
     public boolean hasActiveClaim(long foundReportId) {

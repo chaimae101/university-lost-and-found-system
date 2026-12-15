@@ -24,8 +24,8 @@ class RuleBasedMatchScorerTest {
 
         assertEquals(new BigDecimal("100.00"), score.score());
         assertEquals(6, score.factors().size());
-        assertEquals(new BigDecimal("25.00"), factor(score, "CATEGORY").contributionPoints());
-        assertEquals(new BigDecimal("25.00"), factor(score, "NAME").contributionPoints());
+        assertEquals(new BigDecimal("30.00"), factor(score, "CATEGORY").contributionPoints());
+        assertEquals(new BigDecimal("20.00"), factor(score, "NAME").contributionPoints());
         assertEquals(new BigDecimal("20.00"), factor(score, "CHARACTERISTICS").contributionPoints());
         assertEquals(new BigDecimal("5.00"), factor(score, "LOCATION").contributionPoints());
     }
@@ -52,7 +52,7 @@ class RuleBasedMatchScorerTest {
 
         RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, defaultWeights());
 
-        assertEquals(new BigDecimal("75.00"), score.score());
+        assertEquals(new BigDecimal("70.00"), score.score());
         assertEquals("CATEGORY_DIFFERENT", factor(score, "CATEGORY").explanationCode());
     }
 
@@ -115,7 +115,7 @@ class RuleBasedMatchScorerTest {
 
         RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, defaultWeights());
 
-        assertEquals(new BigDecimal("84.38"), score.score());
+        assertEquals(new BigDecimal("82.50"), score.score());
         assertEquals("CATEGORY_BROAD_MATCH", factor(score, "CATEGORY").explanationCode());
         assertEquals("NAME_CLOSE", factor(score, "NAME").explanationCode());
         assertEquals("CHARACTERISTICS_MATCH", factor(score, "CHARACTERISTICS").explanationCode());
@@ -275,8 +275,8 @@ class RuleBasedMatchScorerTest {
 
     private MatchWeights defaultWeights() {
         return new MatchWeights(
-                new BigDecimal("25"),
-                new BigDecimal("25"),
+                new BigDecimal("30"),
+                new BigDecimal("20"),
                 new BigDecimal("20"),
                 new BigDecimal("20"),
                 new BigDecimal("5"),

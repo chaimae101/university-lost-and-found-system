@@ -5,7 +5,7 @@ import java.time.ZoneOffset;
 import java.util.Locale;
 
 import edu.university.lostfound.auth.AuthApiException;
-import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.matches.MatchingRecomputeScheduler;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,11 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class SafekeepingService {
 
     private final SafekeepingRepository safekeeping;
-    private final MatchingService matching;
+    private final MatchingRecomputeScheduler matchingRecompute;
 
-    public SafekeepingService(SafekeepingRepository safekeeping, MatchingService matching) {
+    public SafekeepingService(
+            SafekeepingRepository safekeeping,
+            MatchingRecomputeScheduler matchingRecompute) {
         this.safekeeping = safekeeping;
-        this.matching = matching;
+        this.matchingRecompute = matchingRecompute;
     }
 
     @Transactional(readOnly = true)
@@ -84,7 +86,7 @@ public class SafekeepingService {
                     "AVAILABLE",
                     actorId,
                     "Custody details recorded and verified by an administrator");
-            matching.recomputeForReport(reportId);
+            matchingRecompute.recomputeAfterCommit(reportId);
         }
         safekeeping.audit(
                 actorId,
@@ -152,7 +154,7 @@ public class SafekeepingService {
         }
 
         changeAvailability(state, target, actorId, reason);
-        matching.recomputeForReport(reportId);
+        matchingRecompute.recomputeAfterCommit(reportId);
         safekeeping.audit(
                 actorId,
                 "ITEM_AVAILABILITY_CHANGED",

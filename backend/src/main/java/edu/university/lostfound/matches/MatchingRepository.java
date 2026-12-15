@@ -33,6 +33,44 @@ public class MatchingRepository {
                 .findFirst();
     }
 
+    public List<Long> findRecomputableReportIds() {
+        return jdbc.queryForList(
+                """
+                SELECT r.report_id
+                FROM item_reports r
+                LEFT JOIN lost_report_details l ON l.report_id = r.report_id
+                LEFT JOIN found_report_details f ON f.report_id = r.report_id
+                WHERE r.publication_status = 'PUBLISHED'
+                  AND (r.expires_at IS NULL OR r.expires_at > CURRENT_TIMESTAMP(6))
+                  AND (
+                      (r.report_kind = 'LOST' AND l.recovery_status = 'OPEN')
+                      OR (r.report_kind = 'FOUND' AND f.found_item_status = 'AVAILABLE')
+                  )
+                ORDER BY r.report_id
+                """,
+                Long.class);
+    }
+
+    public Optional<String> findSetting(String key) {
+        return jdbc.query(
+                        "SELECT setting_value FROM system_settings WHERE setting_key = ?",
+                        (resultSet, rowNumber) -> resultSet.getString("setting_value"),
+                        key)
+                .stream()
+                .findFirst();
+    }
+
+    public void updateSetting(String key, String value) {
+        jdbc.update(
+                """
+                INSERT INTO system_settings (setting_key, setting_value)
+                VALUES (?, ?)
+                ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)
+                """,
+                key,
+                value);
+    }
+
     public List<MatchingReport> findEligibleOpponents(MatchingReport source) {
         String otherKind = "LOST".equals(source.reportKind()) ? "FOUND" : "LOST";
         return jdbc.query(
@@ -79,13 +117,7 @@ public class MatchingRepository {
                 algorithmVersion,
                 sourceFingerprint);
         if (existing.isPresent()) {
-            jdbc.update(
-                    """
-                    UPDATE match_suggestions
-                    SET current_snapshot = TRUE
-                    WHERE suggestion_id = ?
-                    """,
-                    existing.get());
+            activateExisting(existing.get(), lost, found, algorithmVersion);
             return new Activation(existing.get(), false);
         }
 
@@ -113,13 +145,18 @@ public class MatchingRepository {
                     found.reportId(),
                     algorithmVersion,
                     sourceFingerprint);
-            if (winner.isEmpty()) {
-                throw concurrentInsert;
+            if (winner.isPresent()) {
+                activateExisting(winner.get(), lost, found, algorithmVersion);
+                return new Activation(winner.get(), false);
             }
-            jdbc.update(
-                    "UPDATE match_suggestions SET current_snapshot = TRUE WHERE suggestion_id = ?",
-                    winner.get());
-            return new Activation(winner.get(), false);
+            Optional<Long> currentWinner = findCurrentSuggestionId(
+                    lost.reportId(),
+                    found.reportId(),
+                    algorithmVersion);
+            if (currentWinner.isPresent()) {
+                return new Activation(currentWinner.get(), false);
+            }
+            throw concurrentInsert;
         }
 
         Number key = keyHolder.getKey();
@@ -129,6 +166,34 @@ public class MatchingRepository {
         long suggestionId = key.longValue();
         insertFactors(suggestionId, score.factors());
         return new Activation(suggestionId, true);
+    }
+
+    private void activateExisting(
+            long suggestionId,
+            MatchingReport lost,
+            MatchingReport found,
+            String algorithmVersion) {
+        try {
+            jdbc.update(
+                    "UPDATE match_suggestions SET current_snapshot = TRUE WHERE suggestion_id = ?",
+                    suggestionId);
+        } catch (org.springframework.dao.DuplicateKeyException concurrentActivation) {
+            jdbc.update(
+                    """
+                    UPDATE match_suggestions
+                    SET current_snapshot = FALSE
+                    WHERE current_snapshot = TRUE
+                      AND lost_report_id = ? AND found_report_id = ?
+                      AND algorithm_version = ? AND suggestion_id <> ?
+                    """,
+                    lost.reportId(),
+                    found.reportId(),
+                    algorithmVersion,
+                    suggestionId);
+            jdbc.update(
+                    "UPDATE match_suggestions SET current_snapshot = TRUE WHERE suggestion_id = ?",
+                    suggestionId);
+        }
     }
 
     public MatchingSettingsRow matchingSettings() {
@@ -247,17 +312,20 @@ public class MatchingRepository {
 
     public List<UserMatchCandidate> listForUser(
             long userId,
+            String algorithmVersion,
             BigDecimal minimumScore,
             BigDecimal strongScore,
             String strength,
             int limit,
             long offset) {
-        SqlQuery query = userQuery(userId, minimumScore, strongScore, strength, false);
+        SqlQuery query = userQuery(userId, algorithmVersion, minimumScore, strongScore, strength, false);
         List<Object> args = new ArrayList<>(query.arguments());
         args.add(limit);
         args.add(offset);
         return jdbc.query(
-                query.sql() + " ORDER BY ms.score_snapshot DESC, ms.created_at DESC, ms.suggestion_id DESC LIMIT ? OFFSET ?",
+                query.sql()
+                        + " ORDER BY ms.score_snapshot DESC, ms.created_at DESC, ms.suggestion_id DESC"
+                        + " LIMIT ? OFFSET ?",
                 (resultSet, rowNumber) -> new UserMatchCandidate(
                         resultSet.getLong("suggestion_id"),
                         resultSet.getLong("own_report_id"),
@@ -267,27 +335,32 @@ public class MatchingRepository {
 
     public long countForUser(
             long userId,
+            String algorithmVersion,
             BigDecimal minimumScore,
             BigDecimal strongScore,
             String strength) {
-        SqlQuery query = userQuery(userId, minimumScore, strongScore, strength, true);
+        SqlQuery query = userQuery(userId, algorithmVersion, minimumScore, strongScore, strength, true);
         Long count = jdbc.queryForObject(query.sql(), Long.class, query.arguments().toArray());
         return count == null ? 0 : count;
     }
 
     public List<AdminMatchCandidate> listForAdmin(
             String reviewStatus,
+            String algorithmVersion,
             BigDecimal minimumScore,
             BigDecimal strongScore,
             String strength,
             int limit,
             long offset) {
-        SqlQuery query = adminQuery(reviewStatus, minimumScore, strongScore, strength, false);
+        SqlQuery query = adminQuery(
+                reviewStatus, algorithmVersion, minimumScore, strongScore, strength, false);
         List<Object> args = new ArrayList<>(query.arguments());
         args.add(limit);
         args.add(offset);
         return jdbc.query(
-                query.sql() + " ORDER BY ms.score_snapshot DESC, ms.created_at DESC, ms.suggestion_id DESC LIMIT ? OFFSET ?",
+                query.sql()
+                        + " ORDER BY ms.score_snapshot DESC, ms.created_at DESC, ms.suggestion_id DESC"
+                        + " LIMIT ? OFFSET ?",
                 (resultSet, rowNumber) -> new AdminMatchCandidate(
                         resultSet.getLong("suggestion_id"),
                         resultSet.getLong("lost_report_id"),
@@ -300,10 +373,12 @@ public class MatchingRepository {
 
     public long countForAdmin(
             String reviewStatus,
+            String algorithmVersion,
             BigDecimal minimumScore,
             BigDecimal strongScore,
             String strength) {
-        SqlQuery query = adminQuery(reviewStatus, minimumScore, strongScore, strength, true);
+        SqlQuery query = adminQuery(
+                reviewStatus, algorithmVersion, minimumScore, strongScore, strength, true);
         Long count = jdbc.queryForObject(query.sql(), Long.class, query.arguments().toArray());
         return count == null ? 0 : count;
     }
@@ -384,6 +459,25 @@ public class MatchingRepository {
                 .findFirst();
     }
 
+    private Optional<Long> findCurrentSuggestionId(
+            long lostReportId,
+            long foundReportId,
+            String algorithmVersion) {
+        return jdbc.query(
+                        """
+                        SELECT suggestion_id
+                        FROM match_suggestions
+                        WHERE lost_report_id = ? AND found_report_id = ?
+                          AND algorithm_version = ? AND current_snapshot = TRUE
+                        """,
+                        (resultSet, rowNumber) -> resultSet.getLong("suggestion_id"),
+                        lostReportId,
+                        foundReportId,
+                        algorithmVersion)
+                .stream()
+                .findFirst();
+    }
+
     private void insertFactors(long suggestionId, List<RuleBasedMatchScorer.FactorContribution> factors) {
         for (RuleBasedMatchScorer.FactorContribution factor : factors) {
             jdbc.update(
@@ -401,6 +495,7 @@ public class MatchingRepository {
 
     private SqlQuery userQuery(
             long userId,
+            String algorithmVersion,
             BigDecimal minimumScore,
             BigDecimal strongScore,
             String strength,
@@ -428,6 +523,7 @@ public class MatchingRepository {
                   AND lost.reporter_id <> found.reporter_id
                   AND md.suggestion_id IS NULL
                   AND ms.current_snapshot = TRUE
+                  AND ms.algorithm_version = ?
                   AND ms.review_status IN ('PENDING', 'CONFIRMED')
                   AND ms.score_snapshot >= ?
                   AND lost.publication_status = 'PUBLISHED'
@@ -440,6 +536,7 @@ public class MatchingRepository {
         args.add(userId);
         args.add(userId);
         args.add(userId);
+        args.add(algorithmVersion);
         args.add(minimumScore);
         appendStrengthFilter(sql, args, strength, strongScore);
         return new SqlQuery(sql.toString(), args);
@@ -447,6 +544,7 @@ public class MatchingRepository {
 
     private SqlQuery adminQuery(
             String reviewStatus,
+            String algorithmVersion,
             BigDecimal minimumScore,
             BigDecimal strongScore,
             String strength,
@@ -464,6 +562,7 @@ public class MatchingRepository {
                 JOIN lost_report_details ld ON ld.report_id = lost.report_id
                 JOIN found_report_details fd ON fd.report_id = found.report_id
                 WHERE ms.current_snapshot = TRUE
+                  AND ms.algorithm_version = ?
                   AND ms.score_snapshot >= ?
                   AND lost.reporter_id <> found.reporter_id
                   AND lost.publication_status = 'PUBLISHED'
@@ -474,6 +573,7 @@ public class MatchingRepository {
                   AND fd.found_item_status = 'AVAILABLE'
                 """);
         List<Object> args = new ArrayList<>();
+        args.add(algorithmVersion);
         args.add(minimumScore);
         if (reviewStatus != null) {
             sql.append(" AND ms.review_status = ?");

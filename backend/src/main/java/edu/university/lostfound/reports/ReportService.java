@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import edu.university.lostfound.auth.AuthApiException;
-import edu.university.lostfound.matches.MatchingService;
+import edu.university.lostfound.matches.MatchingRecomputeScheduler;
 import edu.university.lostfound.notifications.NotificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,15 +21,15 @@ public class ReportService {
             Set.of("SUBMITTED", "IN_REVIEW", "PUBLISHED");
 
     private final ReportRepository reports;
-    private final MatchingService matching;
+    private final MatchingRecomputeScheduler matchingRecompute;
     private final NotificationService notifications;
 
     public ReportService(
             ReportRepository reports,
-            MatchingService matching,
+            MatchingRecomputeScheduler matchingRecompute,
             NotificationService notifications) {
         this.reports = reports;
-        this.matching = matching;
+        this.matchingRecompute = matchingRecompute;
         this.notifications = notifications;
     }
 
@@ -216,6 +216,12 @@ public class ReportService {
                     "REPORT_NOT_EDITABLE",
                     "This report can no longer be edited.");
         }
+        if ("LOST".equals(state.kind()) && "RECOVERED".equals(state.recoveryStatus())) {
+            throw new AuthApiException(
+                    HttpStatus.CONFLICT,
+                    "REPORT_RECOVERED_LOCKED",
+                    "A recovered lost-item report can no longer be edited.");
+        }
         validateReferenceData(request.categoryId(), request.eventLocationId());
 
         reports.updateCommonReport(
@@ -233,7 +239,7 @@ public class ReportService {
             updateFoundDetails(reportId, userId, state, request);
         }
         reports.audit(userId, "REPORT_UPDATED", reportId, "Report details updated");
-        matching.recomputeForReport(reportId);
+        matchingRecompute.recomputeAfterCommit(reportId);
         return reports.findOwnedReport(reportId, userId).orElseThrow();
     }
 
@@ -245,6 +251,12 @@ public class ReportService {
                     HttpStatus.CONFLICT,
                     "REPORT_NOT_WITHDRAWABLE",
                     "This report can no longer be withdrawn.");
+        }
+        if ("LOST".equals(state.kind()) && "RECOVERED".equals(state.recoveryStatus())) {
+            throw new AuthApiException(
+                    HttpStatus.CONFLICT,
+                    "REPORT_RECOVERED_LOCKED",
+                    "A recovered lost-item report can no longer be withdrawn.");
         }
         if ("FOUND".equals(state.kind())) {
             if ("RESERVED_FOR_COLLECTION".equals(state.foundItemStatus())
@@ -264,7 +276,7 @@ public class ReportService {
                 userId,
                 "Withdrawn by report owner");
         reports.audit(userId, "REPORT_WITHDRAWN", reportId, "Report withdrawn by its owner");
-        matching.recomputeForReport(reportId);
+        matchingRecompute.recomputeAfterCommit(reportId);
     }
 
     @Transactional
@@ -287,13 +299,14 @@ public class ReportService {
         reports.changeLostRecoveryStatus(reportId, "OPEN", "RECOVERED");
         reports.createLostRecoveryHistory(reportId, "OPEN", "RECOVERED", userId, reason);
         reports.audit(userId, "LOST_ITEM_RECOVERED", reportId, "Lost item marked recovered");
-        matching.recomputeForReport(reportId);
+        matchingRecompute.recomputeAfterCommit(reportId);
         return reports.findOwnedReport(reportId, userId).orElseThrow();
     }
 
     @Transactional
     public void moderate(long reportId, long moderatorId, ModerationRequest request) {
-        ReportRepository.ReportState state = reports.findState(reportId).orElseThrow(() -> notFound());
+        ReportRepository.ReportState state =
+                reports.findStateForUpdate(reportId).orElseThrow(() -> notFound());
         String target = normalizeReportStatus(request.status());
         boolean allowed = switch (state.publicationStatus()) {
             case "SUBMITTED" -> Set.of("IN_REVIEW", "PUBLISHED", "REJECTED").contains(target);
@@ -308,6 +321,27 @@ public class ReportService {
                     "That moderation status transition is not allowed.");
         }
         String reason = normalizePrivateDetails(request.reason());
+        if ("REJECTED".equals(target) && reason == null) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "MODERATION_REASON_REQUIRED",
+                    "Give a reason for rejecting the notice.");
+        }
+        if ("FOUND".equals(state.kind()) && Set.of("EXPIRED", "ARCHIVED").contains(target)) {
+            if ("RESERVED_FOR_COLLECTION".equals(state.foundItemStatus())
+                    || "RETURNED".equals(state.foundItemStatus())) {
+                throw new AuthApiException(
+                        HttpStatus.CONFLICT,
+                        "ITEM_STATE_LOCKED",
+                        "A found item reserved or returned through claim and handover workflow cannot be archived or expired.");
+            }
+            if (reports.hasActiveClaim(reportId)) {
+                throw new AuthApiException(
+                        HttpStatus.CONFLICT,
+                        "REPORT_HAS_ACTIVE_CLAIM",
+                        "A found report with an active claim cannot be archived or expired.");
+            }
+        }
         reports.changePublicationStatus(reportId, state.publicationStatus(), target);
         reports.createReportStatusHistory(
                 reportId,
@@ -315,7 +349,12 @@ public class ReportService {
                 target,
                 moderatorId,
                 reason);
-        reports.audit(moderatorId, "REPORT_MODERATED", reportId, "Report moderation status changed");
+        reports.audit(
+                moderatorId,
+                "REPORT_MODERATED",
+                reportId,
+                "Report moderation status changed from "
+                        + state.publicationStatus() + " to " + target);
         if (state.reporterId() != moderatorId) {
             String reportTitle = reports.findReportForModerator(reportId)
                     .map(OwnedReportResponse::title)
@@ -327,7 +366,7 @@ public class ReportService {
                     target,
                     reason);
         }
-        matching.recomputeForReport(reportId);
+        matchingRecompute.recomputeAfterCommit(reportId);
     }
 
     private void updateFoundDetails(
