@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import edu.university.lostfound.auth.AuthUser;
 import edu.university.lostfound.auth.UserRepository;
@@ -64,6 +65,9 @@ class NotificationWebSocketIntegrationTest {
 
     @Autowired
     private ClaimService claims;
+
+    @Autowired
+    private NotificationService notifications;
 
     private String emailPrefix;
     private long reporterId;
@@ -183,6 +187,58 @@ class NotificationWebSocketIntegrationTest {
                     "SELECT recipient_id FROM notifications WHERE notification_id = ?",
                     Long.class,
                     pushed.notificationId()));
+        } finally {
+            session.disconnect();
+            client.stop();
+        }
+    }
+
+    @Test
+    void duplicateLogicalEventsArePersistedAndPushedOnlyOnce() throws Exception {
+        WebSocketStompClient client = stompClient();
+        StompSession session = connect(client, claimantToken);
+        try {
+            CompletableFuture<NotificationResponse> firstPush = new CompletableFuture<>();
+            AtomicInteger pushCount = new AtomicInteger();
+            session.subscribe("/user/queue/notifications", new StompFrameHandler() {
+                @Override
+                public Type getPayloadType(StompHeaders headers) {
+                    return NotificationResponse.class;
+                }
+
+                @Override
+                public void handleFrame(StompHeaders headers, Object payload) {
+                    pushCount.incrementAndGet();
+                    firstPush.complete((NotificationResponse) payload);
+                }
+            });
+            TimeUnit.MILLISECONDS.sleep(400);
+
+            notifications.claimStatusChanged(
+                    claimantId,
+                    claimId,
+                    "WebSocket notification test item",
+                    "UNDER_REVIEW",
+                    "Review started by the desk.");
+            notifications.claimStatusChanged(
+                    claimantId,
+                    claimId,
+                    "WebSocket notification test item",
+                    "UNDER_REVIEW",
+                    "Review started by the desk.");
+
+            NotificationResponse pushed = firstPush.get(10, TimeUnit.SECONDS);
+            assertEquals("CLAIM_STATUS_CHANGED", pushed.eventType());
+            TimeUnit.MILLISECONDS.sleep(600);
+            assertEquals(1, pushCount.get());
+            assertEquals(1, jdbc.queryForObject(
+                    """
+                    SELECT COUNT(*) FROM notifications
+                    WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_STATUS_CHANGED'
+                    """,
+                    Integer.class,
+                    claimantId,
+                    claimId));
         } finally {
             session.disconnect();
             client.stop();
