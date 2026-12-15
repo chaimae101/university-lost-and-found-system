@@ -146,18 +146,18 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | FR-07 | M | A user can create lost and found notices with title, public description, category, event time, location description, optional campus location, and private identifiers. |
 | FR-08 | M | Found notices additionally record a storage arrangement and optional storage location; arrangements may require a location and/or custodian. |
 | FR-09 | M | A user can list, read, update, and withdraw their own notices. |
-| FR-10 | M | A lost notice can be marked recovered with an append-only recovery reason. |
-| FR-11 | M | The public can search published notices by kind, keyword, category, location, date range, pagination, and sort without seeing private identifiers. |
-| FR-12 | M | An administrator can move a notice through the publication states `SUBMITTED`, `IN_REVIEW`, `PUBLISHED`, `REJECTED`, `EXPIRED`, and `ARCHIVED`; invalid transitions return 409. |
+| FR-10 | M | A lost notice can be marked recovered with an append-only recovery reason; recovered lost notices are locked against further edits or withdrawal. |
+| FR-11 | M | The public can search non-expired published notices by kind, keyword (word-form and prefix tolerant), category, location, date range, pagination, and sort without seeing or searching private identifiers. |
+| FR-12 | M | A staff member or administrator can move a notice through the publication states `SUBMITTED`, `IN_REVIEW`, `PUBLISHED`, `REJECTED`, `EXPIRED`, and `ARCHIVED`; rejection requires a reason; invalid transitions and moderation that would conflict with active claims/reserved/returned items return 409; the decision, actor, reason, audit record, and owner notification are persisted. |
 | FR-13 | S | Public details show only public fields; an owner/admin sees private identifiers only through authorised routes. |
 
 ### 3.3 Matching
 
 | ID | Priority | Requirement |
 |---|---|---|
-| FR-14 | S | The system computes advisory matches using category, title keywords, public-description keywords, time proximity, and location, with configurable weights and thresholds. |
-| FR-15 | S | Every suggestion exposes a score, strength (`POTENTIAL`/`STRONG`), immutable factor explanations, and a current-snapshot flag. |
-| FR-16 | S | Report edits, moderation, recovery, and found-item eligibility changes re-evaluate matches; older snapshots remain stored but are not current. |
+| FR-14 | S | The system computes explainable advisory matches using category, normalized title/description terms, distinguishing item characteristics, and supporting time/location signals, with configurable weights and thresholds; only matches at or above the potential threshold are persisted and notified. |
+| FR-15 | S | Every suggestion exposes a score, strength (`POTENTIAL`/`STRONG`), immutable six-factor explanations (including characteristics), and a current-snapshot flag; at most one current snapshot exists per lost/found pair and algorithm version. |
+| FR-16 | S | Report edits, moderation, recovery, and found-item eligibility changes re-evaluate matches after commit in a fresh transaction so concurrent or differently ordered publications converge; older snapshots remain stored but are not current, and legacy snapshots are reconciled automatically or on demand. |
 | FR-17 | S | A user sees only suggestions involving their own reports and may dismiss a suggestion privately. |
 | FR-18 | S | An administrator can filter, confirm, or globally dismiss a pending current suggestion with a reason; review history is append-only. |
 | FR-19 | S | A match or confirmation never approves a claim, reserves an item, or records a return. |
@@ -170,7 +170,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | FR-21 | M | One active claim per claimant/item is enforced in MySQL; rejected/cancelled claims may be resubmitted. |
 | FR-22 | M | A claimant can list/read their claims, cancel only pending or information-requested claims, and respond to an information request. |
 | FR-23 | M | A claimant can upload validated PNG/JPEG/PDF evidence and download only their own evidence; administrators can download for review. |
-| FR-24 | M | An administrator can record a reasoned decision (`UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, `APPROVED`, `REJECTED`) with valid transitions and conflict-of-interest checks. |
+| FR-24 | M | A designated staff member or administrator can record a reasoned decision (`UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, `APPROVED`, `REJECTED`) with valid transitions and conflict-of-interest checks; student claim submissions remain separate from these staff decisions and do not alter item state. |
 | FR-25 | M | Approval transactionally locks the claim/item, verifies the item is published and available, sets it to `RESERVED_FOR_COLLECTION`, and writes history/audit. |
 
 ### 3.5 Safekeeping and handover
@@ -188,7 +188,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 
 | ID | Priority | Requirement |
 |---|---|---|
-| FR-32 | S | The system persists a private in-app notification in the same transaction as claim submission/decisions, report moderation, handover schedule/cancel/complete, and confirmed matches. |
+| FR-32 | S | The system persists a private in-app notification in the same transaction as claim submission/decisions, report moderation, handover schedule/cancel/complete, and confirmed matches; each logical event has a per-recipient dedupe key backed by a unique database constraint so duplicates are prevented at the root cause. |
 | FR-33 | S | A user can page/filter their inbox, read one notification, mark one or all read, and see an unread count; foreign notifications return 404. |
 | FR-34 | B | An authenticated STOMP connection pushes the saved notification to `/user/queue/notifications` after commit; REST polling remains a fallback. |
 | FR-35 | S | An administrator can read overview totals, reports by category/status, claims by status, handovers by outcome, and a continuous 7–90 day activity series. |
@@ -200,7 +200,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | ID | Priority | Requirement |
 |---|---|---|
 | FR-38 | S | Administrators can CRUD categories, campus locations, and storage locations, with soft-deactivation. |
-| FR-39 | S | Administrators can read/update matching thresholds; strong must exceed minimum. |
+| FR-39 | S | Administrators can read/update matching thresholds and view factor weights/algorithm version (strong must exceed minimum), and can trigger reconciliation of current snapshots for eligible reports. |
 | FR-40 | B | Archive/expiry automation and a retention workflow are planned but not implemented. |
 | FR-41 | B | Cloud deployment of frontend, API, MySQL, and private object storage is planned but not performed. |
 
@@ -266,10 +266,12 @@ factors, match dismissals and review history, claims/evidence/status history/cla
 handover records/status history, notifications, audit logs, revoked tokens, settings, and
 admin-bootstrap state.
 
-- Fresh V1–V9 schema: 32 application tables plus the V9 affiliation, verification, valuable-item, and staff assignment additions.
+- Fresh V1-V10 schema: 32 application tables with V9 affiliation/verification/valuable-item/staff additions and V10 notification dedupe, current-snapshot uniqueness, characteristic factor, and reconciliation settings.
 - Referential integrity and check constraints are enforced in MySQL.
 - Generated nullable unique keys enforce one active claim per claimant/item and at most one
   non-cancelled/single completed handover per found item.
+- V10 adds a per-recipient notification dedupe key and a generated one-current-snapshot-per-pair
+  key, preventing duplicate notification rows and duplicate current match rows in MySQL.
 - History tables are append-only; operational current state is derived from authoritative rows.
 - Retention/archive automation is not implemented; records are preserved.
 
@@ -328,9 +330,9 @@ reason → review history/audit written → on confirmation, both owners receive
 
 The release is acceptable for the course baseline when:
 
-1. V1–V9 Flyway migrations apply cleanly to MySQL 8.4 and all 16 migration/design checks pass.
-2. The full Maven suite passes 59/59 on a clean schema (39 integration including WebSocket and demo seed, 11 unit,
-   9 database foundation).
+1. V1-V10 Flyway migrations apply cleanly to MySQL 8.4 and all 17 migration/design checks pass.
+2. The full Maven suite passes 73/73 on a clean schema (58 integration including WebSocket, moderation,
+   reconciliation, and demo seed; 15 unit; 9 database-foundation tests are included in the integration total).
 3. `npm run build` completes the Vue type-check and production build.
 4. The browser journeys in `docs/testing/TEST_REPORT.md` pass against the real API, including
    privacy checks and live notification delivery.
