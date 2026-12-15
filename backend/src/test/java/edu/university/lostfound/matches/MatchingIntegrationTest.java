@@ -18,6 +18,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import edu.university.lostfound.auth.AuthUser;
 import edu.university.lostfound.auth.LoginRequest;
@@ -419,6 +425,277 @@ class MatchingIntegrationTest {
                 null).statusCode());
         assertEquals(0, objectMapper.readTree(get(otherUser, "/api/v1/matches").body())
                 .path("totalItems").asInt());
+    }
+
+    @Test
+    void unrelatedItemsBelowTheThresholdAreNotPersistedOrNotified() throws Exception {
+        long otherCategory = categoryId("OTHER");
+        long lostId = createLost(
+                lostOwner,
+                otherCategory,
+                "Calculus textbook with handwritten notes",
+                "Calculus textbook with a blue cover and handwritten notes in the margins.");
+        long foundId = createFound(
+                foundOwner,
+                otherCategory,
+                "Metal water bottle with stickers",
+                "Blue metal water bottle covered in travel stickers. Found near the water station.",
+                "private-bottle-mark");
+        publish(lostId);
+        publish(foundId);
+
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions
+                WHERE lost_report_id = ? AND found_report_id = ?
+                """,
+                Integer.class,
+                lostId,
+                foundId));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id IN (?, ?) AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                lostOwnerId,
+                foundOwnerId));
+        assertEquals(0, objectMapper.readTree(get(lostOwner, "/api/v1/matches").body())
+                .path("totalItems").asInt());
+    }
+
+    @Test
+    void characteristicRichTextbookMatchesDespiteBroadCategoryAndWordForms() throws Exception {
+        long otherCategory = categoryId("OTHER");
+        long documentsCategory = categoryId("DOCUMENTS");
+        String description = "Calculus textbook with a blue cover and handwritten notes in the margins.";
+        long lostId = createLost(
+                lostOwner,
+                otherCategory,
+                "Calculus textbook with handwritten notes",
+                description);
+        long foundId = createFound(
+                foundOwner,
+                documentsCategory,
+                "Calculus textbook",
+                description,
+                "private-name-inside-cover");
+        publish(lostId);
+        publish(foundId);
+
+        JsonNode matchPage = objectMapper.readTree(get(lostOwner, "/api/v1/matches").body());
+        assertEquals(1, matchPage.path("totalItems").asInt());
+        JsonNode match = matchPage.path("content").get(0);
+        assertEquals("STRONG", match.path("strength").asText());
+        assertTrue(match.path("score").asDouble() >= 75.0, match.path("score").asText());
+        assertFalse(matchPage.toString().contains("private-name-inside-cover"));
+        boolean hasCharacteristics = false;
+        boolean hasBroadCategory = false;
+        for (JsonNode factor : match.path("factors")) {
+            if ("CHARACTERISTICS".equals(factor.path("factorCode").asText())) {
+                hasCharacteristics = true;
+                assertEquals("CHARACTERISTICS_MATCH", factor.path("explanationCode").asText());
+            }
+            if ("CATEGORY".equals(factor.path("factorCode").asText())) {
+                hasBroadCategory = true;
+                assertEquals("CATEGORY_BROAD_MATCH", factor.path("explanationCode").asText());
+            }
+        }
+        assertTrue(hasCharacteristics);
+        assertTrue(hasBroadCategory);
+        assertEquals(1, objectMapper.readTree(get(foundOwner, "/api/v1/matches").body())
+                .path("totalItems").asInt());
+
+        long suggestionId = match.path("suggestionId").asLong();
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                lostOwnerId,
+                suggestionId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                foundOwnerId,
+                suggestionId));
+    }
+
+    @Test
+    void staleSeedStyleFingerprintsDoNotBreakCurrentMatchLists() throws Exception {
+        long lostId = createLost(lostOwner, bagsCategoryId, "Blue leather wallet", "Blue leather wallet with silver clasp.");
+        long foundId = createFound(
+                foundOwner,
+                bagsCategoryId,
+                "Blue leather wallet",
+                "Blue leather wallet with silver clasp.",
+                "private-fact");
+        publish(lostId);
+        publish(foundId);
+        long suggestionId = firstSuggestion(lostOwner);
+
+        jdbc.update(
+                "UPDATE match_suggestions SET source_fingerprint = ? WHERE suggestion_id = ?",
+                "0".repeat(64),
+                suggestionId);
+
+        HttpResponse<String> listWithLegacyFingerprint = get(lostOwner, "/api/v1/matches");
+        assertEquals(200, listWithLegacyFingerprint.statusCode(), listWithLegacyFingerprint.body());
+        assertEquals(1, objectMapper.readTree(listWithLegacyFingerprint.body()).path("totalItems").asInt());
+        assertEquals(200, get(lostOwner, "/api/v1/matches/" + suggestionId).statusCode());
+
+        assertEquals(200, postJson(
+                lostOwner,
+                "/api/v1/reports/" + lostId + "/recovery",
+                fetchCsrf(lostOwner),
+                new edu.university.lostfound.reports.RecoveryRequest("Owner recovered the item."),
+                null).statusCode());
+        HttpResponse<String> listAfterRecovery = get(lostOwner, "/api/v1/matches");
+        assertEquals(200, listAfterRecovery.statusCode(), listAfterRecovery.body());
+        assertEquals(0, objectMapper.readTree(listAfterRecovery.body()).path("totalItems").asInt());
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT current_snapshot FROM match_suggestions WHERE suggestion_id = ?",
+                Integer.class,
+                suggestionId));
+    }
+
+    @Test
+    void publishingMatchingReportsConcurrentlyCreatesOneCurrentSuggestionAndOneNotificationEach()
+            throws Exception {
+        long lostId = createLost(lostOwner, bagsCategoryId, "Blue leather wallet", "Blue leather wallet with silver clasp.");
+        long foundId = createFound(
+                foundOwner,
+                bagsCategoryId,
+                "Blue leather wallet",
+                "Blue leather wallet with silver clasp.",
+                "private-fact");
+        String firstCsrf = fetchCsrf(administrator);
+        String secondCsrf = fetchCsrf(administrator);
+        CyclicBarrier start = new CyclicBarrier(2);
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Callable<HttpResponse<String>> publishLost = () -> {
+                try {
+                    start.await(10, TimeUnit.SECONDS);
+                } catch (Exception exception) {
+                    throw new IllegalStateException("Concurrent publish test failed to synchronize.", exception);
+                }
+                return patchJson(
+                        administrator,
+                        "/api/v1/admin/reports/" + lostId + "/moderation",
+                        firstCsrf,
+                        new ModerationRequest("PUBLISHED", "Concurrent publish fixture."),
+                        adminBearer);
+            };
+            Callable<HttpResponse<String>> publishFound = () -> {
+                try {
+                    start.await(10, TimeUnit.SECONDS);
+                } catch (Exception exception) {
+                    throw new IllegalStateException("Concurrent publish test failed to synchronize.", exception);
+                }
+                return patchJson(
+                        administrator,
+                        "/api/v1/admin/reports/" + foundId + "/moderation",
+                        secondCsrf,
+                        new ModerationRequest("PUBLISHED", "Concurrent publish fixture."),
+                        adminBearer);
+            };
+            Future<HttpResponse<String>> lostResult = workers.submit(publishLost);
+            Future<HttpResponse<String>> foundResult = workers.submit(publishFound);
+            assertEquals(204, lostResult.get(30, TimeUnit.SECONDS).statusCode());
+            assertEquals(204, foundResult.get(30, TimeUnit.SECONDS).statusCode());
+        } finally {
+            workers.shutdownNow();
+        }
+
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions
+                WHERE lost_report_id = ? AND found_report_id = ? AND current_snapshot = TRUE
+                """,
+                Integer.class,
+                lostId,
+                foundId));
+        long suggestionId = firstSuggestion(lostOwner);
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                lostOwnerId,
+                suggestionId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                foundOwnerId,
+                suggestionId));
+        assertEquals(1, objectMapper.readTree(get(foundOwner, "/api/v1/matches").body())
+                .path("totalItems").asInt());
+    }
+
+    @Test
+    void foundReportPublishedFirstStillMatchesWhenTheLostReportArrivesLater() throws Exception {
+        long foundId = createFound(
+                foundOwner,
+                bagsCategoryId,
+                "Blue leather wallet",
+                "Blue leather wallet with silver clasp.",
+                "private-fact");
+        long lostId = createLost(lostOwner, bagsCategoryId, "Blue leather wallet", "Blue leather wallet with silver clasp.");
+        publish(foundId);
+        publish(lostId);
+
+        JsonNode matches = objectMapper.readTree(get(foundOwner, "/api/v1/matches").body());
+        assertEquals(1, matches.path("totalItems").asInt());
+        assertEquals(lostId, matches.path("content").get(0).path("otherReport").path("reportId").asLong());
+    }
+
+    @Test
+    void administratorCanReconcileLegacySnapshotsOnDemand() throws Exception {
+        long lostId = createLost(lostOwner, bagsCategoryId, "Blue leather wallet", "Blue leather wallet with silver clasp.");
+        long foundId = createFound(
+                foundOwner,
+                bagsCategoryId,
+                "Blue leather wallet",
+                "Blue leather wallet with silver clasp.",
+                "private-fact");
+        publish(lostId);
+        publish(foundId);
+        long originalSuggestion = firstSuggestion(lostOwner);
+        jdbc.update("UPDATE match_suggestions SET current_snapshot = FALSE WHERE suggestion_id = ?", originalSuggestion);
+
+        assertEquals(403, postJson(
+                otherUser,
+                "/api/v1/admin/matching/settings/reconcile",
+                fetchCsrf(otherUser),
+                null,
+                null).statusCode());
+        HttpResponse<String> reconciled = postJson(
+                administrator,
+                "/api/v1/admin/matching/settings/reconcile",
+                fetchCsrf(administrator),
+                null,
+                adminBearer);
+        assertEquals(200, reconciled.statusCode(), reconciled.body());
+        JsonNode response = objectMapper.readTree(reconciled.body());
+        assertTrue(response.path("reportsRecomputed").asInt() >= 2);
+        assertEquals("rules-v2", response.path("algorithmVersion").asText());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions
+                WHERE lost_report_id = ? AND found_report_id = ? AND current_snapshot = TRUE
+                """,
+                Integer.class,
+                lostId,
+                foundId));
     }
 
     private long createLost(BrowserSession owner, long categoryId, String title, String description)
