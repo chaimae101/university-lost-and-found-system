@@ -58,9 +58,26 @@ and intentionally composed identity.
 
 ## Photography
 
-All images are authentic photographs from Unsplash, downloaded and stored locally, then converted to
-WebP. No AI-generated images were used. Full photographer/source/licence details are in
+All images are authentic photographs from Unsplash and Pexels, downloaded and stored locally, then
+converted to WebP. No AI-generated images were used. Full photographer/source/licence details are in
 [`docs/PHOTO_CREDITS.md`](../PHOTO_CREDITS.md).
+
+The reliability follow-up replaced mismatched fallbacks (business-book stack, sunglasses, shop key
+display, memorial-hall umbrella, coin purse with keys) with appropriate local photography for
+textbooks, eyeglasses, single/sets of keys, a left-behind umbrella, wallets, card holders, earbuds,
+USB drives, and hoodies. User-uploaded report photos always take precedence; fallbacks remain
+illustrative only.
+
+## Reliability follow-up
+
+- Notification "Open related record" links now deep-link to the exact related suggestion, claim,
+  staff claim review, owned report, or handover item, and those views auto-open the referenced
+  record from the query string.
+- The Matches page no longer depends on a stale-data workaround; backend fixes exclude stale rows
+  and reconcile legacy snapshots, while the SPA still handles a no-longer-current direct link
+  gracefully.
+- Homepage search benefits from backend word-form/prefix tolerant public search, so public items such
+  as a calculus textbook with handwritten notes are discoverable without exposing private fields.
 
 ## Verification
 
@@ -72,12 +89,11 @@ WebP. No AI-generated images were used. Full photographer/source/licence details
   workflows remain in place.
 - No backend source, API contract, database schema, or migration was changed in this phase.
 
-## Known issues / future backend work
+## Known issues / future work
 
-- The demo seed contains confirmed match suggestions whose lost reports are already recovered. The
-  existing matches endpoint returns `409 MATCH_SUGGESTION_STALE` for that dataset; the new matches
-  view now shows a calm refresh notice instead of a raw error. A future demo-seed/backend cleanup
-  should deactivate or omit those stale suggestions.
+- The previous demo-seed stale-match conflict (`409 MATCH_SUGGESTION_STALE` for the whole Matches
+  tab) is fixed by V10 snapshot retirement, startup/admin reconciliation, strict eligibility queries,
+  and the updated demo seed; direct links to a stale suggestion still show a clear error toast.
 - Admin tables intentionally scroll horizontally on narrow phones; a swipe hint is shown.
 - Category fallback photographs are illustrative when a report has no uploaded photo. They are not
   presented as evidence of the actual item.
