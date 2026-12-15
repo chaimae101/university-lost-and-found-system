@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Sparkles } from '@lucide/vue'
 import AccountTabs from '../components/AccountTabs.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -14,6 +15,8 @@ import { useToastStore } from '../stores/toast'
 import type { Page, UserMatch } from '../types/api'
 
 const toasts = useToastStore()
+const route = useRoute()
+const router = useRouter()
 const matches = ref<UserMatch[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -51,6 +54,25 @@ async function fetchMatches(): Promise<void> {
   }
 }
 
+function parseQueryId(value: unknown): number | null {
+  const candidate = Array.isArray(value) ? value[0] : value
+  if (typeof candidate !== 'string' || !/^\d+$/.test(candidate)) return null
+  const parsed = Number(candidate)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function clearSuggestionQuery(): void {
+  if (route.query.suggestion === undefined) return
+  const query = { ...route.query }
+  delete query.suggestion
+  void router.replace({ query })
+}
+
+function closeSelected(): void {
+  selected.value = null
+  clearSuggestionQuery()
+}
+
 async function openMatch(suggestionId: number): Promise<void> {
   detailLoading.value = true
   try {
@@ -58,9 +80,17 @@ async function openMatch(suggestionId: number): Promise<void> {
     selected.value = data
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
+    clearSuggestionQuery()
   } finally {
     detailLoading.value = false
   }
+}
+
+async function openFromQuery(): Promise<void> {
+  const suggestionId = parseQueryId(route.query.suggestion)
+  if (!suggestionId) return
+  if (selected.value?.suggestionId === suggestionId) return
+  await openMatch(suggestionId)
 }
 
 async function dismiss(suggestionId: number): Promise<void> {
@@ -68,14 +98,24 @@ async function dismiss(suggestionId: number): Promise<void> {
   try {
     await api.post(`/api/v1/matches/${suggestionId}/dismiss`)
     toasts.push('Suggestion hidden for your account.', 'success')
-    selected.value = null
+    closeSelected()
     await fetchMatches()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
   }
 }
 
-onMounted(fetchMatches)
+onMounted(async () => {
+  await fetchMatches()
+  await openFromQuery()
+})
+
+watch(
+  () => route.query.suggestion,
+  () => {
+    void openFromQuery()
+  },
+)
 </script>
 
 <template>
@@ -154,14 +194,14 @@ onMounted(fetchMatches)
 
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchMatches()" />
 
-    <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
+    <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
       <aside class="detail-drawer" aria-label="Match details">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Suggestion no. {{ selected.suggestionId }}</p>
             <h2>{{ selected.otherReport.title }}</h2>
           </div>
-          <button class="icon-button" type="button" aria-label="Close match details" @click="selected = null">✕</button>
+          <button class="icon-button" type="button" aria-label="Close match details" @click="closeSelected">✕</button>
         </div>
         <LoadingBlock v-if="detailLoading" />
         <template v-else>
