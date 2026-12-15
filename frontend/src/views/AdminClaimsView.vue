@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Check, Eye, RefreshCw, X } from '@lucide/vue'
 import AdminTabs from '../components/AdminTabs.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -14,6 +15,8 @@ import { useToastStore } from '../stores/toast'
 import type { AdminClaimSummary, ClaimDetails, Page } from '../types/api'
 
 const toasts = useToastStore()
+const route = useRoute()
+const router = useRouter()
 const claims = ref<AdminClaimSummary[]>([])
 const selected = ref<ClaimDetails | null>(null)
 const loading = ref(true)
@@ -45,6 +48,25 @@ async function fetchClaims(): Promise<void> {
   }
 }
 
+function parseQueryId(value: unknown): number | null {
+  const candidate = Array.isArray(value) ? value[0] : value
+  if (typeof candidate !== 'string' || !/^\d+$/.test(candidate)) return null
+  const parsed = Number(candidate)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function clearClaimQuery(): void {
+  if (route.query.claim === undefined) return
+  const query = { ...route.query }
+  delete query.claim
+  void router.replace({ query })
+}
+
+function closeSelected(): void {
+  selected.value = null
+  clearClaimQuery()
+}
+
 async function openClaim(claimId: number): Promise<void> {
   detailLoading.value = true
   detailError.value = ''
@@ -54,10 +76,20 @@ async function openClaim(claimId: number): Promise<void> {
     selected.value = data
     decisionStatus.value = nextStatus(data.status)
   } catch (caught) {
-    detailError.value = errorMessage(caught)
+    const message = errorMessage(caught)
+    detailError.value = message
+    toasts.push(message, 'error')
+    clearClaimQuery()
   } finally {
     detailLoading.value = false
   }
+}
+
+async function openFromQuery(): Promise<void> {
+  const claimId = parseQueryId(route.query.claim)
+  if (!claimId) return
+  if (selected.value?.claimId === claimId) return
+  await openClaim(claimId)
 }
 
 function nextStatus(current: string): string {
@@ -111,7 +143,17 @@ async function downloadEvidence(evidenceId: number): Promise<void> {
   }
 }
 
-onMounted(fetchClaims)
+onMounted(async () => {
+  await fetchClaims()
+  await openFromQuery()
+})
+
+watch(
+  () => route.query.claim,
+  () => {
+    void openFromQuery()
+  },
+)
 </script>
 
 <template>
@@ -187,14 +229,14 @@ onMounted(fetchClaims)
 
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchClaims()" />
 
-    <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
+    <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
       <aside class="detail-drawer drawer-wide" aria-label="Claim review details">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Claim no. {{ selected.claimId }}</p>
             <h2>{{ selected.reportTitle }}</h2>
           </div>
-          <button class="icon-button" type="button" aria-label="Close claim review" @click="selected = null">✕</button>
+          <button class="icon-button" type="button" aria-label="Close claim review" @click="closeSelected">✕</button>
         </div>
         <LoadingBlock v-if="detailLoading" />
         <template v-else>
@@ -268,7 +310,7 @@ onMounted(fetchClaims)
                   <Check :size="16" aria-hidden="true" />
                   {{ actionLoading ? 'Saving decision…' : 'Apply decision' }}
                 </button>
-                <button class="button button-secondary" type="button" @click="selected = null">
+                <button class="button button-secondary" type="button" @click="closeSelected">
                   <X :size="16" aria-hidden="true" /> Close
                 </button>
               </div>
