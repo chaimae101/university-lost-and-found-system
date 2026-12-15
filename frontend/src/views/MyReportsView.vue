@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
   Bell,
@@ -32,6 +33,8 @@ import heroStudents from '../assets/photos/hero-students.webp'
 
 const auth = useAuthStore()
 const toasts = useToastStore()
+const route = useRoute()
+const router = useRouter()
 const reports = ref<OwnedReport[]>([])
 const selected = ref<OwnedReport | null>(null)
 const loading = ref(true)
@@ -92,6 +95,25 @@ async function fetchReports(): Promise<void> {
   }
 }
 
+function parseQueryId(value: unknown): number | null {
+  const candidate = Array.isArray(value) ? value[0] : value
+  if (typeof candidate !== 'string' || !/^\d+$/.test(candidate)) return null
+  const parsed = Number(candidate)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function clearReportQuery(): void {
+  if (route.query.report === undefined) return
+  const query = { ...route.query }
+  delete query.report
+  void router.replace({ query })
+}
+
+function closeSelected(): void {
+  selected.value = null
+  clearReportQuery()
+}
+
 async function openDetails(reportId: number): Promise<void> {
   detailLoading.value = true
   try {
@@ -99,9 +121,17 @@ async function openDetails(reportId: number): Promise<void> {
     selected.value = data
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
+    clearReportQuery()
   } finally {
     detailLoading.value = false
   }
+}
+
+async function openFromQuery(): Promise<void> {
+  const reportId = parseQueryId(route.query.report)
+  if (!reportId) return
+  if (selected.value?.reportId === reportId) return
+  await openDetails(reportId)
 }
 
 async function withdraw(report: OwnedReport): Promise<void> {
@@ -109,7 +139,7 @@ async function withdraw(report: OwnedReport): Promise<void> {
   try {
     await api.delete(`/api/v1/reports/${report.reportId}`)
     toasts.push('Notice withdrawn.', 'success')
-    selected.value = null
+    closeSelected()
     await fetchReports()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -122,7 +152,7 @@ async function markRecovered(report: OwnedReport): Promise<void> {
   try {
     await api.post(`/api/v1/reports/${report.reportId}/recovery`, { reason })
     toasts.push('Lost item marked recovered.', 'success')
-    selected.value = null
+    closeSelected()
     await fetchReports()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -134,10 +164,18 @@ function changePage(nextPage: number): void {
   void fetchReports()
 }
 
-onMounted(() => {
-  void fetchReports()
+onMounted(async () => {
   void fetchSummary()
+  await fetchReports()
+  await openFromQuery()
 })
+
+watch(
+  () => route.query.report,
+  () => {
+    void openFromQuery()
+  },
+)
 </script>
 
 <template>
@@ -323,14 +361,14 @@ onMounted(() => {
       @change="changePage"
     />
 
-    <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
+    <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
       <aside class="detail-drawer" aria-label="Report details">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Notice no. {{ selected.reportId }}</p>
             <h2>{{ selected.title }}</h2>
           </div>
-          <button class="icon-button" type="button" aria-label="Close details" @click="selected = null">
+          <button class="icon-button" type="button" aria-label="Close details" @click="closeSelected">
             ✕
           </button>
         </div>
