@@ -403,6 +403,96 @@ class ReportIntegrationTest {
                 fetchCsrf(reporter),
                 recovered,
                 null).statusCode());
+
+        assertEquals(409, putJson(
+                reporter,
+                "/api/v1/reports/" + own.reportId(),
+                fetchCsrf(reporter),
+                new UpdateReportRequest(
+                        "Blue wallet edited after recovery",
+                        "Blue leather wallet edited after recovery.",
+                        categoryOther,
+                        campusLocationId,
+                        "North Library entrance",
+                        LocalDateTime.now(ZoneOffset.UTC).minusDays(1),
+                        "A tiny star is engraved inside the fold.",
+                        null,
+                        null),
+                null).statusCode());
+        assertEquals(409, delete(
+                reporter,
+                "/api/v1/reports/" + own.reportId(),
+                fetchCsrf(reporter)).statusCode());
+    }
+
+    @Test
+    void publicSearchFindsCharacteristicWordFormsWithoutLeakingPrivateDataOrExpiredNotices()
+            throws Exception {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
+        OwnedReportResponse active = createLost(
+                "Calculus textbook with handwritten notes",
+                "Calculus textbook with a blue cover and handwritten notes in the margins.",
+                categoryOther,
+                "Teaching Building A, room 101",
+                now.minusHours(5),
+                "PRIVATE_COVER_NAME_HANDWRITING_SECRET");
+        runModeration(active.reportId(), "PUBLISHED");
+
+        HttpResponse<String> wordFormSearch = get(
+                newBrowser(),
+                "/api/v1/items?keyword=" + urlEncode("handwriting") + "&size=50");
+        assertEquals(200, wordFormSearch.statusCode(), wordFormSearch.body());
+        JsonNode wordFormContent = objectMapper.readTree(wordFormSearch.body()).path("content");
+        assertTrue(containsReport(wordFormContent, active.reportId()), wordFormSearch.body());
+        assertFalse(wordFormSearch.body().contains("PRIVATE_COVER_NAME_HANDWRITING_SECRET"));
+        assertFalse(wordFormSearch.body().contains("privateIdentifiers"));
+
+        HttpResponse<String> multiWordSearch = get(
+                newBrowser(),
+                "/api/v1/items?keyword=" + urlEncode("calculus textbook with handwriting") + "&size=50");
+        assertEquals(200, multiWordSearch.statusCode(), multiWordSearch.body());
+        assertTrue(containsReport(
+                objectMapper.readTree(multiWordSearch.body()).path("content"),
+                active.reportId()));
+
+        HttpResponse<String> privateSearch = get(
+                newBrowser(),
+                "/api/v1/items?keyword=PRIVATE_COVER_NAME_HANDWRITING_SECRET");
+        assertEquals(200, privateSearch.statusCode(), privateSearch.body());
+        assertEquals(0, objectMapper.readTree(privateSearch.body()).path("totalItems").asInt());
+
+        OwnedReportResponse expired = createLost(
+                "Expired blue umbrella",
+                "A blue folding umbrella that should no longer be public.",
+                categoryOther,
+                "North Library entrance",
+                now.minusDays(20),
+                "Private expired detail");
+        runModeration(expired.reportId(), "PUBLISHED");
+        jdbc.update(
+                """
+                UPDATE item_reports
+                SET created_at = DATE_SUB(CURRENT_TIMESTAMP(6), INTERVAL 30 DAY),
+                    expires_at = DATE_SUB(CURRENT_TIMESTAMP(6), INTERVAL 1 DAY),
+                    occurred_at = DATE_SUB(CURRENT_TIMESTAMP(6), INTERVAL 25 DAY)
+                WHERE report_id = ?
+                """,
+                expired.reportId());
+        HttpResponse<String> expiredSearch = get(
+                newBrowser(),
+                "/api/v1/items?keyword=" + urlEncode("Expired blue umbrella"));
+        assertEquals(200, expiredSearch.statusCode(), expiredSearch.body());
+        assertEquals(0, objectMapper.readTree(expiredSearch.body()).path("totalItems").asInt());
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + expired.reportId()).statusCode());
+    }
+
+    private boolean containsReport(JsonNode content, long reportId) {
+        for (JsonNode item : content) {
+            if (item.path("reportId").asLong() == reportId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test
