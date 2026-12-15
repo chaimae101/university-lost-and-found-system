@@ -77,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(9, applied);
+        assertEquals(10, applied);
     }
 
     @Test
@@ -111,6 +111,8 @@ class DatabaseFoundationTest {
         assertIndexExists("claims", "uq_claims_active_claimant_per_report", "BTREE");
         assertIndexExists("handover_records", "uq_handover_one_non_cancelled_per_item", "BTREE");
         assertIndexExists("match_suggestions", "uq_match_pair_version_fingerprint", "BTREE");
+        assertIndexExists("match_suggestions", "uq_match_current_pair", "BTREE");
+        assertIndexExists("notifications", "uq_notifications_recipient_dedupe", "BTREE");
         assertIndexExists("match_review_history", "ix_match_review_timeline", "BTREE");
         assertIndexExists("handover_status_history", "ix_handover_history_timeline", "BTREE");
         assertColumnExists("found_report_details", "private_identifiers");
@@ -120,6 +122,8 @@ class DatabaseFoundationTest {
         assertColumnExists("match_suggestions", "current_snapshot");
         assertColumnExists("handover_records", "active_or_completed_report_id");
         assertColumnExists("match_suggestions", "review_status");
+        assertColumnExists("match_suggestions", "current_pair_key");
+        assertColumnExists("notifications", "dedupe_key");
         assertColumnExists("users", "university_id");
         assertColumnExists("users", "affiliation_type");
         assertColumnExists("users", "verified_by");
@@ -134,13 +138,19 @@ class DatabaseFoundationTest {
         assertEquals(3, countRows("roles"));
         assertEquals(6, countRows("categories"));
         assertEquals(3, countRows("storage_arrangements"));
-        assertEquals(5, countRows("match_factor_types"));
-        assertEquals(12, countRows("system_settings"));
+        assertEquals(6, countRows("match_factor_types"));
+        assertEquals(14, countRows("system_settings"));
         assertEquals("45", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.minimum_score'",
                 String.class));
         assertEquals("75", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.strong_score'",
+                String.class));
+        assertEquals("rules-v2", jdbc.queryForObject(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.algorithm_version'",
+                String.class));
+        assertEquals("20", jdbc.queryForObject(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.weight.characteristics'",
                 String.class));
         assertEquals(1, countRows("admin_bootstrap_state"));
         assertEquals(2, countRows("users"), "Only this test's fixture users should exist");
