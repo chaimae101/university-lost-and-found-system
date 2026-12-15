@@ -6,6 +6,10 @@ ROOT = Path(__file__).resolve().parent
 MIGRATIONS = ROOT / "migrations"
 
 
+def version_order(path: Path) -> int:
+    return int(path.name.split("__", 1)[0][1:])
+
+
 def export(source_names: list[str], target_name: str, header: str) -> None:
     target = ROOT / target_name
     sql = "\n\n".join(
@@ -19,7 +23,7 @@ def main() -> None:
     export(
         [
             path.name
-            for path in sorted(MIGRATIONS.glob("V*__*.sql"))
+            for path in sorted(MIGRATIONS.glob("V*__*.sql"), key=version_order)
             if not path.name.endswith("_reference_data.sql")
         ],
         "schema.sql",

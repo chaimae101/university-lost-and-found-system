@@ -11,11 +11,15 @@ ROOT = Path(__file__).resolve().parent
 MIGRATIONS = ROOT / "migrations"
 
 
+def version_order(path: Path) -> int:
+    return int(path.name.split("__", 1)[0][1:])
+
+
 class MigrationContractTests(unittest.TestCase):
     def test_schema_snapshot_matches_all_ddl_migrations(self):
         sources = [
             path
-            for path in sorted(MIGRATIONS.glob("V*__*.sql"))
+            for path in sorted(MIGRATIONS.glob("V*__*.sql"), key=version_order)
             if not path.name.endswith("_reference_data.sql")
         ]
         source = "\n\n".join(path.read_text(encoding="utf-8").rstrip() for path in sources)
@@ -38,7 +42,7 @@ class MigrationContractTests(unittest.TestCase):
         )
 
     def test_migrations_are_versioned_and_ordered(self):
-        names = sorted(path.name for path in MIGRATIONS.glob("V*__*.sql"))
+        names = [path.name for path in sorted(MIGRATIONS.glob("V*__*.sql"), key=version_order)]
         self.assertEqual(
             names,
             [
@@ -51,8 +55,28 @@ class MigrationContractTests(unittest.TestCase):
                 "V7__claim_workflow_constraints_and_responses.sql",
                 "V8__matching_review_and_handover_workflows.sql",
                 "V9__university_profiles_locations_and_staff.sql",
+                "V10__reliability_matching_and_notification_constraints.sql",
             ],
         )
+
+    def test_v10_notification_dedupe_current_match_and_characteristic_factor(self):
+        migration = (
+            MIGRATIONS / "V10__reliability_matching_and_notification_constraints.sql"
+        ).read_text(encoding="utf-8")
+        for expected in (
+            "ADD COLUMN dedupe_key VARCHAR(191)",
+            "uq_notifications_recipient_dedupe",
+            "uq_match_current_pair",
+            "current_pair_key VARCHAR(160)",
+            "CHARACTERISTICS",
+            "matching.weight.characteristics",
+            "matching.reconciled_version",
+            "UPDATE system_settings SET setting_value = 'rules-v2'",
+            "matching.weight.date",
+            "matching.weight.location",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotRegex(migration, r"(?i)(password|jwt_secret|bootstrap_secret)\s*=")
 
     def test_v9_university_profiles_locations_and_staff(self):
         migration = (
@@ -195,7 +219,7 @@ class MigrationContractTests(unittest.TestCase):
     def test_erd_entities_match_migration_tables(self):
         schema = "\n".join(
             path.read_text(encoding="utf-8")
-            for path in sorted(MIGRATIONS.glob("V*__*.sql"))
+            for path in sorted(MIGRATIONS.glob("V*__*.sql"), key=version_order)
             if not path.name.endswith("_reference_data.sql")
         )
         declared = {
