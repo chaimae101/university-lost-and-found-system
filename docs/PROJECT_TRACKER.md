@@ -424,3 +424,33 @@ Six authentication unit tests and five matching-scorer unit tests pass. Claim tr
 ## 10. Current delivery status
 
 The database, authentication, report/search, profile, and category/location administration APIs are implemented and tested. Next proceed to claims/evidence, storage/handover, notifications, and analytics. Frontend and all bonus features remain in scope. No public deployment has been made.
+
+## 11. Reliability hardening follow-up (2026-12-15)
+
+The earlier delivery note above is retained as historical context. The implemented full-stack
+application now includes the following reliability work:
+
+- **Dataset hygiene:** `database/demo_seed.sql` leaves `8009` (calculus textbook with handwritten
+  notes) published and publicly searchable while keeping its private identifier private; historical
+  match snapshots are marked non-current and notification links reference current eligible records.
+- **Database:** V10 adds per-recipient notification dedupe keys, one-current-pair uniqueness, the
+  characteristic matching factor/weight, calibrated `rules-v2` defaults, and a reconciliation setting;
+  `schema.sql`/`seed.sql` snapshots and 17 migration/design checks are updated.
+- **Backend:** characteristic/word-form scoring, threshold-only persistence, stale-safe lists,
+  post-commit fresh-transaction recomputation, startup/admin reconciliation, idempotent notification
+  creation, word-form/expiry-aware public search, row-locked moderation with required rejection reason
+  and claim/reservation guards, and recovered-lost edit/withdraw locks.
+- **Frontend:** event-aware notification deep links with query-driven auto-open for matches, claims,
+  admin claims, and owned reports; updated specific local Unsplash/Pexels item fallback photography
+  and credits.
+- **Verification:** 74 backend tests pass on the isolated `lost_found_test` database (including a
+  dedicated WebSocket duplicate-push test), 17 migration/design checks pass, the frontend production
+  build passes, and browser checks confirmed homepage search/imagery and exact notification deep
+  links. See `docs/testing/TEST_REPORT.md` and `docs/testing/RELIABILITY_QA.md`.
+- **Contribution tracking:** all commits so far, including the new work, are authored under
+  `chaimae101 <chaimaabouhas@gmail.com>`. The agreed responsibility split and contribution-planning
+  counts are recorded in `docs/CONTRIBUTION_PLAN.md`; other members' Git identities are not to be
+  used until explicitly authorized by the user.
+- **Push status:** local only; the two earlier unpushed commits (`0a24e7b`, `69a463a`) and the new
+  commits have not been pushed yet. GitHub connectivity must be rechecked and approval obtained
+  before any push.

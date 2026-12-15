@@ -331,7 +331,7 @@ reason → review history/audit written → on confirmation, both owners receive
 The release is acceptable for the course baseline when:
 
 1. V1-V10 Flyway migrations apply cleanly to MySQL 8.4 and all 17 migration/design checks pass.
-2. The full Maven suite passes 73/73 on a clean schema (58 integration including WebSocket, moderation,
+2. The full Maven suite passes 74/74 on a clean schema (59 integration including WebSocket, moderation,
    reconciliation, and demo seed; 15 unit; 9 database-foundation tests are included in the integration total).
 3. `npm run build` completes the Vue type-check and production build.
 4. The browser journeys in `docs/testing/TEST_REPORT.md` pass against the real API, including

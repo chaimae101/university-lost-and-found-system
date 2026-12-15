@@ -235,7 +235,7 @@ The original course materials and approved design decisions are tracked in [`doc
 - [Software Requirements Specification](docs/SRS/SRS.md) — roles, functional/non-functional requirements, five use cases, acceptance criteria, glossary.
 - [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state machines, matching/security/notification design, six wireframes.
 - [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts and the authenticated STOMP endpoint.
-- [Test report](docs/testing/TEST_REPORT.md) — strategy, 42 functional cases, 59/59 results, bug log, coverage gaps.
+- [Test report](docs/testing/TEST_REPORT.md) - strategy, 50 functional cases, 74/74 results, 17 migration/design checks, bug log, coverage gaps.
 - [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette, new components, photography, and known issues.
 - [Photography credits](docs/PHOTO_CREDITS.md) - Unsplash and Pexels sources and licensing.
 - [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
@@ -328,7 +328,7 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1-V10 were freshly applied and verified on MySQL 8.4. All 17 migration/design checks pass, and the full Maven suite passes 73/73 (58 integration including 9 database foundation, 15 unit). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
+- Flyway migrations V1-V10 were freshly applied and verified on MySQL 8.4. All 17 migration/design checks pass, and the full Maven suite passes 74/74 (59 integration including 9 database foundation, 15 unit). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
 - `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission with photo previews and moderation, public browse with real image thumbnails and fallback illustrations, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, profile affiliation fields, staff/administrator route separation, analytics charts with recovery and location metrics, audit filters, responsive 390/834/1280 layouts, and a live WebSocket notification toast. A [nine-image screenshot pack](docs/testing/screenshots/) with before/after redesign evidence is committed; the visual redesign is documented in [docs/design/FRONTEND_REDESIGN.md](docs/design/FRONTEND_REDESIGN.md). An automated frontend unit/E2E suite is not included yet.
 - Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, university affiliation verification, staff account management, report CRUD/search/moderation, report images, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
