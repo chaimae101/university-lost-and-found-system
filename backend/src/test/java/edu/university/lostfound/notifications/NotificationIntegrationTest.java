@@ -2,6 +2,8 @@ package edu.university.lostfound.notifications;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.CookieManager;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
@@ -67,6 +70,9 @@ class NotificationIntegrationTest {
 
     @Autowired
     private JwtTokenService jwtTokens;
+
+    @Autowired
+    private NotificationService notifications;
 
     private String emailPrefix;
     private final List<String> testEmails = new ArrayList<>();
@@ -323,6 +329,60 @@ class NotificationIntegrationTest {
     }
 
     @Test
+    void duplicateNotificationEventsAreSuppressedAtTheDatabaseRoot() throws Exception {
+        String title = "Duplicate-guard notification item";
+        long reportId = createPublishedFoundReport(
+                reporter,
+                otherCategoryId,
+                title,
+                "Synthetic report for notification deduplication tests.",
+                "PRIVATE_DUPLICATE_IDENTIFIER");
+        long claimId = submitClaim(claimant, reportId, "Claimant evidence for deduplication test.");
+
+        notifications.claimSubmitted(claimantId, claimId, title);
+        notifications.claimStatusChanged(
+                claimantId, claimId, title, "APPROVED", "Ownership verified at the desk.");
+        notifications.claimStatusChanged(
+                claimantId, claimId, title, "APPROVED", "Ownership verified at the desk.");
+
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED'
+                """,
+                Integer.class,
+                claimantId,
+                claimId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_STATUS_CHANGED'
+                """,
+                Integer.class,
+                claimantId,
+                claimId));
+        String dedupeKey = jdbc.queryForObject(
+                """
+                SELECT dedupe_key FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED'
+                """,
+                String.class,
+                claimantId,
+                claimId);
+        assertNotNull(dedupeKey);
+
+        assertThrows(DuplicateKeyException.class, () -> jdbc.update(
+                """
+                INSERT INTO notifications
+                    (recipient_id, event_type, title, body, claim_id, dedupe_key)
+                VALUES (?, 'CLAIM_SUBMITTED', 'Duplicate', 'Duplicate', ?, ?)
+                """,
+                claimantId,
+                claimId,
+                dedupeKey));
+    }
+
+    @Test
     void moderationAndConfirmedMatchesNotifyOwnersWithoutPrivateFacts() throws Exception {
         String lostTitle = "Blue leather wallet with silver clasp";
         String foundTitle = "Blue leather wallet with silver clasp";
@@ -410,6 +470,15 @@ class NotificationIntegrationTest {
                 """,
                 Integer.class,
                 reporterId,
+                suggestionId));
+        notifications.matchConfirmed(lostOwnerId, suggestionId, lostTitle);
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_CONFIRMED'
+                """,
+                Integer.class,
+                lostOwnerId,
                 suggestionId));
         String lostOwnerBody = jdbc.queryForObject(
                 """
