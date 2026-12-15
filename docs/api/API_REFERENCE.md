@@ -14,7 +14,9 @@ contract; a generated OpenAPI specification remains future work.
 - Tools/tests may send `Authorization: Bearer <jwt>`.
 - Public routes: `/auth/csrf`, `/auth/register`, `/auth/login`, `/auth/login`, `/admin/bootstrap`, and
   the read-only public item/reference routes.
-- `/admin/**` requires `ADMIN`; other `/api/v1/**` routes require authentication.
+- Operational `/admin/**` workflow routes require `STAFF` or `ADMIN`; sensitive account, reference,
+  analytics, audit, matching-settings, and safekeeping-settings routes require `ADMIN`. Other
+  `/api/v1/**` routes require authentication.
 
 ### CSRF
 
@@ -111,7 +113,7 @@ Public. Query parameters:
 | Name | Type | Notes |
 |---|---|---|
 | `kind` | string | `LOST` or `FOUND` |
-| `keyword` | string | Title/description text search |
+| `keyword` | string | Public title/description/location search; word-form and prefix tolerant (e.g. `handwriting` finds `handwritten`), never searches private fields |
 | `categoryId` | long | Category filter |
 | `locationId` | long | Campus-location filter |
 | `location` | string | Location text filter |
@@ -140,14 +142,15 @@ Public. Query parameters:
 }
 ```
 
-Private identifiers, reporter university identity, and claim evidence are never included. Published
-found reports expose the potentially-valuable flag as a workflow hint, not proof of value or an
-official police registration.
+Private identifiers, reporter university identity, and claim evidence are never included. Only
+non-expired published reports are returned; recovered lost notices are hidden. Published found
+reports expose the potentially-valuable flag as a workflow hint, not proof of value or an official
+police registration.
 
 ### GET `/items/{reportId}`
 
-Public. **200** `PublicItemResponse`; `404` if not published/unknown or if a lost notice is already
-recovered.
+Public. **200** `PublicItemResponse`; `404` if not published/unknown, expired, or if a lost notice is
+already recovered.
 
 ### GET `/items/{reportId}/images/{imageId}`
 
@@ -200,7 +203,8 @@ including private identifiers for the owner.
 ### GET / PUT / DELETE `/reports/{reportId}`
 
 Owner-only read/update/withdraw. **200** updated report; `204` on withdraw. Withdraw records history;
-it does not delete rows.
+it does not delete rows. Recovered lost reports and found reports with active claims or reserved/
+returned items are locked (`409 REPORT_RECOVERED_LOCKED|REPORT_HAS_ACTIVE_CLAIM`).
 
 ### POST `/reports/{reportId}/recovery`
 
@@ -318,15 +322,17 @@ Report owner + CSRF. Hides the suggestion for that user only. **200** `{ "sugges
 
 ### GET `/admin/matches`
 
-Admin. Filters `reviewStatus`, `strength`, pagination. **200** `ReportPage<AdminMatchSummaryResponse>`.
+`STAFF` or `ADMIN`. Filters `reviewStatus`, `strength`, pagination. **200**
+`ReportPage<AdminMatchSummaryResponse>`.
 
 ### GET `/admin/matches/{suggestionId}`
 
-Admin. **200** `AdminMatchDetailsResponse` with both previews, score/factors, review history.
+`STAFF` or `ADMIN`. **200** `AdminMatchDetailsResponse` with both previews, score/factors, review
+history.
 
 ### PATCH `/admin/matches/{suggestionId}/review`
 
-Admin + CSRF.
+`STAFF` or `ADMIN` + CSRF.
 
 ```json
 { "status": "CONFIRMED", "reason": "Public report facts are consistent." }
@@ -337,8 +343,15 @@ details; `409 MATCH_ALREADY_REVIEWED|MATCH_REVIEW_CHANGED`.
 
 ### GET / PUT `/admin/matching/settings`
 
-Admin (+ CSRF for PUT). Read `minimumScore`, `strongScore`, and weights; update with
-`{ "minimumScore": 45, "strongScore": 75 }`; `strongScore > minimumScore` required.
+Admin (+ CSRF for PUT). Read `minimumScore`, `strongScore`, `weights` (including `CHARACTERISTICS`),
+and `algorithmVersion`; update with `{ "minimumScore": 45, "strongScore": 75 }`;
+`strongScore > minimumScore` required.
+
+### POST `/admin/matching/settings/reconcile`
+
+Admin + CSRF. Recomputes current snapshots for every eligible published report and returns
+`{ "reportsRecomputed": n, "algorithmVersion": "rules-v2" }`. Legacy snapshots are also reconciled
+automatically once after an algorithm version upgrade.
 
 ## 7. Safekeeping
 
@@ -426,7 +439,10 @@ Confirms physical collection, sets item `RETURNED`, appends custody/state/histor
 
 Authenticated. `unreadOnly` (default false), pagination. **200** `ReportPage<NotificationResponse>`.
 Fields: `notificationId`, `eventType`, `title`, `body`, `reportId`, `claimId`, `suggestionId`,
-`createdAt`, `readAt`.
+`createdAt`, `readAt`. Each persisted event carries an internal per-recipient `dedupe_key` protected
+by a unique constraint, so retried or repeated logical events return the existing record and are
+never pushed twice. The SPA uses the event type and resource ID to deep-link "Open related record"
+to the exact suggestion, claim, staff claim review, owned report, or related notice.
 
 ### GET `/notifications/unread-count`
 
