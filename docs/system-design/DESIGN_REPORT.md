@@ -39,7 +39,7 @@ flowchart LR
   end
 
   subgraph Data["Data tier"]
-    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1–V9")]
+    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1-V10")]
   end
 
   SPA -->|"JSON + HttpOnly JWT cookie<br/>X-XSRF-TOKEN"| Security
@@ -91,8 +91,10 @@ validated metadata.
 
 ## 3. Relational model
 
-Fresh V1–V9 schema: **32 application tables**, with V9 adding university affiliation and verification,
-campus-location verification metadata, the valuable-item flag, and staff storage assignments.
+Fresh V1-V10 schema: **32 application tables**, with V9 adding university affiliation and
+verification, campus-location verification metadata, the valuable-item flag, and staff storage
+assignments, and V10 adding notification dedupe keys, one-current-snapshot uniqueness, the
+characteristics matching factor, calibrated weights, and the reconciliation setting.
 
 ```mermaid
 erDiagram
@@ -189,14 +191,27 @@ reserves but does not return; only completed handover sets `RETURNED`.
 
 ## 4. Matching design
 
-- Inputs: category equality, title term overlap, public-description overlap, event-time proximity,
-  and canonical/reported location compatibility.
-- Weights and thresholds are read from `system_settings`; defaults: minimum 45, strong 75.
-- Score = weighted factor contributions (0–100) with human-readable explanations.
-- Eligibility requires published reports with compatible kind/availability and different reporters.
-- A source fingerprint of public inputs versions snapshots after edits.
+- Inputs: category agreement (generic `OTHER` is only partial evidence), normalized title overlap
+  (containment-weighted), normalized public-description overlap, distinguishing item characteristics
+  (colour, material, condition, handwritten notes, etc.), and event-time/location proximity as
+  supporting signals only. Text is normalized for case, accents, plurals, common synonyms, and word
+  forms (`handwriting`/`handwritten`).
+- Weights and thresholds are read from `system_settings`; defaults: category 30, name 20,
+  description 20, characteristics 20, date 5, location 5; minimum 45, strong 75.
+- Score = weighted factor contributions (0-100) across six factors with human-readable explanations.
+  Category/date/location alone cannot reach the threshold, so unrelated `OTHER` items do not match.
+  Only scores at or above the minimum threshold are persisted and notified.
+- Eligibility requires published, non-expired reports with compatible kind/availability and
+  different reporters.
+- A source fingerprint of public inputs versions snapshots after edits; V10 enforces one current
+  snapshot per pair/algorithm version and retires legacy snapshots. Re-evaluation runs after commit
+  in a fresh `READ_COMMITTED` transaction, and legacy snapshots reconcile at startup or via the
+  admin-only reconcile endpoint, so publish order/concurrency cannot hide valid matches.
 - Strength (`POTENTIAL`/`STRONG`) is distinct from review (`PENDING`/`CONFIRMED`/`DISMISSED`).
 - Confirmation notifies both owners but never changes claims, custody, or item state.
+- Moderation and ownership locks keep states consistent: found reports with active claims or
+  reserved/returned items cannot be archived/expired, and recovered lost reports cannot be edited or
+  withdrawn.
 
 ## 5. API design summary
 
@@ -210,13 +225,14 @@ contracts:
 | GET | `/api/v1/items/{id}` | Public | Public item facts only |
 | POST | `/api/v1/reports/lost` | User + CSRF | Create lost notice |
 | POST | `/api/v1/reports/found` | User + CSRF | Create found notice/custody arrangement |
-| PATCH | `/api/v1/admin/reports/{id}/moderation` | Admin + CSRF | Publication transition |
+| PATCH | `/api/v1/admin/reports/{id}/moderation` | Staff/Admin + CSRF | Reasoned publication transition |
 | POST | `/api/v1/claims` | User + CSRF | Private ownership claim |
-| PATCH | `/api/v1/admin/claims/{id}/status` | Admin + CSRF | Reasoned claim decision |
+| PATCH | `/api/v1/admin/claims/{id}/status` | Staff/Admin + CSRF | Reasoned claim decision |
 | GET | `/api/v1/matches` | User | Own current suggestions |
-| PATCH | `/api/v1/admin/matches/{id}/review` | Admin + CSRF | Confirm/dismiss suggestion |
-| POST | `/api/v1/admin/handovers` | Admin + CSRF | Schedule collection |
-| PATCH | `/api/v1/admin/handovers/{id}/complete` | Admin + CSRF | Confirm physical return |
+| PATCH | `/api/v1/admin/matches/{id}/review` | Staff/Admin + CSRF | Confirm/dismiss suggestion |
+| POST | `/api/v1/admin/matching/settings/reconcile` | Admin + CSRF | Recompute eligible snapshots |
+| POST | `/api/v1/admin/handovers` | Staff/Admin + CSRF | Schedule collection |
+| PATCH | `/api/v1/admin/handovers/{id}/complete` | Staff/Admin + CSRF | Confirm physical return |
 | GET | `/api/v1/notifications` | User | Private inbox |
 | GET | `/api/v1/admin/analytics/overview` | Admin | Operational totals |
 | GET | `/api/v1/admin/audit-logs` | Admin | Filterable audit timeline |
@@ -241,12 +257,17 @@ Error format: `{ timestamp, status, code, message }`; no stack traces or confide
 ## 7. Notification design
 
 1. Domain service writes the notification in the same transaction as the workflow change.
-2. The notification is persisted first; the repository returns its ID and the saved response.
-3. `NotificationPushService` registers an `afterCommit` callback.
+2. The repository inserts with a logical per-recipient `dedupe_key`; a database unique constraint on
+   `(recipient_id, dedupe_key)` and an idempotent lookup return the existing row on replay, so only
+   the first insert pushes or creates a notification record.
+3. `NotificationPushService` registers an `afterCommit` callback for newly created rows only.
 4. After commit, `SimpMessagingTemplate.convertAndSendToUser(userId, "/queue/notifications", payload)`.
 5. The SPA receives the JSON frame, increments the unread badge, shows a toast, and dispatches a
    page event; the notifications page refreshes from REST.
 6. If the socket is down, 60-second polling and normal inbox requests remain authoritative.
+7. Notification links deep-link to the exact related suggestion (`/me/matches?suggestion=ID`), claim
+   (`/me/claims?claim=ID` or `/admin/claims?claim=ID` for review alerts), owned report
+   (`/me/reports?report=ID`), or public found notice (`/items/ID`) for handover alerts.
 
 The WebSocket endpoint is authenticated by the JWT cookie or bearer handshake; user destinations use
 the numeric user ID as the STOMP principal.
