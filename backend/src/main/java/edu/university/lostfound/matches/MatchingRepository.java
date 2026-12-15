@@ -148,6 +148,7 @@ public class MatchingRepository {
                 decimal(settings, "matching.weight.category"),
                 decimal(settings, "matching.weight.name"),
                 decimal(settings, "matching.weight.description"),
+                decimal(settings, "matching.weight.characteristics"),
                 decimal(settings, "matching.weight.date"),
                 decimal(settings, "matching.weight.location"));
     }
@@ -560,6 +561,7 @@ public class MatchingRepository {
             java.math.BigDecimal categoryWeight,
             java.math.BigDecimal nameWeight,
             java.math.BigDecimal descriptionWeight,
+            java.math.BigDecimal characteristicsWeight,
             java.math.BigDecimal dateWeight,
             java.math.BigDecimal locationWeight) {
 
@@ -568,6 +570,7 @@ public class MatchingRepository {
                     categoryWeight,
                     nameWeight,
                     descriptionWeight,
+                    characteristicsWeight,
                     dateWeight,
                     locationWeight);
         }

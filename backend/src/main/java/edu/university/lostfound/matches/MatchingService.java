@@ -323,6 +323,7 @@ public class MatchingService {
         weights.put("CATEGORY", settings.categoryWeight());
         weights.put("NAME", settings.nameWeight());
         weights.put("DESCRIPTION", settings.descriptionWeight());
+        weights.put("CHARACTERISTICS", settings.characteristicsWeight());
         weights.put("DATE", settings.dateWeight());
         weights.put("LOCATION", settings.locationWeight());
         return new MatchingSettingsResponse(settings.minimumScore(), settings.strongScore(), Map.copyOf(weights));
@@ -331,6 +332,7 @@ public class MatchingService {
     private String explanation(String code) {
         return switch (code) {
             case "CATEGORY_SAME" -> "The reports use the same item category.";
+            case "CATEGORY_BROAD_MATCH" -> "The reports use a broad or related item category.";
             case "CATEGORY_DIFFERENT" -> "The reports use different item categories.";
             case "NAME_CLOSE" -> "The item names have strong keyword overlap.";
             case "NAME_SHARED_WORDS" -> "The item names share some keywords.";
@@ -338,6 +340,12 @@ public class MatchingService {
             case "DESCRIPTION_SHARED_TERMS" -> "The public descriptions share several terms.";
             case "DESCRIPTION_SOME_OVERLAP" -> "The public descriptions share some terms.";
             case "DESCRIPTION_NO_OVERLAP" -> "The public descriptions do not share terms.";
+            case "CHARACTERISTICS_MATCH" ->
+                    "The reports share distinguishing characteristics such as colour, material, or condition.";
+            case "CHARACTERISTICS_SOME_OVERLAP" ->
+                    "The reports share some distinguishing characteristics.";
+            case "CHARACTERISTICS_NO_OVERLAP" ->
+                    "The reports do not share distinguishing characteristics.";
             case "DATE_WITHIN_24_HOURS" -> "The reported dates are within 24 hours.";
             case "DATE_WITHIN_3_DAYS" -> "The reported dates are within three days.";
             case "DATE_WITHIN_7_DAYS" -> "The reported dates are within seven days.";
