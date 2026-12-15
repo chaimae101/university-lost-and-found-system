@@ -89,6 +89,54 @@ class DemoSeedIntegrationTest {
                 WHERE suggestion_id BETWEEN 7001 AND 7099 AND review_status = 'PENDING'
                 """,
                 Integer.class));
+        assertEquals(2, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions
+                WHERE suggestion_id BETWEEN 7001 AND 7099 AND current_snapshot = TRUE
+                """,
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions
+                WHERE suggestion_id BETWEEN 7001 AND 7099 AND review_status = 'DISMISSED'
+                """,
+                Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions ms
+                JOIN item_reports lost ON lost.report_id = ms.lost_report_id
+                JOIN item_reports found ON found.report_id = ms.found_report_id
+                JOIN lost_report_details ld ON ld.report_id = lost.report_id
+                JOIN found_report_details fd ON fd.report_id = found.report_id
+                WHERE ms.suggestion_id BETWEEN 7001 AND 7099
+                  AND ms.current_snapshot = TRUE
+                  AND (
+                      ms.algorithm_version <> 'rules-v2'
+                      OR ms.score_snapshot < 45
+                      OR lost.publication_status <> 'PUBLISHED'
+                      OR found.publication_status <> 'PUBLISHED'
+                      OR ld.recovery_status <> 'OPEN'
+                      OR fd.found_item_status <> 'AVAILABLE'
+                  )
+                """,
+                Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions ms
+                LEFT JOIN (
+                    SELECT suggestion_id, COUNT(*) AS factor_count,
+                           ROUND(SUM(contribution_points), 2) AS factor_total
+                    FROM match_factors
+                    WHERE suggestion_id BETWEEN 7001 AND 7099
+                    GROUP BY suggestion_id
+                ) factors ON factors.suggestion_id = ms.suggestion_id
+                WHERE ms.suggestion_id BETWEEN 7001 AND 7099
+                  AND (factors.factor_count <> 6 OR factors.factor_total <> ms.score_snapshot)
+                """,
+                Integer.class));
+        assertEquals("PUBLISHED", jdbc.queryForObject(
+                "SELECT publication_status FROM item_reports WHERE report_id = 8009",
+                String.class));
         assertEquals(1, jdbc.queryForObject(
                 """
                 SELECT COUNT(*) FROM claims
@@ -128,6 +176,39 @@ class DemoSeedIntegrationTest {
                 """
                 SELECT COUNT(*) FROM notifications
                 WHERE (report_id IS NOT NULL) + (claim_id IS NOT NULL) + (suggestion_id IS NOT NULL) <> 1
+                """,
+                Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE notification_id BETWEEN 3001 AND 3099 AND dedupe_key IS NULL
+                """,
+                Integer.class));
+        assertEquals(11, jdbc.queryForObject(
+                """
+                SELECT COUNT(DISTINCT recipient_id, dedupe_key) FROM notifications
+                WHERE notification_id BETWEEN 3001 AND 3099
+                """,
+                Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications n
+                LEFT JOIN match_suggestions ms ON ms.suggestion_id = n.suggestion_id
+                LEFT JOIN item_reports lost ON lost.report_id = ms.lost_report_id
+                LEFT JOIN item_reports found ON found.report_id = ms.found_report_id
+                LEFT JOIN lost_report_details ld ON ld.report_id = lost.report_id
+                LEFT JOIN found_report_details fd ON fd.report_id = found.report_id
+                WHERE n.notification_id BETWEEN 3001 AND 3099
+                  AND n.suggestion_id IS NOT NULL
+                  AND (
+                      ms.suggestion_id IS NULL
+                      OR ms.current_snapshot = FALSE
+                      OR ms.review_status NOT IN ('PENDING', 'CONFIRMED')
+                      OR lost.publication_status <> 'PUBLISHED'
+                      OR found.publication_status <> 'PUBLISHED'
+                      OR ld.recovery_status <> 'OPEN'
+                      OR fd.found_item_status <> 'AVAILABLE'
+                  )
                 """,
                 Integer.class));
         assertEquals(0, jdbc.queryForObject(
