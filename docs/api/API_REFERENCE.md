@@ -224,12 +224,12 @@ Owner-only + CSRF. Removes one image while the report remains editable. **204**.
 
 ### GET `/admin/reports`
 
-Admin. Filters `kind`, `status` (default `SUBMITTED`), `page`, `size`. **200**
-`ReportPage<PublicItemResponse>` moderation queue.
+`STAFF` or `ADMIN`. Filters `kind`, `status` (default `SUBMITTED`), `page`, `size`. **200**
+`ReportPage<PublicItemResponse>` moderation queue (public fields only).
 
 ### GET `/admin/reports/{reportId}`
 
-Admin. **200** `OwnedReportResponse` including private identifiers.
+`STAFF` or `ADMIN`. **200** `OwnedReportResponse` including private identifiers.
 
 ### PATCH `/admin/reports/{reportId}/moderation`
 
@@ -310,7 +310,11 @@ claimant/report owner; `409` invalid transition/item unavailable.
 
 Authenticated. Optional `strength` (`POTENTIAL`/`STRONG`), pagination. **200**
 `ReportPage<UserMatchResponse>` with `score`, `strength`, `reviewStatus`, other public report preview,
-and factor explanations.
+and factor explanations (`CATEGORY`, `NAME`, `DESCRIPTION`, `CHARACTERISTICS`, `DATE`, `LOCATION`).
+Only current `rules-v2` snapshots at or above the potential threshold for eligible reports are
+listed; stale or ineligible rows are skipped rather than failing the whole response. Default weights
+are 30/20/20/20/5/5 (dates and locations are supporting signals); only matches at or above the
+threshold are persisted and notified.
 
 ### GET `/matches/{suggestionId}`
 
