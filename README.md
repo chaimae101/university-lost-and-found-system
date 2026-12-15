@@ -47,11 +47,13 @@ State-changing browser requests must send the `X-XSRF-TOKEN` header matching the
 | `DELETE` | `/api/v1/reports/{reportId}/images/{imageId}` | Remove an owned report image while the report remains editable. |
 | `GET` | `/api/v1/admin/reports` | View the paginated moderation queue. |
 | `GET` | `/api/v1/admin/reports/{reportId}` | View report details for moderation, including private identifiers. |
-| `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | Apply an allowed moderation transition with a reason. |
+| `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | Apply an allowed moderation transition; rejection requires a reason. |
 | `GET` | `/api/v1/categories` | List active categories. |
 | `GET` | `/api/v1/locations` | List configured campus locations. |
 
-Public item responses do not include private identifiers, reporter university identity, or claim evidence. Public search returns published reports only and excludes lost reports marked recovered. Public report images are available only for published reports; unpublished images are restricted to the owner, staff, and administrators. Images are limited to five per report, 5 MiB each, and the server validates the file signature rather than trusting the client media type.
+Public item responses do not include private identifiers, reporter university identity, or claim evidence. Public search returns non-expired published reports only, excludes lost reports marked recovered, and matches keyword word forms (for example `handwriting` finds `handwritten`) using only public fields. Public report images are available only for published reports; unpublished images are restricted to the owner, staff, and administrators. Images are limited to five per report, 5 MiB each, and the server validates the file signature rather than trusting the client media type.
+
+Moderation locks the report row while applying a transition, records the reason and actor in status history, writes an explicit audit summary, notifies the owner, and applies the new visibility to the public ledger. Rejection requires a reason. Found reports with active claims or reserved/returned items cannot be archived or expired, and recovered lost reports cannot be edited or withdrawn, so publication, claim, custody, and recovery states stay consistent.
 
 ## Implemented category and location administration
 
@@ -129,9 +131,9 @@ Custody updates are append-only events; the current arrangement, custodian, and 
 
 ## Implemented matching suggestions
 
-The rule-based matcher uses public report data only: category, title keywords, public-description keywords, event time, and reported location. It reads the established factor weights from `system_settings`; administrators can configure the minimum potential score and strong score (`45` and `75` by default). Scores below the configured potential threshold are not shown. Strength (`POTENTIAL` or `STRONG`) is separate from administrator review (`PENDING`, `CONFIRMED`, `DISMISSED`); `DISMISSED` is the administrative rejection of a suggestion.
+The rule-based matcher uses public report data only: category, title terms, public-description terms, distinguishing item characteristics (such as colour, material, condition, and handwritten notes), plus event time and reported location as supporting signals. It normalizes case, accents, plurals, common synonyms, and word forms, and reads configurable factor weights from `system_settings` (defaults: category 30, name 20, description 20, characteristics 20, date 5, location 5). Administrators configure the minimum potential score and strong score (`45` and `75` by default). Dates and locations can never create a match on their own, and a generic `OTHER` category is only partial evidence. Only suggestions at or above the potential threshold are persisted and notified; weaker pairs remain absent instead of becoming hidden noise or phantom notifications. Strength (`POTENTIAL` or `STRONG`) is separate from administrator review (`PENDING`, `CONFIRMED`, `DISMISSED`); `DISMISSED` is the administrative rejection of a suggestion.
 
-Suggestions are refreshed when eligible reports are published/edited and when found-item eligibility changes. Score snapshots are immutable and fingerprinted; earlier versions remain stored but are not shown as current. Users see only suggestions involving their own reports and only public fields for the other report. A match or its confirmation never approves a claim, reserves an item, or records a return.
+Suggestions are refreshed after eligible report changes commit, in a fresh `READ_COMMITTED` transaction, so two reports published concurrently cannot permanently miss each other. Only one current snapshot may exist per lost/found pair and algorithm version, while older snapshots remain stored for history. Legacy snapshots are retired by V10 and reconciled once at startup or on demand via admin-only `POST /api/v1/admin/matching/settings/reconcile`. Stale rows are ignored when listing matches instead of turning the whole Matches tab into a conflict error. Users see only suggestions involving their own reports and only public fields for the other report. A match or its confirmation never approves a claim, reserves an item, or records a return.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -141,8 +143,9 @@ Suggestions are refreshed when eligible reports are published/edited and when fo
 | `GET` | `/api/v1/admin/matches` | Paginated/filterable administrator review queue. |
 | `GET` | `/api/v1/admin/matches/{suggestionId}` | Read a public-data match snapshot and factor explanations. |
 | `PATCH` | `/api/v1/admin/matches/{suggestionId}/review` | Confirm or globally dismiss a current match with a reason. |
-| `GET` | `/api/v1/admin/matching/settings` | Read configurable thresholds and existing factor weights. |
+| `GET` | `/api/v1/admin/matching/settings` | Read configurable thresholds, factor weights, and algorithm version. |
 | `PUT` | `/api/v1/admin/matching/settings` | Update potential/strong thresholds; strong must exceed potential. |
+| `POST` | `/api/v1/admin/matching/settings/reconcile` | Recompute current snapshots for all eligible reports (admin only). |
 
 ## Implemented physical handover and collection
 
@@ -160,7 +163,7 @@ Only an approved claim whose found item remains published and `RESERVED_FOR_COLL
 
 ## Implemented notifications
 
-Authenticated users have a private in-app inbox. Notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Claim submission and decisions notify the claimant; report moderation notifies the report owner; scheduling, cancellation, and completion of collection notify the claimant; confirming a match notifies both report owners. Titles and bodies use public report facts only and never include private claim submissions, private report identifiers, or evidence.
+Authenticated users have a private in-app inbox. Notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Each notification carries a logical `dedupe_key`; a database unique key on `(recipient_id, dedupe_key)` and repository idempotent insert prevent duplicate records from retries, repeated recomputation, or concurrent requests at the root cause. Claim submission and decisions notify the claimant; report moderation notifies the report owner; scheduling, cancellation, and completion of collection notify the claimant; confirming a match notifies both report owners. Titles and bodies use public report facts only and never include private claim submissions, private report identifiers, or evidence.
 
 An authenticated STOMP endpoint at `/api/v1/ws` pushes the persisted notification to `/user/queue/notifications` after the database transaction commits. The handshake accepts the HttpOnly JWT cookie (or an `Authorization: Bearer` header), and the SPA keeps ordinary REST polling as a fallback. A push never bypasses the inbox: the notification row is authoritative.
 
@@ -198,7 +201,7 @@ The `frontend/` directory contains the Vue 3 + TypeScript + Vite single-page app
 | User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications`, `/me/profile` |
 | Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/accounts`, `/admin/reference`, `/admin/audit` |
 
-The SPA implements public search/filter/pagination, report thumbnails and detail galleries with fallback illustrations, optional image upload with previews, lost/found notices, private claims with evidence upload/download, explainable match review and personal dismissal, notification read/read-all, collection details, profile university-affiliation fields, admin moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js analytics including recovery metrics and reports by location, account administration, reference-data management, and audit filtering. Staff navigation exposes the operational workflow screens without the administrator-only account, reference-data, analytics, audit, or guidance settings.
+The SPA implements public search/filter/pagination, report thumbnails and detail galleries with specific local item photography fallbacks, optional image upload with previews, lost/found notices, private claims with evidence upload/download, explainable match review and personal dismissal, notification read/read-all, collection details, profile university-affiliation fields, admin moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js analytics including recovery metrics and reports by location, account administration, reference-data management, and audit filtering. Notification "Open related record" links deep-link to the exact match suggestion, claim, admin claim review, owned report, or related public notice it references. Staff navigation exposes the operational workflow screens without the administrator-only account, reference-data, analytics, audit, or guidance settings.
 
 Run it beside the API:
 
@@ -218,9 +221,10 @@ Open `http://localhost:5173` (use `localhost`, not `127.0.0.1`, so the browser o
 - Approval locks the claim/item in one transaction, verifies the item remains published and available, records claim history, and moves item availability to `RESERVED_FOR_COLLECTION`. An admin who is the claimant or the found-report owner is forbidden from reviewing that claim.
 - Evidence upload uses one `file` multipart part. Only PNG/JPEG/PDF content is accepted, maximum 5 MiB per file and five files per claim. The original filename and client-supplied media type are not trusted. Invalid submissions return `400`; duplicate active claims or invalid transitions return `409`; inaccessible/unknown claims return `404`; unauthorized admin routes return `403`; oversized uploads return `413`.
 - Safekeeping event JSON requires `eventType` (`DEPOSITED` or `TRANSFERRED`), active `arrangementCode`, and `occurredAt`; optional fields are `storageLocationId`, `custodianUserId`, and `notes`. A configured arrangement can require a storage location and/or custodian. Custody event times cannot be future-dated or older than the latest event. Availability updates require `status` and a reason; administrators cannot directly set `RESERVED_FOR_COLLECTION` or `RETURNED`.
-- Matching thresholds are decimal scores from 0 to 100; settings validation requires `strongScore > minimumScore`. A match review requires a reason and only a pending current snapshot may be confirmed or dismissed.
+- Matching thresholds are decimal scores from 0 to 100; settings validation requires `strongScore > minimumScore`. A match review requires a reason and only a pending current snapshot may be confirmed or dismissed. Matches below the potential threshold are neither persisted nor notified.
 - Handover creation requires `claimId` for an approved claim and a future `scheduledAt`. Cancellation requires a reason. Completion requires `completedAt` and claimant confirmation notes; the recorded time cannot be in the future or before the handover was created.
-- Notification access is strictly per recipient: another authenticated user receives `404` for an unknown or foreign notification. The inbox supports zero-based pagination with a maximum page size of 50.
+- Notification access is strictly per recipient: another authenticated user receives `404` for an unknown or foreign notification. The inbox supports zero-based pagination with a maximum page size of 50. Repeating the same logical event is idempotent via the per-recipient dedupe key.
+- Moderators (STAFF or ADMIN) apply moderation decisions; rejection requires a reason. Moderation cannot archive/expire a found report with an active claim or a reserved/returned item, and recovered lost reports reject further edits or withdrawal.
 
 General `/api/v1/admin/**` workflow routes require `ADMIN` or `STAFF`; account management, categories, locations, storage locations, analytics, audit logs, matching settings, and safekeeping guidance settings require `ADMIN`. State-changing browser calls require CSRF protection. The local filesystem report-image and claim-evidence stores are not production object-storage solutions; no public deployment is configured.
 
@@ -233,7 +237,7 @@ The original course materials and approved design decisions are tracked in [`doc
 - [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts and the authenticated STOMP endpoint.
 - [Test report](docs/testing/TEST_REPORT.md) — strategy, 42 functional cases, 59/59 results, bug log, coverage gaps.
 - [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette, new components, photography, and known issues.
-- [Photography credits](docs/PHOTO_CREDITS.md) — Unsplash sources and licensing.
+- [Photography credits](docs/PHOTO_CREDITS.md) - Unsplash and Pexels sources and licensing.
 - [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
 
 ## Repository layout
@@ -324,7 +328,7 @@ The secret and chosen password are operator-provided for each installation; neit
 ## Current verification status
 
 - Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1–V9 were freshly applied and verified on MySQL 8.4. All 16 migration/design checks pass, and the full Maven suite passes 59/59 (39 integration, 11 unit, 9 database foundation). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
+- Flyway migrations V1-V10 were freshly applied and verified on MySQL 8.4. All 17 migration/design checks pass, and the full Maven suite passes 73/73 (58 integration including 9 database foundation, 15 unit). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
 - `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission with photo previews and moderation, public browse with real image thumbnails and fallback illustrations, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, profile affiliation fields, staff/administrator route separation, analytics charts with recovery and location metrics, audit filters, responsive 390/834/1280 layouts, and a live WebSocket notification toast. A [nine-image screenshot pack](docs/testing/screenshots/) with before/after redesign evidence is committed; the visual redesign is documented in [docs/design/FRONTEND_REDESIGN.md](docs/design/FRONTEND_REDESIGN.md). An automated frontend unit/E2E suite is not included yet.
 - Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, university affiliation verification, staff account management, report CRUD/search/moderation, report images, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
 - No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
