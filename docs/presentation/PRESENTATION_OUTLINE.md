@@ -493,10 +493,10 @@ locally verified.
   Bouchra Ouakili **13** (requirements/SRS, architecture, database design/ERD, documentation);
   Ilyass Ougaaddi **12** (frontend, UI, API integration, dashboards, presentation assets);
   Ghita Sadek **11** (testing/QA, regression coverage, bug tracking, test documentation).
-- **Finalization commits:** 12 follow-up commits by Chaima Abouhas under the local `chaimae101`
+- **Finalization commits:** 14 follow-up commits by Chaima Abouhas under the local `chaimae101`
   identity (photo-similarity matching + provenance, reliability hardening, frontend fixes + Vitest,
-  CSRF guard, single-image deployment, E2E evidence, rebuilt presentation and documentation
-  alignment; 69 commits on `main` at hand-off), documented transparently in
+  CSRF guard, single-image deployment, E2E evidence, rebuilt presentation, documentation alignment
+  and final count/status commits; 70 commits on `main` at hand-off), documented transparently in
   `docs/CONTRIBUTION_PLAN.md`; a 15 Dec author-metadata history rewrite is backed up locally, the
   final tree is pushed to `origin/final-submission`, and `origin/main` has not been force-pushed.
 - **Key challenges & solutions:**
