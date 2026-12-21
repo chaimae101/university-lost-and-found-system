@@ -205,6 +205,46 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void authenticatedCookieMutationsAlsoRequireCsrfToken() throws Exception {
+        String email = newEmail("authenticated-csrf");
+        BrowserSession browser = newBrowser();
+        String csrf = fetchCsrf(browser);
+        assertEquals(
+                201,
+                postJson(browser, "/api/v1/auth/register", csrf, registrationBody(email, PASSWORD), null).statusCode());
+        csrf = fetchCsrf(browser);
+        assertEquals(
+                200,
+                postJson(browser, "/api/v1/auth/login", csrf, loginBody(email, PASSWORD), null).statusCode());
+
+        HttpResponse<String> missing = send(
+                browser,
+                "POST",
+                "/api/v1/reports/lost",
+                null,
+                """
+                {"title":"x","publicDescription":"x","categoryId":1,
+                 "eventLocationDescription":"x","occurredAt":"2026-12-01T10:00:00"}
+                """,
+                null);
+        assertEquals(403, missing.statusCode(), missing.body());
+
+        HttpResponse<String> wrong = send(
+                browser,
+                "PUT",
+                "/api/v1/users/me",
+                "not-the-csrf-token",
+                """
+                {"displayName":"Changed By Forgery","universityId":null,
+                 "affiliationType":"STUDENT","department":null}
+                """,
+                null);
+        assertEquals(403, wrong.statusCode(), wrong.body());
+        assertEquals("Authentication Test", jdbc.queryForObject(
+                "SELECT display_name FROM users WHERE email = ?", String.class, email));
+    }
+
+    @Test
     void loginUsesHttpOnlyJwtCookieAndLogoutRevokesTheToken() throws Exception {
         String email = newEmail("logout");
         BrowserSession browser = newBrowser();

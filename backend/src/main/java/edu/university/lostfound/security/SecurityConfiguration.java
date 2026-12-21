@@ -43,6 +43,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
@@ -137,6 +138,12 @@ public class SecurityConfiguration {
             CorsConfigurationSource corsConfigurationSource,
             AuthenticationEntryPoint authenticationEntryPoint,
             AccessDeniedHandler accessDeniedHandler) throws Exception {
+        // Spring Security's OAuth2 resource-server configurer ignores CSRF for
+        // any request its bearer-token resolver can authenticate. Our resolver
+        // also reads the HttpOnly JWT cookie, so that default would exempt
+        // every signed-in browser request. This guard runs before CsrfFilter and
+        // enforces the XSRF cookie/header pair for browser mutations.
+        http.addFilterBefore(new CookieCsrfGuardFilter(accessDeniedHandler), CsrfFilter.class);
         return http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf
@@ -151,6 +158,23 @@ public class SecurityConfiguration {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(authorize -> authorize
+                        // Public liveness check and the packaged single-page application
+                        // shell. API routes stay under /api/** and keep their rules below.
+                        .requestMatchers(HttpMethod.GET,
+                                "/healthz",
+                                "/",
+                                "/index.html",
+                                "/favicon.svg",
+                                "/favicon.ico",
+                                "/assets/**",
+                                "/login",
+                                "/register",
+                                "/items/**",
+                                "/reports/**",
+                                "/me",
+                                "/me/**",
+                                "/admin",
+                                "/admin/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/items",

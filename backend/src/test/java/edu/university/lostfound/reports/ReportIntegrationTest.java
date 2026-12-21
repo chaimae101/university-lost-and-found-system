@@ -753,33 +753,58 @@ class ReportIntegrationTest {
 
         byte[] png = java.util.Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=");
-        String csrf = fetchCsrf(reporter);
         for (int index = 0; index < 4; index++) {
-            assertEquals(201, postMultipart(
+            // Spring Security rotates the XSRF cookie after each authenticated
+            // response, so fetch the current token before every upload.
+            HttpResponse<String> preRace = postMultipart(
                     reporter,
                     "/api/v1/reports/" + reportId + "/images",
-                    csrf,
+                    fetchCsrf(reporter),
                     png,
                     "image/png",
-                    "pre-race-" + index + ".png").statusCode());
+                    "pre-race-" + index + ".png");
+            assertEquals(201, preRace.statusCode(), preRace.body());
         }
+
+        // Each concurrent upload uses its own browser session (and therefore
+        // its own cookie jar and rotating CSRF token) for the same reporter.
+        BrowserSession reporterTwo = newBrowser();
+        assertEquals(200, postJson(
+                reporterTwo,
+                "/api/v1/auth/login",
+                fetchCsrf(reporterTwo),
+                new LoginRequest(emailPrefix + "-reporter@example.test", TEST_PASSWORD),
+                null).statusCode());
+        String csrfOne = fetchCsrf(reporter);
+        String csrfTwo = fetchCsrf(reporterTwo);
 
         CyclicBarrier barrier = new CyclicBarrier(2);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Callable<Integer> upload = () -> {
+            Callable<Integer> firstUpload = () -> {
                 barrier.await(5, TimeUnit.SECONDS);
                 return postMultipart(
                                 reporter,
                                 "/api/v1/reports/" + reportId + "/images",
-                                csrf,
+                                csrfOne,
                                 png,
                                 "image/png",
-                                "race-" + UUID.randomUUID() + ".png")
+                                "race-a-" + UUID.randomUUID() + ".png")
                         .statusCode();
             };
-            Future<Integer> first = pool.submit(upload);
-            Future<Integer> second = pool.submit(upload);
+            Callable<Integer> secondUpload = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return postMultipart(
+                                reporterTwo,
+                                "/api/v1/reports/" + reportId + "/images",
+                                csrfTwo,
+                                png,
+                                "image/png",
+                                "race-b-" + UUID.randomUUID() + ".png")
+                        .statusCode();
+            };
+            Future<Integer> first = pool.submit(firstUpload);
+            Future<Integer> second = pool.submit(secondUpload);
             List<Integer> statuses = new ArrayList<>(List.of(
                     first.get(20, TimeUnit.SECONDS),
                     second.get(20, TimeUnit.SECONDS)));
