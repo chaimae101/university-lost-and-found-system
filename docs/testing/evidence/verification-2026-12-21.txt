@@ -1,0 +1,54 @@
+The Found Desk - final verification evidence (21 December 2026)
+======================================================================
+
+BACKEND TESTS - isolated lost_found_test (MySQL 8.4), Maven in Docker
+Command: docker compose --profile test run --rm backend-test mvn --batch-mode test
+
+DATABASE CHECKS
+Command: python -m unittest database.test_migrations -v
+  test_claim_workflow_has_active_duplicate_guard_and_private_responses (database.test_migrations.MigrationContractTests.test_claim_workflow_has_active_duplicate_guard_and_private_responses) ... ok
+  test_erd_entities_match_migration_tables (database.test_migrations.MigrationContractTests.test_erd_entities_match_migration_tables) ... ok
+  test_found_private_details_and_reporter_custody_policy_are_migrated (database.test_migrations.MigrationContractTests.test_found_private_details_and_reporter_custody_policy_are_migrated) ... ok
+  test_lost_recovery_status_has_a_foreign_key_history (database.test_migrations.MigrationContractTests.test_lost_recovery_status_has_a_foreign_key_history) ... ok
+  test_matching_snapshots_review_and_handover_scheduling_are_versioned (database.test_migrations.MigrationContractTests.test_matching_snapshots_review_and_handover_scheduling_are_versioned) ... ok
+  test_migrations_are_versioned_and_ordered (database.test_migrations.MigrationContractTests.test_migrations_are_versioned_and_ordered) ... ok
+  test_reference_data_has_required_storage_workflows_without_accounts (database.test_migrations.MigrationContractTests.test_reference_data_has_required_storage_workflows_without_accounts) ... ok
+  test_report_claim_and_handover_states_are_separate (database.test_migrations.MigrationContractTests.test_report_claim_and_handover_states_are_separate) ... ok
+  test_reporter_location_text_is_migrated_and_searchable (database.test_migrations.MigrationContractTests.test_reporter_location_text_is_migrated_and_searchable) ... ok
+  test_revised_dfd_routes_matches_and_storage_separately (database.test_migrations.MigrationContractTests.test_revised_dfd_routes_matches_and_storage_separately) ... ok
+  test_schema_has_required_related_tables_and_foreign_keys (database.test_migrations.MigrationContractTests.test_schema_has_required_related_tables_and_foreign_keys) ... ok
+  test_schema_snapshot_matches_all_ddl_migrations (database.test_migrations.MigrationContractTests.test_schema_snapshot_matches_all_ddl_migrations) ... ok
+  test_seed_snapshot_matches_v2_migration (database.test_migrations.MigrationContractTests.test_seed_snapshot_matches_v2_migration) ... ok
+  test_token_revocation_migration_stores_only_identifier_metadata (database.test_migrations.MigrationContractTests.test_token_revocation_migration_stores_only_identifier_metadata) ... ok
+  test_v10_notification_dedupe_current_match_and_characteristic_factor (database.test_migrations.MigrationContractTests.test_v10_notification_dedupe_current_match_and_characteristic_factor) ... ok
+  test_v11_visual_and_contextual_matching (database.test_migrations.MigrationContractTests.test_v11_visual_and_contextual_matching) ... ok
+  test_v12_distinguishes_uploaded_images_from_default_placeholders (database.test_migrations.MigrationContractTests.test_v12_distinguishes_uploaded_images_from_default_placeholders) ... ok
+  test_v8_has_match_review_and_handover_history_foreign_keys (database.test_migrations.MigrationContractTests.test_v8_has_match_review_and_handover_history_foreign_keys) ... ok
+  test_v9_university_profiles_locations_and_staff (database.test_migrations.MigrationContractTests.test_v9_university_profiles_locations_and_staff) ... ok
+  Ran 19 tests in 0.066s
+  OK
+
+FRONTEND TESTS (Vitest 5.1.2, jsdom)
+  Test Files  9 passed (9)
+  Tests  45 passed (45)
+  Duration  10.50s (environment 76%, import 12%, setup 7%, transform 3%, tests 3%)
+
+FRONTEND TYPE-CHECK AND PRODUCTION BUILD
+Command: npx vue-tsc --noEmit  -> exit code 0
+
+API-LEVEL END-TO-END (isolated freshly migrated + demo-seeded lost_found_e2e, via Vite proxy)
+Evidence: docs/testing/e2e/live_e2e_report.json, docs/testing/e2e/live_e2e_output.txt, docs/testing/e2e/live_e2e.py
+  summary: 72 passed, 0 failed (21 December 2026)
+
+PRODUCTION IMAGE LOCAL SMOKE (compose.prod.yaml, 21 December 2026)
+  Docker image build: OK (node:24-alpine SPA -> Maven package -> eclipse-temurin:21-jre runtime)
+  Fresh MySQL volume -> Flyway V1-V12 applied; GET / and SPA routes 200; GET /healthz 200; /api/v1/users/me 401
+  POST without X-XSRF-TOKEN -> 403; admin bootstrap 201; login 200; report create 201; photo upload 201; owner/public image 200; publish 204
+  After app container restart: {"phase": "verify", "reportId": 1, "imageId": 1, "persistedAfterRestart": true}
+
+REAL-BROWSER VERIFICATION (Chromium, 21 December 2026)
+  Guest home, admin login, POST /api/v1/notifications/read-all -> 200 (Axios + CSRF guard)
+  Admin analytics: 8 metric cards, 5 chart canvases, 5 data tables, 0 empty charts
+  Match drawer: role=dialog, aria-modal=true, focus inside, Escape closes
+  Logout, user login as E2E user, user desk pages; console errors: only expected guest 401 probes
+  Screenshots: docs/testing/screenshots/final-2026-12-21/ (21 files)

@@ -76,11 +76,13 @@ settings.
 
 ## Verification
 
-- `npm run build` passes TypeScript checking (`vue-tsc`) and the Vite production build.
-- The core browser journeys were exercised against the real API, including report-photo upload and
-  gallery, public/unpublished image access, university profile editing, staff/administrator route
-  separation, and desktop/tablet/mobile layout spot checks.
-- An automated frontend unit/component/E2E suite is not included yet; this is recorded as
-  remaining test work in `../docs/PROJECT_TRACKER.md`.
+- `npm test` runs **45 Vitest tests in 9 files** (jsdom + Vue Test Utils) covering timezone
+  round-trips, auth state, API/CSRF error handling, cancel behaviour, partial photo upload,
+  chart empty states/data tables, match factor display and drawer accessibility.
+- `npm run typecheck` (`vue-tsc --noEmit`) passes and `npm run build` produces the production bundle.
+- The current tree was also exercised end to end through the Vite proxy (72/72 API-level scenarios)
+  and in Chromium on 21 December 2026; evidence and fresh screenshots live in `../docs/testing/`.
+- The unit/component suite is run with `npm test`; there is no browser-driver suite in the npm
+  scripts (the end-to-end script is documented in `../docs/testing/e2e/`).
 - The opt-in demo accounts and password are documented in `../docs/DEMO_DATA.md`; they are for a
   disposable local demonstration database only.

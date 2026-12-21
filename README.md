@@ -1,63 +1,535 @@
-# University Lost and Found Management System
+# The Found Desk — University Lost & Found Management System
 
-A university-focused web application for reporting and finding items, suggesting possible matches, reviewing ownership claims, and recording safekeeping and handovers.
+A university-focused web application for reporting and finding lost items, suggesting possible
+matches with explainable evidence (including content-based photo comparison), reviewing private
+ownership claims with evidence, and recording safekeeping, custody, and physical handovers.
 
-**Current stage:** the full-stack Found Desk application is implemented: the Vue SPA and Spring Boot API cover public browse, report submission with optional item photos, matching, private claims, safekeeping, handovers, live notifications, analytics, audit, university-affiliation verification, staff accounts, and an opt-in demonstration data set. Deployment and the final course documents remain in progress.
+**Current stage (21 December 2026):** the full-stack system is implemented, documented, and tested.
+The Vue 3 SPA and Spring Boot API cover public browse/search with photos and fallback illustrations,
+lost/found reports with photo upload and image provenance, explainable `rules-v3` matching,
+private claims with evidence, safekeeping/custody, handovers, in-app notifications with live
+WebSocket delivery, analytics, audit history, university-affiliation verification, staff accounts,
+reference-data administration, matching and guidance settings, and an opt-in demonstration data
+set. The production bundle (single image, `compose.prod.yaml`, Caddy HTTPS profile) is prepared and
+**locally verified**, including persistence across container restarts. A **public cloud HTTPS
+deployment is pending provider credentials — no public URL is claimed**. All regression suites
+pass: backend 113/113, database checks 19/19, frontend 45/45 plus type-check and production build,
+and API-level E2E 72/72.
 
-## Planned stack
+## Features
 
-- Frontend: Vue 3, TypeScript, Vite.
-- Backend: Spring Boot, Java, REST/JSON API.
-- Database: MySQL 8.4 with InnoDB and Flyway migrations.
-- Persistence: the implemented repositories use Spring `JdbcTemplate` over MySQL. A MyBatis migration is not part of this implementation.
-- Remaining bonus features: production object storage, public deployment, and automated browser E2E tests.
+- **Public discovery:** combined lost/found browse and search with word-form/prefix-tolerant keyword
+  search over public fields only, kind/category/location/date filters, sorting and pagination;
+  published report detail with image gallery. Reports with uploaded photos use them; reports
+  without uploads receive server-derived placeholder illustrations (`imageOrigin` `DEFAULT` /
+  `NONE`, with `defaultImageKey`), which are never stored and excluded from matching.
+- **Reports and photos:** create lost/found reports with separate private identifiers; eligible
+  owner editing and soft withdrawal; lost-item recovery history; found-item safekeeping arrangement
+  and valuable-item hint. Owners can upload (PNG/JPEG/WebP, ≤ 5 MiB, max 5 per report, row-locked
+  limit check), replace, delete, and fetch photos; uploads are stored outside MySQL, validated by
+  content, and served through authorized endpoints.
+- **Explainable matching (`rules-v3`):** seven weighted factors — photo similarity 30, category 15,
+  report title 15, public description 15, characteristics 15, event time 5, location 5 — with
+  default thresholds 45 (possible) / 75 (strong). Photos are compared by actual image content
+  (grayscale layout, edges, color/brightness histograms, difference hashes, edge-orientation
+  gradients), not URLs or file names; identical uploads on both reports are capped at 0.50
+  (`IMAGE_DUPLICATE_UPLOAD`); `DEFAULT` placeholders never contribute (`IMAGE_NOT_PROVIDED` when a
+  side has no upload) and the image weight is redistributed. After-commit recomputation is
+  asynchronous with retries and repair; `PUT /api/v1/admin/matching/settings` reconciles
+  immediately, threshold lowering reveals newly eligible matches, and weight changes produce fresh
+  snapshots. Users can dismiss a suggestion for themselves; staff/admin can confirm or dismiss with
+  a reason.
+- **Private claims and evidence:** claim submission on a published, available found item, one
+  active claim per user/item, append-only claimant responses, admin review/decision workflow with a
+  reason, atomic reservation on approval, and private evidence upload/download (PNG/JPEG/PDF,
+  ≤ 5 MiB, max 5 per claim, `no-store` downloads) for claimants and authorized staff/admin.
+- **Safekeeping and custody:** append-only custody events (deposited/transferred) with arrangement
+  requirements, storage location and custodian validation, availability changes, item-state
+  history, and admin-configurable valuable-item guidance (`GET/PUT
+  /api/v1/admin/safekeeping/settings`).
+- **Handovers:** schedule collection for an approved claim, cancel with reason (reservation kept),
+  complete with independent confirmation (sets item `RETURNED`, custody and state history);
+  claimant-facing collection details.
+- **Notifications and live stream:** persisted, per-recipient-deduplicated in-app inbox; after-commit
+  STOMP push over `/api/v1/ws` to `/user/queue/notifications` with REST polling fallback; deep links
+  from each notification to the related report, claim, or match.
+- **Analytics and audit:** admin overview, reports by category/location/status, claims by status,
+  handovers by outcome, continuous daily activity series, recovery rate and average recovery days;
+  filterable, paginated audit timeline.
+- **Accounts, affiliation, and staff:** university ID/department/affiliation type with private
+  verification state; account search, verification, staff grant/revoke, suspend/reactivate (last
+  active admin protected); one-time first-administrator bootstrap.
+- **Reference data:** admin CRUD for categories, campus locations (with verification status/notes),
+  and storage locations; soft deactivation preserves historical references.
+- **Security:** HttpOnly `LF_ACCESS` JWT cookie (HS256, 15-minute default TTL, `Path=/api/v1`,
+  `SameSite=Strict`, `Secure` when `COOKIE_SECURE=true`), token revocation on logout, BCrypt cost 12,
+  `USER`/`STAFF`/`ADMIN` role separation, single allowed CORS origin, double-submit CSRF (`XSRF-TOKEN`
+  cookie + `X-XSRF-TOKEN` header) enforced for browser mutations by `CsrfFilter` plus
+  `CookieCsrfGuardFilter` (explicit `Authorization: Bearer` requests exempt), safe error envelopes,
+  upload limits and content validation, and `no-store` private evidence.
 
-## Implemented authentication endpoints
+## Tech stack
+
+- **Frontend:** Vue 3 (`^3.5.47`) + TypeScript (`~6.0.3`) + Vite 8, Pinia, Vue Router, Axios 1.22
+  (`withXSRFToken: true`), Chart.js 4, `@stomp/stompjs` 7, `@lucide/vue`; 22 views and 24 routes;
+  Vitest 5.1.2 + `@vue/test-utils` 2.6 + jsdom 31 for tests. The SPA is **single-origin only**:
+  there is no `VITE_API_BASE_URL`; it always calls `/api` on its own origin (Vite dev proxy in
+  development, the bundled static files/reverse proxy in production).
+- **Backend:** Spring Boot 4.2, Java 21, Maven, Spring Web MVC, Spring Security (OAuth2 resource
+  server/JWT), Spring WebSocket/STOMP, Spring JDBC (`JdbcTemplate` — no JPA, no MyBatis), Flyway
+  with bundled migrations, MySQL Connector/J, TwelveMonkeys ImageIO WebP (BSD-3-Clause) for WebP
+  decoding, HikariCP.
+- **Database:** MySQL 8.4 (InnoDB, `utf8mb4`), Flyway V1–V12; 32 application tables, 55 foreign
+  keys, 113 indexes, 20 unique constraints, 31 CHECK constraints.
+- **Storage:** MySQL stores metadata only; report photos and private claim evidence live on the
+  private filesystem (`REPORT_IMAGE_DIRECTORY`, `CLAIM_EVIDENCE_DIRECTORY`; persistent volumes in
+  production).
+
+## Repository layout
+
+```text
+frontend/                 Vue 3 + TypeScript SPA (src/, tests in src/test/, README.md)
+backend/                  Spring Boot API (src/main/java/..., src/test/..., pom.xml)
+database/
+  migrations/             Flyway SQL migrations V1–V12; database source of truth
+  schema.sql              Generated DDL snapshot from all DDL migrations
+  seed.sql                Generated reference-data snapshot (V2)
+  sync_snapshots.py       Regenerates schema.sql and seed.sql
+  demo_seed.sql           Opt-in, idempotent demonstration data (never production)
+  test_migrations.py      19 database design/contract checks
+docs/
+  api/API_REFERENCE.md    REST contracts: all 94 /api/v1 routes, 7 factors, errors, CSRF
+  DEPLOYMENT.md           Production deployment guide (local verification + HTTPS/Caddy + PaaS)
+  THIRD_PARTY_NOTICES.md  Third-party software, fonts, photos, AI-assistance disclosure
+  DEMO_DATA.md            Demonstration accounts, loading, reset, and safety notes
+  PHOTO_CREDITS.md        Unsplash/Pexels photography and font credits
+  PROJECT_TRACKER.md      Course tracker and design decisions
+  SRS/                    Software Requirements Specification
+  system-design/          DFD/database proposal and design report
+  design/                 Frontend redesign report
+  testing/                Test report, reliability QA notes, testing/e2e/ (script + 72/72 report),
+                          screenshots/ (before/after) and screenshots/final-2026-12-21/ (21 PNGs)
+  presentation/           Deck, builder script, outline/demo script
+Dockerfile                Single production image: SPA + API + bundled migrations
+.dockerignore             Keeps secrets, build output, docs, tests, and uploads out of the image
+compose.yaml              Local MySQL, migration, test (test-db-init + backend-test), demo, backend
+compose.prod.yaml         Production-style stack (project found-desk-prod: mysql, app, optional caddy)
+deploy/Caddyfile          Automatic HTTPS reverse proxy for APP_DOMAIN → app:8080
+.env.example              Local development placeholders (no working credentials)
+.env.production.example   Production placeholders and required settings
+```
+
+## Quick start for local development
+
+### Prerequisites
+
+- **Docker Desktop** (or Docker Engine) with **Compose** and a running engine.
+- **PowerShell** or a POSIX shell for the commands below.
+- **Node.js 20.19+ (or 22.12+) with npm** for the frontend.
+- **Python 3** for the database checks.
+- Optional: host **Java 21 + Maven** if you want to run backend tests without the Maven container.
+
+### 1. Configure `.env`
+
+Copy `.env.example` to `.env` and replace every placeholder. Generate three distinct secrets:
+
+```powershell
+# PowerShell
+$b = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+[Convert]::ToBase64String($b)          # use for JWT_SECRET
+
+$c = New-Object byte[] 48
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($c)
+[Convert]::ToBase64String($c)          # use separately for MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD, BOOTSTRAP_ADMIN_SECRET
+```
+
+```bash
+# OpenSSL
+openssl rand -base64 32   # JWT_SECRET
+openssl rand -base64 48   # MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD / BOOTSTRAP_ADMIN_SECRET
+```
+
+`JWT_SECRET` **must** be standard Base64 that decodes to at least 32 random bytes
+(`JWT_SECRET=replace-with-base64-of-at-least-32-random-bytes` is a documented placeholder, not a
+working value). Set `MYSQL_PASSWORD` and `DB_PASSWORD` to the same local-only password (the MySQL
+container and the API must agree), `MYSQL_ROOT_PASSWORD` to a different one, and
+`BOOTSTRAP_ADMIN_SECRET` to a separate long random secret. Never commit `.env`.
+
+### 2. Start MySQL and apply migrations
+
+```powershell
+docker compose up -d mysql
+docker compose ps
+docker compose --profile migration run --rm migrate
+```
+
+The `migrate` profile runs Flyway (`flyway/flyway:11`) against `database/migrations`; re-running it
+validates history and applies pending migrations. MySQL is published on `MYSQL_PORT` (default
+`3307`).
+
+### 3. Run backend tests
+
+```powershell
+docker compose --profile test run --rm backend-test
+```
+
+- Compose starts a `test-db-init` service first (profile `test`) that runs
+  `CREATE DATABASE IF NOT EXISTS lost_found_test ...; GRANT ALL PRIVILEGES ON lost_found_test.* TO
+  '<MYSQL_USER>'@'%'; FLUSH PRIVILEGES;` against the MySQL service, so this command works on a fresh
+  or existing MySQL volume with no manual database creation.
+- `backend-test` runs `mvn --batch-mode test` with
+  `DB_URL=jdbc:mysql://mysql:3306/lost_found_test?...` and test-only storage directories
+  `target/test-report-images` and `target/test-private-evidence`.
+- **Never point the dev/test stack at the live `lost_found` database.** The suite uses the isolated
+  `lost_found_test` database because demo rows can otherwise pollute test counts.
+
+**Local Maven alternative** (Java 21 + Maven installed on the host). Create the test database once
+through the running MySQL container, then run `mvn test` with the test environment:
+
+```powershell
+docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS lost_found_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON lost_found_test.* TO 'lost_found_app'@'%'; FLUSH PRIVILEGES;"
+
+cd backend
+$env:DB_URL = 'jdbc:mysql://localhost:3307/lost_found_test?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED'
+$env:DB_USERNAME = 'lost_found_app'
+$env:DB_PASSWORD = '<your MYSQL_PASSWORD>'
+$env:JWT_SECRET = '<your Base64 JWT_SECRET>'
+$env:BOOTSTRAP_ADMIN_SECRET = '<your BOOTSTRAP_ADMIN_SECRET>'
+$env:REPORT_IMAGE_DIRECTORY = 'target/test-report-images'
+$env:CLAIM_EVIDENCE_DIRECTORY = 'target/test-private-evidence'
+mvn test
+```
+
+### 4. Run the database checks
+
+```powershell
+python -m unittest database.test_migrations
+```
+
+Runs 19 checks over `database/migrations`, `schema.sql`, and `seed.sql` (no Docker needed). See
+[`database/README.md`](database/README.md).
+
+### 5. Start the backend API
+
+```powershell
+docker compose --profile app up -d backend
+docker compose logs -f backend
+```
+
+The API listens on `http://localhost:8080`, bound to `127.0.0.1` (loopback) only. `GET /healthz`
+returns `{"status":"UP"}`. If `API_PORT` in `.env` is changed, also update the Vite dev proxy
+target in `frontend/vite.config.ts` (`http://localhost:8080`).
+
+### 6. Optional demonstration data (never production)
+
+```powershell
+docker compose --profile demo run --rm demo-seed
+```
+
+Applies migrations first, then idempotently replaces only the reserved demonstration rows
+(accounts `@demo.lostfound.test`, password `DemoPass!2026`). See
+[`docs/DEMO_DATA.md`](docs/DEMO_DATA.md) for accounts, reset commands, and safety notes. Never load
+this seed into production.
+
+### 7. Start the frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` (use `localhost`, not `127.0.0.1`, so the browser origin matches the
+default `FRONTEND_ORIGIN=http://localhost:5173`). The Vite dev server proxies `/api` (including
+WebSocket upgrades) to `http://localhost:8080`.
+
+### Useful commands
+
+| Task | Command |
+|---|---|
+| Frontend dev server | `npm run dev` (in `frontend/`) |
+| Type-check | `npm run typecheck` |
+| Frontend tests | `npm test` (or `npm run test:watch`) |
+| Production build | `npm run build` (`vue-tsc --noEmit && vite build` → `frontend/dist/`) |
+| Preview production build | `npm run preview` |
+| Stop local services (keep data) | `docker compose down` (never `-v` unless you intend to delete the local DB) |
+
+Never commit `.env`, `.env.production`, database dumps with real data, credentials, uploads, or
+private claim evidence. The local Compose JDBC URLs use `sslMode=DISABLED` only for the isolated
+development container network; production must configure TLS verification for any database that is
+not on a private trusted network.
+
+## Testing and latest verified results (21 December 2026)
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend | `docker compose --profile test run --rm backend-test` | **113 tests, 0 failures/errors/skipped** — 71 integration across 13 `@SpringBootTest` classes + 42 unit across 5 classes |
+| Database checks | `python -m unittest database.test_migrations` | **19/19 pass**; 7 orphan-FK probes rejected with MySQL 1452 |
+| Frontend tests | `cd frontend; npm test` | **45 pass in 9 files** (Vitest 5.1.2) |
+| Frontend type-check | `cd frontend; npm run typecheck` | Pass (`vue-tsc --noEmit`) |
+| Frontend build | `cd frontend; npm run build` | Pass |
+| API-level E2E | `docs/testing/e2e/live_e2e.py` (through Vite proxy against isolated freshly migrated + demo-seeded DB) | **72/72 pass**; script, output, and report in `docs/testing/e2e/` |
+| Browser screenshots | — | 21 fresh Chromium screenshots in `docs/testing/screenshots/final-2026-12-21/` |
+| Production bundle | see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Image build and local single-origin smoke checks passed (public deployment pending) |
+
+Backend integration classes (13): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
+`AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9,
+`DemoSeedIntegrationTest` 1, `HandoverIntegrationTest` 5, `MatchingIntegrationTest` 17,
+`ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest` 4,
+`NotificationWebSocketIntegrationTest` 3, `ReportIntegrationTest` 8, `SpaServingIntegrationTest` 3.
+Unit classes (5): `UserAccountServiceTest` 6, `ImageFeatureExtractorTest` 11,
+`ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 16.
+
+The full details — environment, per-class counts, functional cases, bug log and evidence index —
+are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.3, 21 December 2026).
+
+## Environment variables
+
+`.env.example` (local development) and `.env.production.example` (deployment) document placeholders.
+
+| Variable | Default / example | Used by | Purpose |
+|---|---|---|---|
+| `MYSQL_DATABASE` | `lost_found` | MySQL, migrate, app | Application database name. |
+| `MYSQL_USER` | `lost_found_app` | MySQL, migrate, app | Application DB user. |
+| `MYSQL_PASSWORD` | — (required) | MySQL, migrate, app, test | Application DB password. |
+| `MYSQL_ROOT_PASSWORD` | — (required) | MySQL, `test-db-init` | MySQL root password (different from the app password). |
+| `MYSQL_PORT` | `3307` | Local Compose only | Host port for MySQL. |
+| `API_PORT` | `8080` | Local Compose backend | Loopback host port for the local API; if changed, update `frontend/vite.config.ts` proxy target. |
+| `DB_URL` | `jdbc:mysql://localhost:3307/lost_found?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED` | Backend | JDBC URL. Test profile overrides it to `mysql:3306/lost_found_test`; production Compose uses `mysql:3306/lost_found`. |
+| `DB_USERNAME`, `DB_PASSWORD` | `lost_found_app`, app password | Backend | JDBC credentials. |
+| `JWT_SECRET` | Base64 of ≥ 32 random bytes | Backend | HS256 signing key; startup fails if invalid. |
+| `JWT_ISSUER` | `https://lost-found.local` | Backend | JWT issuer validation. |
+| `JWT_ACCESS_TTL` | `PT15M` | Backend | Access-token/cookie lifetime. |
+| `BOOTSTRAP_ADMIN_SECRET` | long random secret | Backend | One-time `X-Admin-Bootstrap-Secret` for `POST /api/v1/admin/bootstrap`; blank disables bootstrap. Clear after use in production. |
+| `COOKIE_SECURE` | `false` local, `true` production | Backend | Adds `Secure` to auth and CSRF cookies. |
+| `COOKIE_SAME_SITE` | `Strict` | Backend | `SameSite` attribute for auth and CSRF cookies. |
+| `CLAIM_EVIDENCE_DIRECTORY` | `./private-evidence` (`/data/private-evidence` in image) | Backend | Private claim evidence storage. |
+| `REPORT_IMAGE_DIRECTORY` | `./report-images` (`/data/report-images` in image) | Backend | Uploaded report photo storage. |
+| `FRONTEND_ORIGIN` | `http://localhost:5173` local, `https://your-public-host.example` prod | Backend | Single allowed CORS/browser origin; must match the origin users open. |
+| `APP_DOMAIN` | `your-public-host.example` | `compose.prod.yaml` Caddy profile | Public hostname for automatic HTTPS. |
+| `APP_PORT` | `8080` | `compose.prod.yaml` | Loopback host port for the production app container. |
+| `JAVA_OPTS` | `-Xms128m -Xmx512m` | Production image | JVM options. |
+| `PORT` | `8080` fallback | Container platforms | Honoured by the production entrypoint (`-Dserver.port=${PORT:-8080}`). |
+
+## Initial administrator provisioning
+
+There are **no default administrator credentials**. For the first setup (local or production):
+
+1. Set a unique `BOOTSTRAP_ADMIN_SECRET` in `.env`/`.env.production` or the deployment secret
+   manager. Never commit or log it.
+2. Call `GET /api/v1/auth/csrf` with a cookie jar and keep the `XSRF-TOKEN` cookie.
+3. Send `POST /api/v1/admin/bootstrap` with the cookie, a matching `X-XSRF-TOKEN` header, the
+   `X-Admin-Bootstrap-Secret` header, and JSON `{ "email", "displayName", "password" }` (password
+   12–72 characters).
+4. The server stores only the BCrypt hash, grants `USER` and `ADMIN` roles, audits
+   `ADMIN_BOOTSTRAPPED`, and closes bootstrap state in one transaction; a second attempt returns
+   `409 ADMIN_ALREADY_PROVISIONED`.
+5. Production: remove `BOOTSTRAP_ADMIN_SECRET` from the environment and restart the app. See
+   [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) section 6 for a ready-to-run `curl` example.
+
+The secret and chosen password are operator-provided for each installation. The separate opt-in
+`demo` profile is the only place with published accounts, and those are explicitly
+demonstration-only.
+
+## API overview
+
+Full request/response details, error codes, CSRF/cookie/provenance/matching rules, and examples
+are in [`docs/api/API_REFERENCE.md`](docs/api/API_REFERENCE.md). The API has **94 REST endpoint
+mappings under `/api/v1` across 19 controllers**, plus the infrastructure routes `GET /healthz`
+(returns `{"status":"UP"}`) and SPA shell forwarding in `SpaForwardController` for `GET /`, `/login`,
+`/register`, `/items/{id}`, `/reports/new`, `/reports/{id}/edit`, `/me`, `/me/{section}`, `/admin`,
+`/admin/{section}` (all `permitAll`; `/api/**` rules unchanged).
+
+Conventions:
+
+- Auth: browser `LF_ACCESS` HttpOnly cookie (`Path=/api/v1`, `SameSite=Strict`, `Secure` when
+  `COOKIE_SECURE=true`, default 15-minute TTL) or `Authorization: Bearer <jwt>` for non-browser
+  clients. Logout revokes the token (`revoked_tokens`). Roles: `USER`, `STAFF`, `ADMIN`.
+- CSRF: double-submit cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN`, enforced by Spring Security
+  `CsrfFilter` plus `CookieCsrfGuardFilter`. Unsafe requests without an `Authorization` header must
+  send a header matching the `XSRF-TOKEN` cookie or receive `403` JSON; explicit Bearer requests are
+  exempt. The cookie can rotate after authenticated responses, so browser clients read the current
+  cookie for each mutation (the SPA/Axios does this automatically). Call `GET /api/v1/auth/csrf`
+  first.
+- Errors: `{ "timestamp", "status", "code", "message" }`; common statuses `400` validation, `401`
+  unauthenticated, `403` forbidden/CSRF, `404` not found, `409` conflict, `413` upload too large.
+- Pagination: zero-based `page`, `size` 1–50 (default 20); response
+  `{ content, page, size, totalItems, totalPages }`.
+- Public routes: `GET /auth/csrf`, `POST /auth/register`, `POST /auth/login`,
+  `POST /admin/bootstrap` (secret header + CSRF), `GET /categories`, `GET /locations`,
+  `GET /storage-arrangements`, `GET /storage-locations`, `GET /items`, `GET /items/{reportId}`, and
+  `GET /items/{reportId}/images/{imageId}` (public for published reports).
+- Operational `/api/v1/admin/**` workflow routes: `STAFF` or `ADMIN`. Account management, reference
+  data, analytics, audit logs, matching settings, and safekeeping guidance settings: `ADMIN`.
+  `GET /api/v1/admin/me` is the profile/role check for `STAFF` or `ADMIN`. Other `/api/v1/**`
+  routes require authentication.
+
+### Authentication and account routes (8)
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/auth/csrf` | Start a CSRF-protected browser request flow and set the CSRF cookie. |
-| `POST` | `/api/v1/auth/register` | Validate account details, hash the password with BCrypt, store optional private university affiliation fields, and assign the regular-user role. |
-| `POST` | `/api/v1/auth/login` | Verify credentials and set a short-lived HttpOnly JWT cookie. |
-| `POST` | `/api/v1/auth/logout` | Revoke the current JWT identifier and clear the cookie. |
-| `GET` | `/api/v1/users/me` | Return the authenticated user's safe profile, private university identity fields, verification state, and roles. |
-| `PUT` | `/api/v1/users/me` | Update display name and optional university affiliation fields; changing the ID or affiliation type resets manual verification. |
-| `POST` | `/api/v1/admin/bootstrap` | Create the first administrator using the one-time bootstrap secret. |
-| `GET` | `/api/v1/admin/me` | Administrator-only profile route used to verify role authorization. |
+| `GET` | `/api/v1/auth/csrf` | Establish/refresh the `XSRF-TOKEN` cookie (204). |
+| `POST` | `/api/v1/auth/register` | Validate details, hash password (BCrypt), store optional private affiliation, assign `USER`. |
+| `POST` | `/api/v1/auth/login` | Verify credentials and set the HttpOnly `LF_ACCESS` JWT cookie. |
+| `POST` | `/api/v1/auth/logout` | Revoke the JWT identifier and clear the cookie. |
+| `GET` | `/api/v1/users/me` | Authenticated safe profile, private affiliation fields, verification state, roles. |
+| `PUT` | `/api/v1/users/me` | Update display name and affiliation; changing ID or affiliation type resets verification. |
+| `GET` | `/api/v1/admin/me` | `STAFF`/`ADMIN` profile/role check. |
+| `POST` | `/api/v1/admin/bootstrap` | One-time first administrator using `X-Admin-Bootstrap-Secret` (password 12–72). |
 
-University ID, department, and verification notes are returned only to the signed-in owner and authorized administrators. They are never part of public item responses. Entering a university ID does not verify the account; an administrator must review the affiliation. The ID column is unique and duplicate IDs are rejected with `UNIVERSITY_ID_ALREADY_REGISTERED`.
-
-State-changing browser requests must send the `X-XSRF-TOKEN` header matching the CSRF cookie. The API also accepts a standard bearer token for non-browser clients. JWT signatures, issuer, expiration, and revocation are checked. The signing key is supplied through environment configuration and is not stored in SQL or returned by the API.
-
-## Implemented report endpoints
+### Public reference data (4)
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/v1/reports/lost` | Create a lost report with separate private identifying details. |
-| `POST` | `/api/v1/reports/found` | Create a found report, its initial safekeeping state, and an optional valuable-item flag. |
-| `GET` | `/api/v1/items` | Public combined search with kind, keyword, category, location, date, sort, and pagination filters. |
-| `GET` | `/api/v1/items/{reportId}` | Read a published report without confidential details, including its photo metadata and recovery/valuable state. |
-| `GET` | `/api/v1/items/{reportId}/images/{imageId}` | Read an image for a published report, or for its owner/staff when unpublished. |
-| `GET` | `/api/v1/reports/mine` | List the signed-in user's reports. |
-| `GET` | `/api/v1/reports/{reportId}` | Read the owner's report, including private details and image metadata. |
-| `PUT` | `/api/v1/reports/{reportId}` | Edit an eligible own report; active claims/handover block restricted edits. |
-| `DELETE` | `/api/v1/reports/{reportId}` | Soft-withdraw an eligible own report and preserve history. |
+| `GET` | `/api/v1/categories` | Active categories (`categoryId`, `code`, `displayName`). |
+| `GET` | `/api/v1/locations` | Active campus locations. |
+| `GET` | `/api/v1/storage-arrangements` | Active safekeeping arrangements and requirements. |
+| `GET` | `/api/v1/storage-locations` | Active storage locations. |
+
+### Public items, reports, moderation, and report photos (17)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/items` | Public search: `kind`, `keyword`, `categoryId`, `locationId`, `location`, `from`, `to`, `page`, `size`, `sort`, `direction`. |
+| `GET` | `/api/v1/items/{reportId}` | Published report detail with images, `imageOrigin`, `defaultImageKey`; no private fields. |
+| `GET` | `/api/v1/items/{reportId}/images/{imageId}` | Image for a published report, or for its owner/`STAFF`/`ADMIN` when unpublished. |
+| `GET` | `/api/v1/reports/mine` | Signed-in user's reports (`kind`, `status`, pagination). |
+| `POST` | `/api/v1/reports/lost` | Create a lost report with separate private identifiers. |
+| `POST` | `/api/v1/reports/found` | Create a found report with arrangement, optional storage location, valuable flag. |
+| `GET` | `/api/v1/reports/{reportId}` | Owner's report including private details, image metadata, `imageOrigin`, `defaultImageKey`. |
+| `PUT` | `/api/v1/reports/{reportId}` | Edit an eligible own report; active claims/handover/recovery lock restricted edits. |
+| `DELETE` | `/api/v1/reports/{reportId}` | Soft-withdraw an eligible own report, preserving history. |
 | `POST` | `/api/v1/reports/{reportId}/recovery` | Mark an own lost item recovered and write recovery history. |
-| `POST` | `/api/v1/reports/{reportId}/images` | Upload one PNG, JPEG, or WebP image (`multipart/form-data`, part `file`). |
-| `DELETE` | `/api/v1/reports/{reportId}/images/{imageId}` | Remove an owned report image while the report remains editable. |
-| `GET` | `/api/v1/admin/reports` | View the paginated moderation queue. |
-| `GET` | `/api/v1/admin/reports/{reportId}` | View report details for moderation, including private identifiers. |
-| `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | Apply an allowed moderation transition; rejection requires a reason. |
-| `GET` | `/api/v1/categories` | List active categories. |
-| `GET` | `/api/v1/locations` | List configured campus locations. |
+| `POST` | `/api/v1/reports/{reportId}/images` | Upload one PNG/JPEG/WebP photo (`multipart/form-data` part `file`, optional `altText`; ≤ 5 MiB; max 5, row-locked). |
+| `GET` | `/api/v1/reports/{reportId}/images/{imageId}` | Owner/`STAFF`/`ADMIN` fetch of a stored photo; inline, `nosniff`, cache policy. |
+| `PUT` | `/api/v1/reports/{reportId}/images/{imageId}` | Replace an owned report photo (same validation; image ID kept; old file removed after commit). |
+| `DELETE` | `/api/v1/reports/{reportId}/images/{imageId}` | Remove an owned report photo while the report remains editable. |
+| `GET` | `/api/v1/admin/reports` | `STAFF`/`ADMIN` moderation queue (`kind`, `status` default `SUBMITTED`, pagination). |
+| `GET` | `/api/v1/admin/reports/{reportId}` | `STAFF`/`ADMIN` moderation detail including private identifiers. |
+| `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | `STAFF`/`ADMIN` apply an allowed moderation transition; rejection requires a reason; audited, notified, triggers matching. |
 
-Public item responses do not include private identifiers, reporter university identity, or claim evidence. Public search returns non-expired published reports only, excludes lost reports marked recovered, and matches keyword word forms (for example `handwriting` finds `handwritten`) using only public fields. Public report images are available only for published reports; unpublished images are restricted to the owner, staff, and administrators. Images are limited to five per report, 5 MiB each, and the server validates the file signature rather than trusting the client media type.
+Public item responses never include private identifiers, reporter university identity, or claim
+evidence. Public search returns non-expired published reports only, hides recovered lost reports,
+and matches keyword word forms (e.g. `handwriting` finds `handwritten`) using public fields only.
+Images are limited to five per report, 5 MiB each, validated by content. Default placeholder
+illustrations (`imageOrigin` `DEFAULT`/`NONE`, `defaultImageKey`) are derived, never stored, and
+excluded from matching; `ReportImageResponse` carries `imageOrigin`.
 
-Moderation locks the report row while applying a transition, records the reason and actor in status history, writes an explicit audit summary, notifies the owner, and applies the new visibility to the public ledger. Rejection requires a reason. Found reports with active claims or reserved/returned items cannot be archived or expired, and recovered lost reports cannot be edited or withdrawn, so publication, claim, custody, and recovery states stay consistent.
+### Claims and private evidence (11)
 
-## Implemented category and location administration
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/claims` | Submit private ownership details for a published, available found item (not own report). |
+| `GET` | `/api/v1/claims` | List the signed-in user's claims (`status`, pagination). |
+| `GET` | `/api/v1/claims/{claimId}` | Read own claim, status history, responses, evidence metadata; foreign → 404. |
+| `POST` | `/api/v1/claims/{claimId}/cancel` | Cancel an eligible own claim (`PENDING`/`ADDITIONAL_INFO_REQUESTED`). |
+| `POST` | `/api/v1/claims/{claimId}/responses` | Append a response to an information request; returns claim to `PENDING`. |
+| `POST` | `/api/v1/claims/{claimId}/evidence` | Upload one PNG/JPEG/PDF evidence file (`multipart/form-data` part `file`; ≤ 5 MiB; max 5). |
+| `GET` | `/api/v1/claims/{claimId}/evidence/{evidenceId}` | Download own private evidence (`no-store`, attachment). |
+| `GET` | `/api/v1/admin/claims` | `STAFF`/`ADMIN` list/filter claims (`status`, pagination). |
+| `GET` | `/api/v1/admin/claims/{claimId}` | `STAFF`/`ADMIN` claim and private information for review. |
+| `PATCH` | `/api/v1/admin/claims/{claimId}/status` | `STAFF`/`ADMIN` apply a validated review transition; reason required for info request/approval/rejection; approval reserves the item. |
+| `GET` | `/api/v1/admin/claims/{claimId}/evidence/{evidenceId}` | `STAFF`/`ADMIN` download private evidence (`no-store`, attachment). |
 
-The following routes require the `ADMIN` role. DELETE deactivates entries instead of removing records referenced by existing reports. Public `GET /api/v1/categories` and `GET /api/v1/locations` continue to show active entries only.
+An active claim is `PENDING`, `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, or `APPROVED`; MySQL
+enforces one active claim per user/item; rejected/cancelled claims may be resubmitted. Evidence
+bytes live under the ignored private-evidence directory, never MySQL or a public URL; only opaque
+key + metadata are stored. Claimants/administrators download with `no-store`.
+
+### Matching (9)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/matches` | List current `rules-v3` suggestions involving the signed-in user's reports (`strength`, pagination). |
+| `GET` | `/api/v1/matches/{suggestionId}` | Read an own-report match with its seven factor explanations. |
+| `POST` | `/api/v1/matches/{suggestionId}/dismiss` | Hide one suggestion for this user only. |
+| `GET` | `/api/v1/admin/matches` | `STAFF`/`ADMIN` paginated review queue (`reviewStatus`, `strength`). |
+| `GET` | `/api/v1/admin/matches/{suggestionId}` | `STAFF`/`ADMIN` public-data snapshot, factors, review history. |
+| `PATCH` | `/api/v1/admin/matches/{suggestionId}/review` | `STAFF`/`ADMIN` confirm or dismiss a pending current match with a required reason. |
+| `GET` | `/api/v1/admin/matching/settings` | `ADMIN` read `minimumScore`, `strongScore`, `weights` (7 factors), `algorithmVersion` (`rules-v3`). |
+| `PUT` | `/api/v1/admin/matching/settings` | `ADMIN` update thresholds (`strongScore > minimumScore`); reconciles immediately; weight changes produce fresh snapshots. |
+| `POST` | `/api/v1/admin/matching/settings/reconcile` | `ADMIN` recompute current snapshots for all eligible reports; returns `{reportsRecomputed, algorithmVersion}`. |
+
+Factor response fields: `factorCode`, `displayName`, `contributionPoints`, `explanationCode`,
+`explanation`. Default weights: `IMAGE` 30, `CATEGORY` 15, `NAME` 15, `DESCRIPTION` 15,
+`CHARACTERISTICS` 15, `DATE` 5, `LOCATION` 5; thresholds 45/75. Duplicate uploads (same file on both
+reports) are capped at 0.50 similarity (`IMAGE_DUPLICATE_UPLOAD`). `DEFAULT` placeholders never
+contribute; when a side has no usable upload the factor records `IMAGE_NOT_PROVIDED` (0 points) and
+the image weight is redistributed. After-commit recomputation is asynchronous with retries and
+periodic repair; only suggestions at or above `minimumScore` are persisted and notified; stale or
+ineligible rows are skipped when listing. A match or confirmation never approves a claim, reserves
+an item, or records a return.
+
+### Safekeeping and guidance settings (5)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/found-reports/{reportId}/safekeeping` | `STAFF`/`ADMIN` current custody, custody history, availability history. |
+| `POST` | `/api/v1/admin/found-reports/{reportId}/safekeeping/events` | `STAFF`/`ADMIN` append a validated deposit/transfer (arrangement, required location/custodian, event time, notes). |
+| `PATCH` | `/api/v1/admin/found-reports/{reportId}/safekeeping/availability` | `STAFF`/`ADMIN` move `AWAITING_STORAGE`↔`AVAILABLE` with a reason; active claims block. |
+| `GET` | `/api/v1/admin/safekeeping/settings` | `ADMIN` read valuable-item guidance and contact instructions. |
+| `PUT` | `/api/v1/admin/safekeeping/settings` | `ADMIN` replace guidance/contact (`valuableGuidance`, `contactInstructions`, both required, ≤ 1,000 chars); audited as `SAFEKEEPING_SETTINGS_UPDATED`. |
+
+Custody updates are append-only; current custody is the latest event. Only claim approval sets
+`RESERVED_FOR_COLLECTION`; only completed handover sets `RETURNED`. Guidance settings are
+configurable demonstration text, not an official university/police procedure.
+
+### Handovers (7)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/handovers/mine` | List handovers for the authenticated claimant (`outcome`, pagination). |
+| `GET` | `/api/v1/handovers/{handoverId}` | Read a handover only when it belongs to the authenticated claimant. |
+| `POST` | `/api/v1/admin/handovers` | `STAFF`/`ADMIN` schedule collection for an approved claim (future `scheduledAt`). |
+| `GET` | `/api/v1/admin/handovers` | `STAFF`/`ADMIN` paginated/filterable handover history. |
+| `GET` | `/api/v1/admin/handovers/{handoverId}` | `STAFF`/`ADMIN` handover details and status history. |
+| `PATCH` | `/api/v1/admin/handovers/{handoverId}/cancel` | `STAFF`/`ADMIN` cancel a scheduled attempt with a reason; reservation kept. |
+| `PATCH` | `/api/v1/admin/handovers/{handoverId}/complete` | `STAFF`/`ADMIN` (not claimant/report owner) confirm collection; sets item `RETURNED`, appends custody/state history, notifies claimant. |
+
+### Notifications (5)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/notifications` | Paginated inbox, newest first; optional `unreadOnly=true`. |
+| `GET` | `/api/v1/notifications/unread-count` | Count unread notifications for the signed-in user. |
+| `GET` | `/api/v1/notifications/{notificationId}` | Read one notification owned by the signed-in user. |
+| `PATCH` | `/api/v1/notifications/{notificationId}/read` | Mark one owned notification read; idempotent. |
+| `POST` | `/api/v1/notifications/read-all` | Mark all unread notifications read; returns the number updated. |
+
+Notifications are written in the same transaction as the workflow event, deduplicated per
+recipient by `dedupe_key`, and use public facts only. The authenticated STOMP endpoint
+`/api/v1/ws` pushes the persisted notification to `/user/queue/notifications` after commit
+(cookie or Bearer handshake); the REST inbox remains authoritative.
+
+### Account administration (5, `ADMIN`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/accounts` | Paginated search by name/email/university ID (`q`), role, status, affiliation. |
+| `GET` | `/api/v1/admin/accounts/{userId}` | Read one account with private affiliation and verification details. |
+| `PATCH` | `/api/v1/admin/accounts/{userId}/staff` | Grant or revoke the `STAFF` role. |
+| `PATCH` | `/api/v1/admin/accounts/{userId}/status` | Suspend or reactivate with a required reason; self-suspension and the last active administrator are rejected. |
+| `PATCH` | `/api/v1/admin/accounts/{userId}/verification` | Mark affiliation `UNVERIFIED`, `PENDING`, `VERIFIED`, or `REJECTED` with an optional note. |
+
+Every account change writes an audit record. Staff receive operational workflow routes; accounts,
+reference data, matching settings, analytics, audit logs, and safekeeping guidance settings remain
+administrator-only.
+
+### Analytics and audit (8, `ADMIN`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/admin/analytics/overview` | Users, published reports, claims, handovers, item-state totals, recovered lost reports, recovery rate, average recovery days. |
+| `GET` | `/api/v1/admin/analytics/reports-by-category` | Published lost/found counts by category. |
+| `GET` | `/api/v1/admin/analytics/reports-by-location` | Published report counts by configured campus location. |
+| `GET` | `/api/v1/admin/analytics/reports-by-status` | Report counts by publication status. |
+| `GET` | `/api/v1/admin/analytics/claims-by-status` | Claim counts by status. |
+| `GET` | `/api/v1/admin/analytics/handovers-by-outcome` | Handover counts by outcome. |
+| `GET` | `/api/v1/admin/analytics/activity` | Daily report/claim/handover/match activity for `days` 7–90 (default 30); missing UTC dates zero-filled. |
+| `GET` | `/api/v1/admin/audit-logs` | Paginated audit timeline filtered by action, resource, actor, and inclusive ISO dates. |
+
+### Reference-data administration (15, `ADMIN`; CSRF on writes)
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -68,287 +540,149 @@ The following routes require the `ADMIN` role. DELETE deactivates entries instea
 | `DELETE` | `/api/v1/admin/categories/{id}` | Deactivate a category. |
 | `GET` | `/api/v1/admin/locations` | List active and inactive campus locations. |
 | `GET` | `/api/v1/admin/locations/{id}` | Read a campus location. |
-| `POST` | `/api/v1/admin/locations` | Create a campus location. |
-| `PUT` | `/api/v1/admin/locations/{id}` | Update a campus location and its active state. |
+| `POST` | `/api/v1/admin/locations` | Create a campus location (verification status, notes). |
+| `PUT` | `/api/v1/admin/locations/{id}` | Update a campus location and active state. |
 | `DELETE` | `/api/v1/admin/locations/{id}` | Deactivate a campus location. |
-| `GET` | `/api/v1/storage-arrangements` | List active configured safekeeping arrangements. |
-| `GET` | `/api/v1/storage-locations` | List active configured item-storage locations. |
-| `GET` | `/api/v1/admin/storage-locations` | List active and inactive item-storage locations. |
+| `GET` | `/api/v1/admin/storage-locations` | List active and inactive storage locations. |
 | `GET` | `/api/v1/admin/storage-locations/{id}` | Read a storage location. |
 | `POST` | `/api/v1/admin/storage-locations` | Create a storage location linked to an optional campus location. |
 | `PUT` | `/api/v1/admin/storage-locations/{id}` | Update a storage location and active state. |
 | `DELETE` | `/api/v1/admin/storage-locations/{id}` | Deactivate a storage location while preserving custody references. |
 
-Locations also carry an administrative `verificationStatus` (`VERIFIED`, `UNVERIFIED`, or `PENDING`) and notes. The V9 migration seeds ten generic NUIST-style demonstration locations marked `UNVERIFIED`; they are placeholders, not confirmed official campus names.
+Locations carry `verificationStatus` (`VERIFIED`, `UNVERIFIED`, `PENDING`) and notes. V9 seeds ten
+generic NUIST-style demonstration locations marked `UNVERIFIED`; they are placeholders, not
+confirmed official campus names.
 
-## Implemented university accounts and staff permissions
+### Infrastructure routes (outside the 94 API mappings)
 
-Administrators can search accounts, review affiliation evidence, grant or revoke the `STAFF` role, and suspend or reactivate accounts. Every account change writes an audit record. General staff receive the operational moderation, claim, match, handover, and custody routes; account management, reference data, matching thresholds, analytics, audit logs, and safekeeping guidance settings remain administrator-only.
+- `GET /healthz` — public liveness check, returns `{"status":"UP"}`.
+- `SpaForwardController` — `GET` `/`, `/login`, `/register`, `/items/{id}`, `/reports/new`,
+  `/reports/{id}/edit`, `/me`, `/me/{section}`, `/admin`, `/admin/{section}` forward to
+  `index.html` in the packaged single-origin build (all `permitAll` GET; API rules unchanged).
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/admin/accounts` | Paginated account search by name/email/university ID, role, status, and affiliation. |
-| `GET` | `/api/v1/admin/accounts/{userId}` | Read one account with private affiliation and verification details. |
-| `PATCH` | `/api/v1/admin/accounts/{userId}/staff` | Grant or revoke the `STAFF` role. |
-| `PATCH` | `/api/v1/admin/accounts/{userId}/status` | Suspend or reactivate an account with a required reason; the last active administrator cannot be suspended. |
-| `PATCH` | `/api/v1/admin/accounts/{userId}/verification` | Mark an affiliation `UNVERIFIED`, `PENDING`, `VERIFIED`, or `REJECTED` with an optional note. |
+## Frontend
 
-The SPA exposes `/admin/accounts` and `/admin/reference` to administrators and limits staff navigation to the workflow screens. Route guards follow the same role split; backend authorization remains authoritative.
-
-## Implemented valuable-item guidance
-
-Found reports may be flagged as potentially valuable. The flag is a workflow hint, not a police registration, proof of value, or a claim about an official procedure. The public report detail tells finders to confirm the appropriate procedure with university police or designated staff. Administrators can configure the displayed guidance and contact instructions at `GET`/`PUT /api/v1/admin/safekeeping/settings`; no invented official procedure is hardcoded.
-
-## Implemented claims and private evidence
-
-Claimants submit private ownership information using `POST /api/v1/claims`. A claim can have up to five PNG, JPEG, or PDF evidence files (maximum 5 MiB each). The API detects file type from content, assigns an opaque key, stores files under the ignored private-evidence directory, and stores only metadata in MySQL. The original filename and file bytes are never exposed in a public URL. Evidence downloads require the claim owner or an administrator and return `no-store` responses.
-
-An active claim means `PENDING`, `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, or `APPROVED`. One active claim per user/item is enforced by MySQL; rejected and cancelled claims may be resubmitted. Approval atomically reserves an available, published found item. Claimant responses to requests for more information are appended, not substituted for the original submission. Rejection, cancellation, and approval have reasons in the private claim timeline.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `POST` | `/api/v1/claims` | Submit ownership details for a published available found item. |
-| `GET` | `/api/v1/claims` | List the signed-in user's claims with optional status and pagination. |
-| `GET` | `/api/v1/claims/{claimId}` | Read own claim, status history, responses, and evidence metadata. |
-| `POST` | `/api/v1/claims/{claimId}/cancel` | Cancel an eligible own claim. |
-| `POST` | `/api/v1/claims/{claimId}/responses` | Respond to a request for additional information. |
-| `POST` | `/api/v1/claims/{claimId}/evidence` | Upload one validated private evidence file (`multipart/form-data`, part `file`). |
-| `GET` | `/api/v1/claims/{claimId}/evidence/{evidenceId}` | Download own private evidence. |
-| `GET` | `/api/v1/admin/claims` | List and filter claims for administrator review. |
-| `GET` | `/api/v1/admin/claims/{claimId}` | Read a claim and its private information for review. |
-| `PATCH` | `/api/v1/admin/claims/{claimId}/status` | Move a claim through a validated review transition. |
-| `GET` | `/api/v1/admin/claims/{claimId}/evidence/{evidenceId}` | Download private evidence as an administrator. |
-
-## Implemented safekeeping administration
-
-Custody updates are append-only events; the current arrangement, custodian, and location are taken from the latest event. A complete deposit can move `AWAITING_STORAGE` to `AVAILABLE`. Administrators may separately move `AVAILABLE` to `AWAITING_STORAGE` when no active claims exist. Only claim approval sets `RESERVED_FOR_COLLECTION`; only completed handover sets `RETURNED`.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/admin/found-reports/{reportId}/safekeeping` | Read current safekeeping details and custody/availability histories. |
-| `POST` | `/api/v1/admin/found-reports/{reportId}/safekeeping/events` | Append a validated deposit or transfer with arrangement, location, custodian, notes, and event time. |
-| `PATCH` | `/api/v1/admin/found-reports/{reportId}/safekeeping/availability` | Change between `AWAITING_STORAGE` and `AVAILABLE` with a reason. |
-
-## Implemented matching suggestions
-
-The rule-based matcher compares public report data only across seven weighted
-factors: photo similarity (0–30), category (15), report title terms (15), public
-description terms (15), distinguishing item characteristics such as color,
-material, condition, and notes (15), plus event time (5) and reported location
-(5) as supporting evidence. Photos are compared by actual image content
-(grayscale layout, edge structure, color/brightness histograms, difference
-hashes, and edge-orientation gradients) rather than URLs or file hashes; when a
-report has no usable photo, the photo weight is spread proportionally across
-the remaining factors and the factor is explained as not provided. Text
-normalizes case, accents, plurals, common synonyms, and word forms, and
-administrators configure thresholds and weights in `system_settings`
-(minimum/possible 45 and strong 75 by default).
-
-Dates and locations can never create a match on their own, a generic `OTHER`
-category is only partial evidence, and strong date or color/title conflicts
-lower the score. Only suggestions at or above the possible-match threshold are
-persisted and notified; weaker pairs remain absent instead of becoming hidden
-noise or phantom notifications. Strength (`POTENTIAL` or `STRONG`) is separate
-from administrator review (`PENDING`, `CONFIRMED`, `DISMISSED`); `DISMISSED` is
-the administrative rejection of a suggestion, and a match is always a proposal
-rather than proof of ownership.
-
-Suggestions are refreshed after eligible report changes commit, in a fresh `READ_COMMITTED` transaction, so two reports published concurrently cannot permanently miss each other. Only one current snapshot may exist per lost/found pair and algorithm version, while older snapshots remain stored for history. Legacy snapshots are retired by V11 and reconciled once at startup or on demand via admin-only `POST /api/v1/admin/matching/settings/reconcile`. Stale rows are ignored when listing matches instead of turning the whole Matches tab into a conflict error. Users see only suggestions involving their own reports and only public fields for the other report. A match or its confirmation never approves a claim, reserves an item, or records a return.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/matches` | List current matches involving the signed-in user's reports. |
-| `GET` | `/api/v1/matches/{suggestionId}` | Read an own-report match and its factor explanations. |
-| `POST` | `/api/v1/matches/{suggestionId}/dismiss` | Hide one suggestion for this user only. |
-| `GET` | `/api/v1/admin/matches` | Paginated/filterable administrator review queue. |
-| `GET` | `/api/v1/admin/matches/{suggestionId}` | Read a public-data match snapshot and factor explanations. |
-| `PATCH` | `/api/v1/admin/matches/{suggestionId}/review` | Confirm or globally dismiss a current match with a reason. |
-| `GET` | `/api/v1/admin/matching/settings` | Read configurable thresholds, factor weights, and algorithm version. |
-| `PUT` | `/api/v1/admin/matching/settings` | Update potential/strong thresholds; strong must exceed potential. |
-| `POST` | `/api/v1/admin/matching/settings/reconcile` | Recompute current snapshots for all eligible reports (admin only). |
-
-## Implemented physical handover and collection
-
-Only an approved claim whose found item remains published and `RESERVED_FOR_COLLECTION` can be scheduled. One non-canceled handover per item is enforced in MySQL. Canceling an appointment preserves the approved claim's reservation and allows rescheduling. Completion must be confirmed by an administrator other than the claimant or report owner. It transactionally completes the handover, sets the item to `RETURNED`, records item-state history, and appends a `COLLECTED` custody event.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/handovers/mine` | List handovers for the authenticated claimant. |
-| `GET` | `/api/v1/handovers/{handoverId}` | Read a handover only when it belongs to the authenticated claimant. |
-| `POST` | `/api/v1/admin/handovers` | Schedule collection for an approved claim. |
-| `GET` | `/api/v1/admin/handovers` | Paginated/filterable administrator handover history. |
-| `GET` | `/api/v1/admin/handovers/{handoverId}` | Read handover details and status history. |
-| `PATCH` | `/api/v1/admin/handovers/{handoverId}/cancel` | Cancel a scheduled attempt with a reason. |
-| `PATCH` | `/api/v1/admin/handovers/{handoverId}/complete` | Confirm physical collection and mark the item returned. |
-
-## Implemented notifications
-
-Authenticated users have a private in-app inbox. Notifications are written in the same transaction as the workflow event and reference exactly one report, claim, or match suggestion. Each notification carries a logical `dedupe_key`; a database unique key on `(recipient_id, dedupe_key)` and repository idempotent insert prevent duplicate records from retries, repeated recomputation, or concurrent requests at the root cause. Claim submission and decisions notify the claimant; report moderation notifies the report owner; scheduling, cancellation, and completion of collection notify the claimant; confirming a match notifies both report owners. Titles and bodies use public report facts only and never include private claim submissions, private report identifiers, or evidence.
-
-An authenticated STOMP endpoint at `/api/v1/ws` pushes the persisted notification to `/user/queue/notifications` after the database transaction commits. The handshake accepts the HttpOnly JWT cookie (or an `Authorization: Bearer` header), and the SPA keeps ordinary REST polling as a fallback. A push never bypasses the inbox: the notification row is authoritative.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/notifications` | Paginated inbox, newest first, with optional `unreadOnly=true`. |
-| `GET` | `/api/v1/notifications/unread-count` | Count unread notifications for the signed-in user. |
-| `GET` | `/api/v1/notifications/{notificationId}` | Read one notification owned by the signed-in user. |
-| `PATCH` | `/api/v1/notifications/{notificationId}/read` | Mark one owned notification read; repeated calls are idempotent. |
-| `POST` | `/api/v1/notifications/read-all` | Mark all unread notifications read and return the number updated. |
-
-## Implemented administrator analytics and audit history
-
-Administrator analytics are read-only SQL aggregates over the operational tables; no separate reporting database or client-computed counts are used. The overview and breakdown endpoints drive the planned charts. The activity series fills missing UTC dates with zeroes so the frontend receives a continuous range. All routes require the `ADMIN` role.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/admin/analytics/overview` | Users, published reports, pending/approved/rejected claims, handovers, item-state totals, recovered lost reports, recovery rate, and average recovery days. |
-| `GET` | `/api/v1/admin/analytics/reports-by-category` | Published lost/found counts grouped by category. |
-| `GET` | `/api/v1/admin/analytics/reports-by-location` | Published report counts grouped by configured campus location. |
-| `GET` | `/api/v1/admin/analytics/reports-by-status` | Report counts grouped by publication status. |
-| `GET` | `/api/v1/admin/analytics/claims-by-status` | Claim counts grouped by status. |
-| `GET` | `/api/v1/admin/analytics/handovers-by-outcome` | Handover counts grouped by outcome. |
-| `GET` | `/api/v1/admin/analytics/activity` | Daily report/claim/handover/match activity for `days` between 7 and 90 (default 30). |
-| `GET` | `/api/v1/admin/audit-logs` | Paginated audit timeline filtered by action, resource, actor, and inclusive ISO dates. |
-
-## Implemented frontend
-
-The `frontend/` directory contains the Vue 3 + TypeScript + Vite single-page application. Its 2026 visual identity is a colourful university editorial platform: deep navy, cobalt, cream, coral, lime, and lavender; Bricolage Grotesque display type; locally stored documentary photography; collage compositions; sticker-like labels; and restrained motion. Authentication uses the backend's HttpOnly JWT cookie; Axios supplies the root-scoped CSRF cookie on state-changing requests. See the [frontend redesign report](docs/design/FRONTEND_REDESIGN.md) and [photography credits](docs/PHOTO_CREDITS.md).
+The `frontend/` directory is the Vue 3 + TypeScript + Vite SPA (22 views, 24 routes). Its 2026
+visual identity uses deep navy, cobalt, cream, coral, lime, and lavender, Bricolage Grotesque
+display type, locally stored documentary photography, collage compositions, sticker-like labels,
+and restrained reduced-motion-aware animation. See the
+[frontend redesign report](docs/design/FRONTEND_REDESIGN.md) and
+[photography credits](docs/PHOTO_CREDITS.md).
 
 | Area | Routes |
 |---|---|
 | Public | `/`, `/items/:id`, `/login`, `/register` |
 | Reports | `/reports/new`, `/reports/:id/edit`, `/me/reports` |
-| User desk | `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications`, `/me/profile` |
-| Administration | `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/accounts`, `/admin/reference`, `/admin/audit` |
+| User desk | `/me` (redirect to `/me/reports`), `/me/matches`, `/me/claims`, `/me/handovers`, `/me/notifications`, `/me/profile` |
+| Administration | `/admin` (redirect to `/admin/moderation`), `/admin/analytics`, `/admin/moderation`, `/admin/claims`, `/admin/matches`, `/admin/handovers`, `/admin/safekeeping`, `/admin/accounts`, `/admin/reference`, `/admin/audit` |
+| Fallback | `/:pathMatch(.*)*` not-found |
 
-The SPA implements public search/filter/pagination, report thumbnails and detail galleries with specific local item photography fallbacks, optional image upload with previews, lost/found notices, private claims with evidence upload/download, explainable match review and personal dismissal, notification read/read-all, collection details, profile university-affiliation fields, admin moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js analytics including recovery metrics and reports by location, account administration, reference-data management, and audit filtering. Notification "Open related record" links deep-link to the exact match suggestion, claim, admin claim review, owned report, or related public notice it references. Staff navigation exposes the operational workflow screens without the administrator-only account, reference-data, analytics, audit, or guidance settings.
+The SPA covers public search/filter/pagination, report thumbnails and detail galleries with
+category/item fallback illustrations, optional photo upload/replace/delete with previews, lost/found
+notices, private claims with evidence upload/download, explainable match review and personal
+dismissal, notification read/read-all with deep links to the exact suggestion, claim, admin claim
+review, owned report, or notice, collection details, profile university-affiliation fields, admin
+moderation, claim decisions, match review, handover scheduling/completion, custody events, Chart.js
+analytics with recovery and location metrics, account administration, reference-data management,
+guidance settings, and audit filtering. Staff navigation exposes only the operational workflow
+screens; route guards mirror the backend role split, and backend authorization remains authoritative.
 
-Run it beside the API:
+## Deployment
 
-```bash
-docker compose --profile app up -d backend
-cd frontend
-npm install
-npm run dev
-```
+The production setup is a single Docker image containing the built SPA and the Spring Boot API,
+served from one HTTPS origin (browser, `/api`, cookies, CSRF token, and `/api/v1/ws` WebSocket all
+share the origin):
 
-Open `http://localhost:5173` (use `localhost`, not `127.0.0.1`, so the browser origin matches the configured `FRONTEND_ORIGIN`). `npm run build` type-checks with `vue-tsc` and writes the production bundle to `frontend/dist/`.
+- `Dockerfile`: `node:24-alpine` builds the SPA → `maven:3.9.12-eclipse-temurin-21` packages the
+  backend jar with migrations → `eclipse-temurin:21-jre` runtime as non-root user `app`, SPA at
+  `/app/static` (`SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:/app/static/`), storage at
+  `/data/report-images` and `/data/private-evidence`, `SERVER_FORWARD_HEADERS_STRATEGY=native`,
+  `JAVA_OPTS`, entrypoint
+  `exec java $JAVA_OPTS -Dserver.port=${PORT:-8080} -jar /app/app.jar`.
+- `compose.prod.yaml` (project `found-desk-prod`): `mysql` 8.4 on a private network with volume
+  `mysql_data`; `app` with volumes `report_images` and `private_evidence` and loopback port
+  `127.0.0.1:${APP_PORT:-8080}:8080`; optional `caddy` service under profile `https`
+  (`caddy:2.10-alpine`, ports 80/443, `deploy/Caddyfile` using `{$APP_DOMAIN}` with
+  `reverse_proxy app:8080`, automatic HTTPS including WebSocket).
+- **Direct/loopback or host reverse proxy:**
+  `docker compose --env-file .env.production -f compose.prod.yaml up -d --build`
+- **HTTPS with bundled Caddy** (DNS pointing at the host, ports 80/443 open):
+  `docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d --build`
 
-### Claim and safekeeping request and transition rules
+**Status:** prepared and locally verified on 21 December 2026 (image build, fresh volume →
+Flyway V1–V12, SPA routes and `/healthz` 200, auth/CSRF checks, report + photo upload/public
+download, moderation publish, restart persistence). **Public HTTPS deployment is pending provider
+credentials; no public URL is claimed.** Full guide, secrets table, admin bootstrap example,
+checklist, backups, hardening, and PaaS notes: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-- Claim submission JSON requires `foundReportId` and `privateSubmission` (20–4,000 characters). The referenced found report must be published and available; its reporter cannot claim it.
-- Administrator status updates accept `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUESTED`, `APPROVED`, or `REJECTED` plus an optional `decisionReason` (maximum 1,000 characters). A reason is required for requests for more information, approval, and rejection. Valid paths start at `PENDING`, may pass through `UNDER_REVIEW` or `ADDITIONAL_INFO_REQUESTED`, and end at approval/rejection. Claimants may cancel only pending or information-requested claims; an information-request response is appended and returns the claim to `PENDING`.
-- Approval locks the claim/item in one transaction, verifies the item remains published and available, records claim history, and moves item availability to `RESERVED_FOR_COLLECTION`. An admin who is the claimant or the found-report owner is forbidden from reviewing that claim.
-- Evidence upload uses one `file` multipart part. Only PNG/JPEG/PDF content is accepted, maximum 5 MiB per file and five files per claim. The original filename and client-supplied media type are not trusted. Invalid submissions return `400`; duplicate active claims or invalid transitions return `409`; inaccessible/unknown claims return `404`; unauthorized admin routes return `403`; oversized uploads return `413`.
-- Safekeeping event JSON requires `eventType` (`DEPOSITED` or `TRANSFERRED`), active `arrangementCode`, and `occurredAt`; optional fields are `storageLocationId`, `custodianUserId`, and `notes`. A configured arrangement can require a storage location and/or custodian. Custody event times cannot be future-dated or older than the latest event. Availability updates require `status` and a reason; administrators cannot directly set `RESERVED_FOR_COLLECTION` or `RETURNED`.
-- Matching thresholds are decimal scores from 0 to 100; settings validation requires `strongScore > minimumScore`. A match review requires a reason and only a pending current snapshot may be confirmed or dismissed. Matches below the potential threshold are neither persisted nor notified.
-- Handover creation requires `claimId` for an approved claim and a future `scheduledAt`. Cancellation requires a reason. Completion requires `completedAt` and claimant confirmation notes; the recorded time cannot be in the future or before the handover was created.
-- Notification access is strictly per recipient: another authenticated user receives `404` for an unknown or foreign notification. The inbox supports zero-based pagination with a maximum page size of 50. Repeating the same logical event is idempotent via the per-recipient dedupe key.
-- Moderators (STAFF or ADMIN) apply moderation decisions; rejection requires a reason. Moderation cannot archive/expire a found report with an active claim or a reserved/returned item, and recovered lost reports reject further edits or withdrawal.
+## Third-party attribution and AI assistance
 
-General `/api/v1/admin/**` workflow routes require `ADMIN` or `STAFF`; account management, categories, locations, storage locations, analytics, audit logs, matching settings, and safekeeping guidance settings require `ADMIN`. State-changing browser calls require CSRF protection. The local filesystem report-image and claim-evidence stores are not production object-storage solutions; no public deployment is configured.
+Third-party software, fonts, photographs, container images, and tools with licence notes/links are
+listed in [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md). Photography and typeface
+credits (Unsplash/Pexels licences; Bricolage Grotesque, DM Sans, Instrument Serif under SIL OFL) are
+in [`docs/PHOTO_CREDITS.md`](docs/PHOTO_CREDITS.md).
 
-The original course materials and approved design decisions are tracked in [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md). The revised relational model and diagrams are in [`docs/system-design/DATABASE_AND_DFD_PROPOSAL.md`](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).
+**AI disclosure:** AI coding assistance (OpenCode) was used during final debugging, testing,
+documentation, and deployment preparation on 21 December 2026. Every AI-assisted change was
+reviewed and verified with executed tests (backend 113/113, database 19/19, frontend 45/45 +
+type-check + build, E2E 72/72, and local production-bundle smoke checks). AI tools are not runtime
+dependencies of the application.
+
+## Security notes and limitations
+
+- Keep `.env`/`.env.production` out of Git; use distinct high-entropy secrets for the database,
+  `JWT_SECRET` (Base64 ≥ 32 random bytes), and `BOOTSTRAP_ADMIN_SECRET`; clear the bootstrap secret
+  after provisioning.
+- Production: `COOKIE_SECURE=true`, HTTPS only, `FRONTEND_ORIGIN` set to the exact public HTTPS
+  origin (single allowed origin), `JWT_ISSUER` on the public HTTPS host, app bound to loopback
+  behind a TLS-terminating reverse proxy/platform. Do not copy the local Compose `sslMode=DISABLED`
+  URL to a managed/remote database without TLS verification.
+- Never load `demo_seed.sql`, the demo password, or demo accounts into production.
+- Private identifiers, university affiliation fields, claim submissions, and evidence are never
+  exposed in public item responses; evidence downloads are authorized and `no-store`.
+- Locally stored uploads (report images/evidence) are on the private filesystem, not object
+  storage; production relies on persistent private volumes/disks and backups that include the
+  database and both storage volumes. There is no built-in multi-replica/HA mode.
+- The matching result is always a suggestion, never proof of ownership; claims, reservations, and
+  returns stay separate workflow steps.
+- A public cloud HTTPS deployment has not yet been performed; see
+  [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+## Current verification status (21 December 2026)
+
+- Backend: **113 tests pass** (71 integration across 13 `@SpringBootTest` classes + 42 unit across
+  5 classes), 0 failures/errors/skipped, against isolated `lost_found_test` with test-only storage.
+- Database: Flyway **V1–V12**; 32 application tables, 33 PK constraints, 55 FKs, 113 indexes, 20
+  unique constraints, 31 CHECK constraints; `schema.sql`/`seed.sql` snapshots aligned; **19/19**
+  database checks pass; 7 orphan-FK probes rejected with MySQL 1452; `system_settings` has 15 seeded
+  rows (16 after the app writes `matching.applied_configuration`); 7 matching factor types.
+- Frontend: **45/45 Vitest tests in 9 files**, `vue-tsc --noEmit` passes, production build passes.
+- E2E: **72/72** API-level scenarios through the Vite proxy against an isolated freshly migrated +
+  demo-seeded database (script/report in `docs/testing/e2e/`); 21 fresh Chromium screenshots in
+  `docs/testing/screenshots/final-2026-12-21/`.
+- Local production bundle verified; public HTTPS deployment pending provider credentials.
+- No public deployment or public URL is claimed.
 
 ## Course deliverables
 
-- [Software Requirements Specification](docs/SRS/SRS.md) — roles, functional/non-functional requirements, five use cases, acceptance criteria, glossary.
-- [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state machines, matching/security/notification design, six wireframes.
-- [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts and the authenticated STOMP endpoint.
-- [Test report](docs/testing/TEST_REPORT.md) - strategy, 50 functional cases, 74/74 results, 17 migration/design checks, bug log, coverage gaps.
-- [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette, new components, photography, and known issues.
-- [Photography credits](docs/PHOTO_CREDITS.md) - Unsplash and Pexels sources and licensing.
-- [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
-
-## Repository layout
-
-```text
-frontend/                 Vue 3 + TypeScript SPA
-backend/                  Spring Boot API (auth, reports, matching, claims, handovers, notifications, analytics, audit, accounts)
-database/
-  migrations/             Flyway SQL migrations; database source of truth
-  schema.sql              Generated DDL snapshot from all schema migrations
-  seed.sql                Generated reference-data snapshot
-  demo_seed.sql           Opt-in, idempotent demonstration data
-docs/
-  PROJECT_TRACKER.md
-  DEMO_DATA.md            Demonstration accounts, loading, and reset instructions
-  SRS/                    Software Requirements Specification
-  api/                    REST/STOMP reference
-  system-design/          DFD/data proposal + design report
-  testing/                Test report and evidence
-  presentation/           Deck, generator, and demo outline
-compose.yaml              Local MySQL service
-.env.example              Placeholder settings only
-```
-
-## Local database
-
-Prerequisites: Docker Desktop with its engine running, Docker Compose, and PowerShell.
-
-1. Copy `.env.example` to `.env`.
-2. Replace the MySQL password placeholders with two different local-only secrets. Set `JWT_SECRET` to Base64 of at least 32 cryptographically random bytes and set a separate long `BOOTSTRAP_ADMIN_SECRET`.
-3. From this directory, start MySQL:
-
-   ```powershell
-   docker compose up -d mysql
-   docker compose ps
-   ```
-
-4. Apply the canonical Flyway migrations:
-
-   ```powershell
-   docker compose --profile migration run --rm migrate
-   ```
-
-   The initial migrations have been verified on a clean MySQL 8.4.13 schema. Re-running this command against the local development database validates migration history and applies pending migrations.
-
-5. Run the backend database verification tests in a Maven/Java 21 container:
-
-   ```powershell
-   docker compose --profile test run --rm backend-test
-   ```
-
-   This uses the same MySQL service and migrations as the application. Test reports are written under the ignored `backend/target/` directory. Run the nine static schema/diagram checks with `python -m unittest database.test_migrations -v`.
-
-6. Run the local API on loopback only:
-
-   ```powershell
-   docker compose --profile app up -d backend
-   docker compose logs -f backend
-   ```
-
-   The API is available at `http://localhost:8080` by default. Change `API_PORT` in `.env` if that port is in use. This local development service is not a public deployment.
-
-7. Optionally load the opt-in demonstration data set (never use this on a production database):
-
-   ```powershell
-   docker compose --profile demo run --rm demo-seed
-   ```
-
-   This applies migrations first, then idempotently replaces only the reserved demonstration rows. See [`docs/DEMO_DATA.md`](docs/DEMO_DATA.md) for the demonstration accounts, password, reset commands, and safety notes.
-
-8. To stop local services without removing database data, run `docker compose down`. The MySQL named volume is persistent. Do not remove it unless you intentionally want to delete the local database.
-
-Never commit `.env`, database dumps containing real data, credentials, uploads, or private claim evidence. `.env.example` contains placeholders, not working credentials.
-
-The local Compose JDBC URLs enable public-key retrieval and disable TLS only for the isolated development container network. Production configuration must override `DB_URL` with TLS certificate/hostname verification; do not copy the local `sslMode=DISABLED` setting into deployment.
-
-## Initial administrator
-
-There are **no default administrator credentials**. For the first setup:
-
-1. Set a unique `BOOTSTRAP_ADMIN_SECRET` in the local `.env` or deployment secret manager. Never commit or log it.
-2. Request `GET /api/v1/auth/csrf` with a cookie jar and retain the returned `XSRF-TOKEN` cookie.
-3. Send `POST /api/v1/admin/bootstrap` with that cookie and matching `X-XSRF-TOKEN` header, the `X-Admin-Bootstrap-Secret` header, and JSON fields `email`, `displayName`, and a privately chosen `password`.
-4. The server stores only the BCrypt hash, grants `USER` and `ADMIN` roles, records the bootstrap event, and closes the bootstrap state in one transaction. A second provisioning attempt is rejected.
-
-The secret and chosen password are operator-provided for each installation; neither is a published or hardcoded credential. The separate opt-in `demo` profile is the only place with published accounts, and those are explicitly demonstration-only; see [`docs/DEMO_DATA.md`](docs/DEMO_DATA.md).
-
-## Current verification status
-
-- Requirements and revised database/DFD proposal reviewed and approved.
-- Flyway migrations V1-V10 were freshly applied and verified on MySQL 8.4. All 17 migration/design checks pass, and the full Maven suite passes 74/74 (59 integration including 9 database foundation, 15 unit). The opt-in `demo_seed.sql` is applied twice inside a rolled-back transaction to prove idempotency and relationships.
-- `npm run build` passes `vue-tsc` and the Vite production build. The core browser journeys were verified against the real API: registration/login, report submission with photo previews and moderation, public browse with real image thumbnails and fallback illustrations, private claims, match explanations, notifications, second-administrator approval, collection scheduling/completion, safekeeping, profile affiliation fields, staff/administrator route separation, analytics charts with recovery and location metrics, audit filters, responsive 390/834/1280 layouts, and a live WebSocket notification toast. A [nine-image screenshot pack](docs/testing/screenshots/) with before/after redesign evidence is committed; the visual redesign is documented in [docs/design/FRONTEND_REDESIGN.md](docs/design/FRONTEND_REDESIGN.md). An automated frontend unit/E2E suite is not included yet.
-- Registration, login/logout, BCrypt, JWT revocation/expiry, CSRF, user/admin authorization, university affiliation verification, staff account management, report CRUD/search/moderation, report images, profile and reference-data CRUD, claims/private evidence, matching/review, safekeeping, physical handover, in-app notifications, authenticated WebSocket delivery, administrator analytics/audit, and the Vue SPA are implemented. Deployment and final course documents remain in progress.
-- No public deployment or public URL is claimed. The GitHub repository remains private under `chaimae101`.
+- [Software Requirements Specification](docs/SRS/SRS.md) — roles, functional/non-functional
+  requirements, use cases, acceptance criteria, glossary.
+- [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state
+  machines, matching/security/notification design, wireframes.
+- [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts for all 94 routes and the
+  STOMP endpoint.
+- [Deployment guide](docs/DEPLOYMENT.md) — production architecture, secrets, HTTPS/Caddy, admin
+  bootstrap, verification checklist, backups, PaaS notes, current status.
+- [Test report](docs/testing/TEST_REPORT.md) - strategy, environments, per-class results, functional
+  cases and bug log (v1.3, 21 December 2026).
+- [Reliability QA notes](docs/testing/RELIABILITY_QA.md), [E2E report](docs/testing/e2e/live_e2e_report.json),
+  and [final screenshots](docs/testing/screenshots/final-2026-12-21/).
+- [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette,
+  components, photography, known issues.
+- [Photography credits](docs/PHOTO_CREDITS.md) and
+  [third-party notices](docs/THIRD_PARTY_NOTICES.md).
+- [Demonstration data](docs/DEMO_DATA.md) and [database guide](database/README.md).
+- [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and
+  [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
+- [Project tracker](docs/PROJECT_TRACKER.md) and
+  [revised relational model/DFD proposal](docs/system-design/DATABASE_AND_DFD_PROPOSAL.md).

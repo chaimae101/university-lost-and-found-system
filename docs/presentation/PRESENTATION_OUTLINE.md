@@ -1,69 +1,594 @@
-# Presentation Outline and Demo Script
+# Presentation Outline and Presenter Guide
 
-**Deck:** `The_Found_Desk_Presentation.pptx` (15 slides, 16:9, speaker notes included)
-**Generator:** `build_presentation.py` (re-run after editing the content)
-**Duration target:** 10 minutes presentation + 5 minutes Q&A/demo
+**Deck:** `The_Found_Desk_Presentation.pptx` — **16 slides, 16:9, speaker notes included**, rebuilt to
+match this outline exactly.
+**Talk length:** 10 minutes + Q&A (a short live demo can be offered during Q&A if time allows).
+**Screenshot folder for every visual:** `docs/testing/screenshots/final-2026-12-21/` (21 Chromium
+viewport screenshots captured 21 Dec 2026).
 
-## Slide map
+## How to present in 10 minutes
 
-1. **Title** — The Found Desk; privacy-minded notice desk; stack and date.
-2. **The campus problem** — scattered notices, private ownership evidence, advisory matches, custody,
-   configurable policy; design principles.
-3. **Scope and actors** — guest, registered user, claimant, administrator/staff; finder/claimant are
-   activities, not account types.
-4. **Three-tier architecture** — Vue SPA → Spring Security/services → MySQL/evidence/STOMP.
-5. **Data model and invariants** — 32 tables, histories, generated unique keys, immutable snapshots,
-   notification resource constraint.
-6. **From notice to handover** — seven-step workflow; approval ≠ collection.
-7. **Explainable matching** — category/title/description/time/location, thresholds, strength vs review,
-   snapshots, no automatic claim authority.
-8. **Privacy and security by design** — JWT/CSRF/roles/conflicts/evidence/public-private/live push/audit.
-9. **The Found Desk SPA** — visual direction, route map, states, responsive behaviour.
-10. **Operational visibility** — overview/breakdowns/activity/audit/Charts.
-11. **Testing evidence** — 59/59, 16 migration checks, frontend build, browser journeys, CSRF bug fix.
-12. **Challenges and decisions** — CSRF scope, separation of duties, concurrency, privacy boundaries,
-    test-database discipline.
-13. **Repository and deliverables** — frontend/backend/database/docs folders; secrets excluded.
-14. **Limitations and next steps** — automated E2E, mobile/a11y, archive/expiry, OpenAPI, deployment,
-    partner contribution.
-15. **Questions and live demo** — route recap.
+| # | Slide | Topic | Time | Duration | Cumulative |
+|---:|---|---|---|---|---|
+| 1 | Title | The Found Desk | 0:00–0:20 | 0:20 | 0:20 |
+| 2 | Problem & Goals | Campus lost-and-found pain, privacy, goals | 0:20–0:50 | 0:30 | 0:50 |
+| 3 | Users & Roles | Guest / Registered User / Staff / Administrator | 0:50–1:20 | 0:30 | 1:20 |
+| 4 | System Architecture | Vue 3 SPA → Spring Boot 4.2 REST + STOMP → MySQL 8.4 | 1:20–2:00 | 0:40 | 2:00 |
+| 5 | Database Design | 32 tables, keys, constraints, Flyway V1–V12 | 2:00–2:35 | 0:35 | 2:35 |
+| 6 | Reporting & Privacy | Reports, photos, provenance, public vs private, moderation | 2:35–3:10 | 0:35 | 3:10 |
+| 7 | Seven-Factor Matching | `rules-v3` weights, thresholds, photo features, explanations | 3:10–4:05 | 0:55 | 4:05 |
+| 8 | Matching Reliability | Snapshots, async worker, repair, settings reconciliation | 4:05–4:40 | 0:35 | 4:40 |
+| 9 | Claims, Safekeeping & Handover | Evidence, claim states, reservation, custody, handover | 4:40–5:15 | 0:35 | 5:15 |
+| 10 | Admin Workspace, Notifications & Analytics | Moderation, review queues, WebSocket, Chart.js | 5:15–5:55 | 0:40 | 5:55 |
+| 11 | Security | JWT cookie, BCrypt, CSRF guard, RBAC, uploads, secrets | 5:55–6:40 | 0:45 | 6:40 |
+| 12 | Frontend Experience | 22 views / 24 routes, redesign, states, accessibility | 6:40–7:20 | 0:40 | 7:20 |
+| 13 | Testing & Verification | 113 backend, 19 DB, 45 Vitest, 72/72 E2E, 21 screenshots | 7:20–8:15 | 0:55 | 8:15 |
+| 14 | Deployment | Single image, Caddy HTTPS, volumes, health; local-only status | 8:15–8:45 | 0:30 | 8:45 |
+| 15 | Team Contributions & Challenges | 20/13/12/11 planning split, five real challenges & fixes | 8:45–9:30 | 0:45 | 9:30 |
+| 16 | Conclusion & Roadmap | Outcomes, limitations, next steps, Q&A | 9:30–10:00 | 0:30 | 10:00 |
 
-## Suggested speaking flow
+**Timing rules of thumb:** spend the most time on slides 7 and 13 (the two "how it works / how we
+know" slides); if you fall behind, shorten slides 5, 9, and 14 to one sentence each rather than
+skipping slide 11 or 13. The whole talk is about 1,350–1,450 spoken words.
 
-- **0:00–1:30:** problem and scope; why “public discovery vs private ownership” is the central idea.
-- **1:30–3:00:** architecture and schema invariants; explain that MySQL, not only Java, protects
-  concurrency.
-- **3:00–4:30:** matching algorithm and the deliberate separation from claim approval.
-- **4:30–6:00:** security/privacy; CSRF, JWT cookie, evidence authorisation, conflict rules.
-- **6:00–7:30:** SPA routes and the full user/admin journey.
-- **7:30–9:00:** testing evidence and the two genuine bugs/decisions.
-- **9:00–10:00:** limitations, next steps, and Q&A handoff.
+---
 
-## Live demo script (5 minutes)
+## Slide 1 — Title
 
-1. Open `http://localhost:5173`; show public browse and filters.
-2. Sign in as a normal user; create a lost or found notice; show the confirmation and My reports.
-3. Switch to an administrator; publish the notice in Moderation; return to the public ledger.
-4. Open a found item as a second user; submit a private claim; show the private drawer and timeline.
-5. Sign in as a different administrator; approve the claim; show the reservation.
-6. Schedule collection; complete it with a valid time and notes; show the item returned.
-7. Open Notifications; show the live toast/badge (WebSocket) and read-all.
-8. Open Analytics and Audit; show the charts and filtered timeline.
+**On the slide:** *The Found Desk · University Lost & Found Management System* — Chaima Abouhas,
+Bouchra Ouakili, Ilyass Ougaaddi, Ghita Sadek · Course project · Final presentation · 25 December
+2026 · tagline **"Report it. Find it. Get it back."**
 
-Keep two browser profiles/tabs (user and admin) to avoid repeated sign-ins. Use `localhost`, not
-`127.0.0.1`, to match the configured frontend origin.
+**Key points**
+- Product name and one-line purpose: a privacy-minded campus lost-and-found desk.
+- Team (4 members), course, defense date 25 December 2026.
+- Tagline: "Report it. Find it. Get it back."
 
-## Contributions (honest statement)
+**Suggested visual:** `01-home-guest.png` (guest home hero) as a full-bleed or side panel.
 
-- **Chaimae:** requirements/design decisions, database migrations and schema, auth/security, reports,
-  matching, claims/evidence, safekeeping, handovers, notifications REST/WebSocket, analytics/audit,
-  Vue SPA, tests, documentation, Git/GitHub maintenance.
-- **Partner:** GitHub username and contribution evidence are still pending confirmation; do not claim
-  unverified partner work in the defense. Update this section before submission.
+**Speaker notes (0:20):** "Good morning. We are Team The Found Desk, and this is our University Lost
+and Found Management System. Our tagline is simple: report it, find it, get it back. In the next ten
+minutes we'll show how it works, how it is secured, and how we verified it."
 
-## Known gaps to state if asked
+**Demo / Q&A hint:** Have the running app open on a second tab already signed in as the demo admin;
+do not demo on the title slide.
 
-- No automated frontend component/E2E suite; browser checks are manual.
-- Desktop verified; tablet/phone and formal accessibility audit remain.
-- Archive/expiry automation, generated OpenAPI, and public cloud deployment remain.
-- Local evidence storage and the simple STOMP broker are course-scope choices, not production claims.
+---
+
+## Slide 2 — Problem & Goals
+
+**Key points**
+- **Campus pain:** lost-and-found notices are scattered across chat groups, posters, and paper
+  logs; finders and owners cannot see each other's reports, and handovers are hard to track.
+- **Privacy & trust:** ownership claims contain sensitive details (IDs, receipts, distinguishing
+  marks) that must never appear on a public notice board; physical custody must be traceable.
+- **Goals:**
+  - one searchable desk for lost and found reports;
+  - explainable possible-match suggestions, not automatic ownership decisions;
+  - private claims with evidence and a reviewable decision;
+  - recorded custody, scheduled handover, and completion;
+  - staff/admin oversight, audit trail, and analytics;
+  - configurable campus policy (categories, locations, storage, thresholds).
+
+**Suggested visual:** `13-public-item-detail.png` (public item detail showing only privacy-safe
+fields), with a small "scattered notices → one desk" callout.
+
+**Speaker notes (0:30):** "Today lost-and-found at a university is scattered: chat groups, posters,
+paper logs. Worse, the details that prove ownership are exactly the details you cannot post
+publicly. So we built one desk with three goals: report and search items in one place, suggest
+possible matches with a transparent explanation, and keep ownership evidence, custody, and handover
+private and auditable. A match is never proof of ownership."
+
+**Demo / Q&A hint:** If asked "why not just a group chat?", point to privacy, custody history, and
+the review workflow.
+
+---
+
+## Slide 3 — Users & Roles
+
+**Key points — capability matrix**
+
+| Capability | Guest | Registered User | Staff | Administrator |
+|---|---|---|---|---|
+| Browse/search published items, view public detail | Yes | Yes | Yes | Yes |
+| Create/edit/withdraw own reports, upload photos | — | Own only | Own only | Own only |
+| Submit claims + private evidence; view own claims/handovers | — | Yes | Yes | Yes |
+| See own possible matches; dismiss for self | — | Yes | Yes | Yes |
+| Moderation queue and publish/reject notices | — | — | Yes | Yes |
+| Review claims (not own/conflicted), matches, handovers, safekeeping | — | — | Yes | Yes |
+| Accounts, verification, staff grant/revoke, suspension | — | — | — | Yes |
+| Reference data, matching settings, analytics, audit logs | — | — | — | Yes |
+
+- Finder and claimant are **activities**, not separate account types; a user can be both.
+- Roles are stored in `users`/`roles`/`user_roles`; the backend is authoritative, the SPA route
+  guard is only a convenience.
+
+**Suggested visual:** `15-user-desk-welcome.png` (signed-in user desk) with the matrix simplified to
+four columns on the slide.
+
+**Speaker notes (0:30):** "Everyone can browse. A registered user reports items, uploads photos,
+gets possible matches, and submits private claims with evidence. Staff handle the operational
+queues: moderation, claims, matches, handovers, and safekeeping. Administrators add accounts,
+verification, reference data, matching thresholds, analytics, and audit. A user who loses something
+and later finds something is just one account doing two activities."
+
+**Demo / Q&A hint:** Show the role badge / nav difference between student and admin if demonstrating
+later.
+
+---
+
+## Slide 4 — System Architecture
+
+**Key points**
+- **Frontend:** Vue 3 + TypeScript SPA, Vite 8, Pinia, Vue Router, Axios, Chart.js, `@stomp/stompjs`,
+  served on the **same origin** as the API (Vite dev proxy locally, packaged into the app image in
+  production).
+- **Backend:** Spring Boot 4.2 on Java 21. REST API under `/api/v1` (94 routes) + STOMP WebSocket
+  endpoint `/api/v1/ws`.
+- **Data:** MySQL 8.4 / InnoDB via Flyway (V1–V12) and Spring `JdbcTemplate`; private file stores
+  for report photos (`report-images`) and claim evidence (`private-evidence`) with metadata/opaque
+  keys in MySQL.
+- **Request path:** browser → security filter chain (JWT cookie/bearer resolution, CSRF double-submit
+  guard, role/ownership checks) → controllers/services → MySQL + file stores.
+- **Async matching:** publishing/editing a report triggers a post-commit recompute on a bounded
+  async worker in a fresh `READ_COMMITTED` transaction, with retries and periodic repair.
+
+**Suggested visual:** slide-native architecture diagram (browser → SPA → API → MySQL/files); optional
+screenshot `02-admin-analytics-top.png` to show the SPA served from the same app.
+
+**Speaker notes (0:40):** "The SPA is a Vue 3 TypeScript app. It talks to a Spring Boot 4.2 REST API
+on the same origin, so cookies and CSRF work without cross-origin tricks. The API also exposes a
+STOMP WebSocket for notifications. MySQL 8.4 stores everything relational, versioned by Flyway
+migrations one through twelve, while photos and claim evidence live in private file stores with
+only metadata and opaque keys in the database. Matching recalculates asynchronously after each
+commit, so publishing stays fast and a failure can be repaired."
+
+**Demo / Q&A hint:** Emphasize single origin (not separately hosted SPA and API) — it is the root of
+the CSRF discussion on slide 11.
+
+---
+
+## Slide 5 — Database Design
+
+**Key points**
+- **32 application tables**, normalized to **3NF**, in MySQL 8.4 / InnoDB, utf8mb4.
+- **55 foreign keys**, **20 unique constraints**, **31 CHECK constraints**, 33 primary keys,
+  113 indexes; live check found **0 orphan rows** and rejected 7 orphan-child inserts (MySQL 1452).
+- **Flyway V1–V12**; `schema.sql`/`seed.sql` snapshots are checked against migrations by the 19
+  database contract tests.
+- **ERD overview:** users/roles → reports (`item_reports` + kind-specific `lost_report_details` /
+  `found_report_details`) → photos, status/recovery/state histories → claims + evidence + responses
+  → custody events → handovers + history; matching (`match_suggestions`, `match_factors`,
+  `match_dismissals`, `match_review_history`); notifications, audit logs, `system_settings`.
+- Separate state owners: publication, lost recovery, found availability, claim status, custody,
+  handover. Generated nullable unique keys enforce "one active handover per item" and "one current
+  match snapshot per pair".
+
+**Suggested visual:** slide-native ERD overview (grouped boxes); optional screenshot
+`07-admin-match-breakdown.png` to show normalized seven-factor snapshot rows rendered in the UI.
+
+**Speaker notes (0:35):** "The schema is 32 tables in third normal form. The key design idea is that
+different concerns have different state owners: publication status, lost recovery, found
+availability, claim status, custody events, and handovers are separate tables with their own
+history. MySQL enforces the important invariants itself: 55 foreign keys, 20 unique constraints
+including generated keys for one active handover and one current match snapshot, and 31 check
+constraints. Flyway migrations one to twelve build it from empty."
+
+**Demo / Q&A hint:** Likely question: "How do you prevent two completed handovers?" Answer:
+generated nullable unique key + row locks, tested under concurrency (FT-25).
+
+---
+
+## Slide 6 — Reporting & Privacy
+
+**Key points**
+- **Lost and found reports** share public fields (category, title, description, event date,
+  location, optional photo) and keep private identifiers in separate detail tables.
+- **Photos:** PNG / JPEG / WebP validated by file signature (not client MIME type); max **5 photos ×
+  5 MiB** per report; row lock prevents concurrent uploads passing 5.
+- **Image origin provenance (V12):** `image_origin` distinguishes `USER_UPLOAD` from `DEFAULT`
+  placeholder; `DEFAULT` placeholders never earn photo-match points and user uploads always win.
+- **Private vs public:** public responses never include private identifiers, reporter university
+  identity, claim evidence, or internal notes; unpublished photos are visible only to owner/staff/
+  admin.
+- **Moderation:** staff/admin transitions lock the report row; rejection requires a reason; active
+  claims/reservations block archive/expiry; every decision writes status history + audit.
+
+**Suggested visual:** `19-report-create-top.png` (guided report form with privacy sections) with
+`20-report-create-photos.png` (photo panel) as a secondary image.
+
+**Speaker notes (0:35):** "A report separates what the campus may see from what only the owner and
+administrators may see. Photos are validated by content, limited to five files of five megabytes,
+and tagged with an origin so a built-in placeholder image is never treated as visual evidence.
+Moderation is row-locked: rejecting a notice requires a reason, and the database refuses to archive
+an item that is still under an active claim or reservation."
+
+**Demo / Q&A hint:** Likely question: "What stops someone uploading a huge image?" Slide 8: decode
+limits. Also mention content-signature validation and 5 MiB cap.
+
+---
+
+## Slide 7 — Seven-Factor Matching (`rules-v3`)
+
+**Key points**
+- **Weights (total 100):** IMAGE **30**, CATEGORY **15**, NAME **15**, DESCRIPTION **15**,
+  CHARACTERISTICS **15**, DATE **5**, LOCATION **5**.
+- **Thresholds:** potential **45**, strong **75** (configurable; admin settings).
+- **Content-based photo features:** grayscale layout, edge structure, colour/brightness histograms,
+  difference hashes, edge-orientation gradients with small rotation/shift tolerance — not URLs or
+  file names.
+- **Duplicate cap 0.50:** the same stored file (byte-identical SHA-256) on both reports gives at most
+  0.50 similarity (15 of 30 points) with `IMAGE_DUPLICATE_UPLOAD`, so identical uploads cannot carry
+  a match alone.
+- **DEFAULT exclusion:** `DEFAULT` placeholder rows are skipped; no photo → `IMAGE_NOT_PROVIDED`
+  with the image weight redistributed across the other factors.
+- **Explanations:** every factor persists points, code, and plain-English text; matched pairs are
+  symmetric, stored as immutable snapshots, and shown to users and admins. Advisory only.
+
+**Suggested visual:** `16-user-matches-cards.png` (score dial, factor chips with decimals) and/or
+`18-user-match-breakdown.png` (full seven-factor breakdown).
+
+**Speaker notes (0:55):** "This is the heart of the system. Every lost and found pair is scored on
+seven factors: photo similarity thirty, category fifteen, name fifteen, description fifteen,
+distinguishing characteristics fifteen, date five, and location five. Photos are compared by actual
+content — layout, edges, colour, brightness, hashes and gradients — not by file name. If both
+reports upload the exact same file, similarity is capped at zero point five so the same upload
+cannot score a match by itself. Placeholder images never count. Forty-five is a possible match,
+seventy-five is strong. Every factor stores its points and a sentence explaining why, so users and
+administrators can see exactly why a pair was suggested. And it is always a suggestion, never proof
+of ownership."
+
+**Demo / Q&A hint:** Likely questions: why these weights (hand-tuned heuristic, not ML,
+configurable); why 45/75 (calibrated so text-strong pairs pass while different brands/colours
+fail); what about re-encoded copies (limitation: byte-identical only, perceptual hashing is future
+work).
+
+---
+
+## Slide 8 — Matching Reliability
+
+**Key points**
+- **Snapshots + fingerprint:** each suggestion is an immutable snapshot with algorithm version
+  (`rules-v3`), settings fingerprint, score, strength, factor rows, and one-current-pair uniqueness.
+- **Async bounded worker:** recompute runs after commit in a fresh `READ_COMMITTED` transaction, on
+  a bounded pool (1 thread, queue 1000); **3 attempts** with **1.5 s** retry delay; exhausted or
+  rejected work goes to a repair set retried by a **5-minute periodic repair**; queued work is
+  deduped.
+- **Settings signature reconciliation:** before match reads, the stored threshold/weight signature
+  is compared with the applied configuration; a change triggers reconciliation — lowering the
+  threshold creates newly eligible matches, raising it retires them, weight changes rescore.
+- **Decode limits & cache:** reject images over **36,000,000 pixels** or **12,000 px** on a side
+  before decode; corrupt files are skipped without failing the match; bounded LRU feature cache
+  **(512)**, failures not cached.
+- **Batched queries:** match list responses batch report/factor/dismissal lookups and include factor
+  explanation text.
+
+**Suggested visual:** `05-admin-matches-list.png` (admin match queue); optional
+`06-admin-match-review-drawer.png` for the snapshot view.
+
+**Speaker notes (0:35):** "Matching is easy to get wrong under real traffic. A suggestion is a
+frozen snapshot with a fingerprint of the settings that produced it. Recompute happens asynchronously
+after commit, with three retries, a five-minute repair sweep for failures, and de-duplication of
+queued work. Before anyone reads matches, a settings signature check reconciles thresholds and
+weights, so changing a threshold takes effect immediately. Image decoding is size-limited and
+cached in a bounded LRU, and unreadable files never poison the cache."
+
+**Demo / Q&A hint:** Likely question: "What if the worker fails?" Answer: repair set + periodic
+retry, covered by `MatchingRecomputeSchedulerTest` (4 tests).
+
+---
+
+## Slide 9 — Claims, Safekeeping & Handover
+
+**Key points**
+- **Private claim + evidence:** claimant submits ownership details and up to five PNG/JPEG/PDF
+  evidence files (5 MiB each, content-validated, private store, owner/admin downloads only,
+  `no-store`).
+- **Claim state machine:** `PENDING` → `UNDER_REVIEW` ↔ `ADDITIONAL_INFO_REQUESTED` → `APPROVED` /
+  `REJECTED` / `CANCELLED`; one active claim per claimant per item (DB unique guard); conflicted
+  reviewers (claimant or report owner) get 403.
+- **Approval reserves, not returns:** approval atomically sets found item to
+  `RESERVED_FOR_COLLECTION`; only completed handover sets `RETURNED`.
+- **Custody events:** append-only `REPORTED`, `DEPOSITED`, `TRANSFERRED`, `RELEASED`, `COLLECTED`;
+  latest event is current arrangement/custodian/location; availability moves only between
+  `AWAITING_STORAGE` and `AVAILABLE`.
+- **Handover:** schedule → cancel/reschedule → complete; one non-cancelled and one completed
+  handover per item enforced by generated unique keys plus row locks; concurrency yields exactly one
+  201/200 and one 409.
+
+**Suggested visual:** `09-admin-claims.png`; alternates `10-admin-handovers.png`,
+`11-admin-safekeeping.png`, `21-user-claims.png`.
+
+**Speaker notes (0:35):** "A claim is private: submission text and evidence are visible only to the
+claimant and administrators. Approving a claim does not mean the item went home — it only reserves
+it. Custody is an append-only event log, so the latest event always tells us where the item is.
+Handover is scheduled, can be cancelled or rescheduled, and is completed by a second administrator;
+the database guarantees one active appointment and one completion per item even under concurrent
+requests."
+
+**Demo / Q&A hint:** Likely question: "Why a second administrator?" Separation of duties; plus
+claimant/report-owner conflict-of-interest is blocked.
+
+---
+
+## Slide 10 — Admin Workspace, Notifications & Analytics
+
+**Key points**
+- **Admin workspace:** moderation, claims, matches (review + reconcile), handovers, safekeeping,
+  accounts & affiliation verification, reference data (categories, campus/storage locations,
+  matching settings), audit log.
+- **Notifications:** in-app inbox with unread count, read / mark-all-read; dedupe key per
+  recipient + event; created inside the same transaction as the workflow change and pushed
+  **after commit** over authenticated STOMP `/api/v1/ws` to `/user/queue/notifications`; REST polling
+  (60 s) remains the fallback.
+- **Analytics:** Chart.js panels backed by SQL aggregates — overview metrics, reports by
+  category/status, claims by status, handovers by outcome, daily activity (7–90 days); each chart
+  has an accessible `<details>` data table and an empty state.
+- **Audit:** filterable timeline (action, resource, actor, date) with actor display names.
+
+**Suggested visual:** `03-admin-analytics-charts.png` (admin analytics charts); alternates
+`08-admin-moderation.png`, `02-admin-analytics-top.png`.
+
+**Speaker notes (0:40):** "Administrators get one workspace for every queue: moderation, claims,
+matches, handovers, safekeeping, accounts, reference data, and audit. Notifications are written in
+the same transaction as the workflow change and pushed after commit over an authenticated WebSocket,
+with polling as a fallback, so a claimant sees an approval or a handover time immediately. Analytics
+are real SQL aggregates rendered with Chart.js, and every chart has a data table behind a details
+element for accessibility. In the browser check, the admin analytics page rendered eight metric
+cards, five charts, five data tables, and zero empty charts."
+
+**Demo / Q&A hint:** Likely question: "Does the WebSocket leak data?" No — authenticated handshake
+with the same JWT, user-specific destination, no evidence payload; tested by
+`NotificationWebSocketIntegrationTest`.
+
+---
+
+## Slide 11 — Security
+
+**Key points**
+- **Authentication:** BCrypt password hashes; short-lived JWT (**15 minutes**) in an **HttpOnly,
+  SameSite=Strict** cookie (Secure in production); bearer token also accepted for API clients;
+  logout revokes the token ID in MySQL (`revoked_tokens`); issuer/expiry/revocation validated.
+- **CSRF double-submit guard:** `CookieCsrfGuardFilter` runs before Spring's `CsrfFilter`; unsafe
+  requests without an `Authorization` header must send `X-XSRF-TOKEN` equal to the `XSRF-TOKEN`
+  cookie (constant-time compare). **Bug found in production smoke and fixed:** Spring Security 7's
+  OAuth2 resource-server matcher exempted anything its bearer resolver could authenticate — and our
+  resolver also read the JWT cookie, so authenticated browser mutations skipped CSRF. Regression
+  test added.
+- **Single origin:** Axios sends `withCredentials` + `withXSRFToken`; `VITE_API_BASE_URL` removed;
+  cookie rotates per authenticated response, so clients read the latest cookie (Axios does).
+- **RBAC + conflicts:** `USER`/`STAFF`/`ADMIN`; staff operational queues; admin-only accounts,
+  reference data, analytics, audit, settings; claimant/report-owner cannot review own claim.
+- **CORS, validation, errors:** explicit origin config; Bean Validation → consistent error envelope
+  (`code`, `message`, status) with no stack traces; uploads limited (type, 5 MiB, 5 files, image
+  pixel/side limits); secrets only via environment variables (`.env.example`,
+  `.env.production.example` placeholders; JWT generation commands documented).
+
+**Suggested visual:** `06-admin-match-review-drawer.png` (role-protected admin review drawer) or a
+simple "defense in depth" diagram; mention `19-report-create-top.png` for private-field separation.
+
+**Speaker notes (0:45):** "Security is layered. Passwords are BCrypt; the browser holds a
+fifteen-minute JWT in an HttpOnly cookie and logout revokes it. CSRF uses a double-submit cookie,
+but during production smoke testing we found a real bug: Spring Security 7's resource-server CSRF
+matcher exempted any request its bearer resolver could authenticate, and ours also read the cookie
+— so signed-in browser writes skipped CSRF. We added a filter that requires the header for every
+unsafe cookie request and a regression test. On top of that: role checks on the server, conflict
+checks on claim review, strict upload limits, and no secrets in the repository."
+
+**Demo / Q&A hint:** High-value Q&A slide — see "Anticipated Q&A" below (JWT cookies vs
+localStorage, CSRF, BCrypt).
+
+---
+
+## Slide 12 — Frontend Experience
+
+**Key points**
+- **Scale:** **22 views / 24 routes** covering public home and item detail, auth, report create/edit,
+  user desk (reports, matches, claims, handovers, notifications, profile), and admin workspace.
+- **2026 editorial redesign:** "The Found Desk" identity — navy/cobalt/cream/coral/lime/lavender
+  palette, Bricolage Grotesque + DM Sans + Instrument Serif, oversized type, photo collages, sticker
+  chips, reduced-motion support, local fonts and photography.
+- **States:** consistent loading / empty / error / success states, retry on bootstrap network
+  failure, 401 clears session and redirects to login; report edit preserves the exact UTC instant
+  across timezones (H-1 fix).
+- **Accessibility:** drawers use `role="dialog"`, `aria-modal="true"`, labels, focus moved inside,
+  Escape closes and restores focus (verified in Chromium + Vitest); charts expose `<details>` data
+  tables and empty states instead of blank canvases.
+- **Display:** score format (integer when whole, one decimal otherwise), strongest factor chips
+  first, photo provenance labels, responsive desktop/tablet/phone layouts.
+- **Verification:** 45 Vitest tests, `vue-tsc --noEmit`, Vite production build, 21 fresh screenshots.
+
+**Suggested visual:** `17-user-match-drawer.png` (accessible match drawer) plus a small strip of
+`15-user-desk-welcome.png`, `19-report-create-top.png`, `03-admin-analytics-charts.png`.
+
+**Speaker notes (0:40):** "The frontend is a 22-view, 24-route Vue 3 single-page app. We redesigned
+it this cycle into an editorial identity — bold colour blocks, local photography, local fonts,
+subtle motion with reduced-motion support. Under the visuals we fixed real UX bugs: the report edit
+form now preserves the exact instant across timezones, cancelled admin prompts no longer send
+requests, partial photo batches keep successes, and a 401 clears the session. Drawers are real
+dialogs with focus management, charts always have a readable data table, and the whole thing is
+covered by 45 Vitest tests plus type-check and production build."
+
+**Demo / Q&A hint:** If showing the app, open the user Matches page and the admin match drawer;
+press Escape to show focus behaviour.
+
+---
+
+## Slide 13 — Testing & Verification
+
+**Key points**
+- **Backend:** **113 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** on isolated
+  `lost_found_test` (MySQL 8.4, Maven/Java 21 in Docker): **71 integration across 13
+  `@SpringBootTest` classes + 42 unit across 5 classes**.
+- **Database:** **19** migration/design checks; live structural verification — 32 tables, 33 PKs,
+  55 FKs, 113 indexes, 20 unique, 31 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12;
+  7 orphan-child inserts rejected (1452).
+- **Frontend:** **45 Vitest tests** in 9 files; `npm run typecheck` passes; `npm run build` passes.
+- **Live E2E:** **72 passed, 0 failed** (21 Dec 2026) against a fresh isolated `lost_found_e2e`
+  database (V1–V12 + demo seed) through the Vite proxy; refreshes CSRF from the rotated cookie and
+  polls for async matching.
+- **Browser (Chromium, 21 Dec 2026):** guest home clean (only expected 401 `/users/me` probe); admin
+  login/logout; mark-all-read 200 via Axios + CSRF guard; analytics 8 cards / 5 canvases / 5 data
+  tables / 0 empty; match drawer dialog semantics + Escape; user desk pages; **21 screenshots**.
+- **Production bundle (local simulation):** image build, fresh volume, Flyway V1–V12, `/`, SPA
+  route, `/healthz` 200, `/users/me` 401, bootstrap 201, login 200, POST without XSRF 403, report
+  201, photo 201, image 200, publish 204, persistence across restart.
+
+**Suggested visual:** a contact sheet of 4 screenshots (`03-admin-analytics-charts.png`,
+`06-admin-match-review-drawer.png`, `16-user-matches-cards.png`, `21-user-claims.png`) plus a
+results table; the full set is in `docs/testing/screenshots/final-2026-12-21/`.
+
+**Speaker notes (0:55):** "We verified in layers. The backend has one hundred thirteen tests —
+seventy-one integration against real MySQL and forty-two unit — all passing on an isolated test
+database. The database contract adds nineteen checks, and a live inspection confirmed thirty-two
+tables, fifty-five foreign keys, and zero orphan rows. On the frontend, forty-five Vitest tests,
+type-check, and production build all pass. Our live end-to-end script ran seventy-two checks
+against a fresh database through the website origin: seventy-two passed, zero failed. In a real
+Chromium session we checked analytics, notifications with the CSRF guard, the accessible match
+drawer, and captured twenty-one fresh screenshots. And the single-image Docker bundle passed a
+local smoke test, including persistence across a container restart."
+
+**Demo / Q&A hint:** Likely question: "Are the tests honest?" Point to the isolated DB, the
+bug log with tests added after real bugs (CSRF guard, timezone, threshold refresh), and the stated
+limitations (no browser automation suite, E2E is an API script).
+
+---
+
+## Slide 14 — Deployment
+
+**Key points**
+- **Single Docker image** (`Dockerfile`): Node 24 builds the SPA, Maven/Java 21 builds the Spring
+  Boot jar, `eclipse-temurin:21-jre` runtime serves both from one origin (`/app/static` + API).
+- **`compose.prod.yaml`:** MySQL 8.4 + app + optional Caddy HTTPS profile (`deploy/Caddyfile`,
+  automatic TLS for `APP_DOMAIN`, proxies REST and `/api/v1/ws`).
+- **Persistent volumes:** `mysql_data`, `report_images`, `private_evidence`, Caddy data/config.
+- **Environment/secrets:** `.env.production.example` (DB passwords, `JWT_SECRET`,
+  `BOOTSTRAP_ADMIN_SECRET`, `FRONTEND_ORIGIN`, `APP_DOMAIN`, `COOKIE_SECURE=true`); never commit
+  real values; never load the demo seed.
+- **Health check:** unauthenticated `GET /healthz`; app port bound to loopback unless Caddy fronts it.
+- **Status (honest):** locally verified on 21 Dec 2026; **public cloud deployment not yet performed**
+  — no provider account/credentials in the environment; no public URL is claimed.
+
+**Suggested visual:** `01-home-guest.png` (the app as served by the single image) or a deployment
+diagram (Caddy → app → MySQL + volumes).
+
+**Speaker notes (0:30):** "Deployment is one Docker image that contains both the built Vue app and
+the Spring Boot API, so browser, cookies, CSRF, and WebSocket all share one origin. A production
+Compose file adds MySQL, persistent volumes for the database and both file stores, and an optional
+Caddy profile for automatic HTTPS. We verified the whole bundle locally, including a restart with
+data still served. We have not deployed to a public cloud yet — we had no provider credentials —
+so we are not claiming a public URL today."
+
+**Demo / Q&A hint:** Likely question: "Why not deployed publicly?" Honest answer: provider
+account/credentials pending; the bundle is ready (`compose.prod.yaml` + Caddy + env template) and
+locally verified.
+
+---
+
+## Slide 15 — Team Contributions & Challenges
+
+**Key points**
+- **Contributions (56 team-phase commits, agreed responsibility mapping):** Chaima Abouhas **20**
+  (team lead, backend integration, matching, reports/claims/handovers, notifications, security);
+  Bouchra Ouakili **13** (requirements/SRS, architecture, database design/ERD, documentation);
+  Ilyass Ougaaddi **12** (frontend, UI, API integration, dashboards, presentation assets);
+  Ghita Sadek **11** (testing/QA, regression coverage, bug tracking, test documentation).
+- **Finalization commits:** 10 follow-up commits by Chaima Abouhas under the local `chaimae101`
+  identity (photo-similarity matching + provenance, reliability hardening, frontend fixes + Vitest,
+  CSRF guard, single-image deployment, E2E evidence), documented transparently in
+  `docs/CONTRIBUTION_PLAN.md`; a 15 Dec author-metadata history rewrite is backed up locally and the
+  remote has not been force-pushed.
+- **Key challenges & solutions:**
+  1. **Spring Security 7 CSRF exemption** for cookie-authenticated requests → custom
+     `CookieCsrfGuardFilter` + regression test.
+  2. **Timezone corruption** on report edit → explicit UTC↔local helpers and preserving the original
+     UTC string when untouched; UTC+3/UTC−5 tests.
+  3. **Matching staleness** after threshold/weight changes → settings signature reconciliation
+     before reads.
+  4. **Async reliability** of after-commit recompute → bounded worker, 3 retries, 5-minute repair,
+     dedupe, independent transaction.
+  5. **Fresh-clone test database** missing → Compose `test-db-init` auto-creates `lost_found_test`;
+     documented env/JWT generation.
+
+**Suggested visual:** `06-admin-match-review-drawer.png` or `05-admin-matches-list.png` (the area
+where several fixes landed); keep the challenge list as the main slide content.
+
+**Speaker notes (0:45):** "The team split followed four responsibility areas: Chaima led backend
+integration and security, Bouchra analysis and database design, Ilyass frontend, and Ghita testing —
+twenty, thirteen, twelve, and eleven team-phase commits. Chaima also made ten finalization commits
+after that, mostly matching, security, deployment, and frontend hardening, documented in our
+contribution plan along with a December fifteenth author-metadata rewrite whose backup stays local.
+Five challenges stood out: Spring Security 7 silently exempting cookie requests from CSRF — fixed
+with our own guard; a timezone bug in report editing; stale matching after threshold changes; async
+recompute reliability; and a missing fresh-clone test database."
+
+**Demo / Q&A hint:** Be ready to explain the Git history rewrite honestly: author name/email
+metadata only, backup refs `backup/pre-author-rewrite-20261215` and
+`refs/original/refs/heads/main`, remote `origin/main` still at old history, push pending explicit
+authorization.
+
+---
+
+## Slide 16 — Conclusion & Roadmap
+
+**Key points**
+- **Delivered:** full-stack Found Desk — 32-table MySQL schema (V1–V12), Spring Boot 4.2 API
+  (80 REST routes + STOMP), Vue 3 SPA (22 views / 24 routes), explainable seven-factor matching
+  with async reliability, private claims/custody/handover, notifications, analytics, audit,
+  single-image HTTPS deployment bundle, 113 backend + 19 DB + 45 frontend tests, 72/72 live E2E,
+  21 screenshots.
+- **Limitations (honest):** public cloud deployment pending; duplicate detection is byte-identical
+  SHA-256 only; matching is a heuristic (edge false positives/negatives); frontend tests are
+  unit/component (no browser automation in npm); no email delivery; local file stores; simple STOMP
+  broker for a single API instance; Git remote not yet aligned/pushed.
+- **Next steps:** public hosted demo (once provider credentials exist), perceptual duplicate
+  hashing for re-encoded photos, heuristic tuning from real usage, automated browser test suite,
+  object storage and broker relay for scale, archive/expiry automation, OpenAPI generation.
+- **Thank you — Questions?** Tagline: "Report it. Find it. Get it back."
+
+**Suggested visual:** `15-user-desk-welcome.png` or a closing card with the tagline and QR/URL
+placeholder (no public URL claimed).
+
+**Speaker notes (0:30):** "To conclude: The Found Desk delivers the full journey — report, explain,
+claim, hand over — on a normalized MySQL schema, a secured Spring Boot API, and a redesigned Vue
+frontend, verified by one hundred thirteen backend tests, forty-five frontend tests, nineteen
+database checks, and seventy-two live end-to-end checks. We are honest about what remains: a public
+hosted demo, perceptual duplicate detection, more tuning of the heuristic, and a browser test suite.
+Thank you — we are happy to take questions."
+
+**Demo / Q&A hint:** Offer a 2–3 minute live demo during Q&A: open home as guest → sign in as
+`demo.admin@demo.lostfound.test` → Analytics → Matches review drawer → Notifications mark-all-read
+→ sign in as `demo.student@demo.lostfound.test` → Matches. Keep a second browser profile ready.
+
+---
+
+## Anticipated Q&A topics
+
+| Topic | Short answer to give | Evidence to point to |
+|---|---|---|
+| **Architecture** | Vue 3 SPA (same origin) → Spring Boot 4.2 REST `/api/v1` + STOMP `/api/v1/ws` → MySQL 8.4/InnoDB + private file stores; async matching worker after commit. | Slide 4; `docs/system-design/DESIGN_REPORT.md` |
+| **Database keys & constraints** | 32 tables in 3NF; 33 PKs, 55 FKs, 20 unique constraints (incl. generated nullable keys: one active handover per item, one current match snapshot per pair, one active claim per claimant/item), 31 CHECKs, 113 indexes; 0 orphan rows; V1–V12. | Slide 5; §6 of `TEST_REPORT.md`; `database/migrations/` |
+| **JWT in cookies vs localStorage** | HttpOnly, SameSite=Strict (Secure in production), 15-minute TTL: JavaScript cannot read it, so XSS cannot exfiltrate the token; logout revokes the token ID server-side. Bearer tokens remain for non-browser clients. CSRF is the trade-off, handled with the double-submit guard. | Slide 11; `SecurityConfiguration.java`, `AuthIntegrationTest` |
+| **CSRF & the bug found** | Double-submit cookie (`XSRF-TOKEN` → `X-XSRF-TOKEN`, constant-time compare) enforced by `CookieCsrfGuardFilter` before Spring's `CsrfFilter`; found that Spring Security 7's resource-server matcher exempted cookie-authenticated requests via the bearer resolver, so authenticated browser writes skipped CSRF; fixed + regression test; cookie rotates per authenticated response (Axios reads the latest). | BUG-16/FT-52; `AuthIntegrationTest.authenticatedCookieMutationsAlsoRequireCsrfToken` |
+| **BCrypt** | Passwords stored only as BCrypt hashes; generic login errors prevent account enumeration; no hash/token ever serialized. | `UserAccountServiceTest`, `AuthIntegrationTest` |
+| **Seven-factor matching & image similarity** | Weights IMAGE 30, CATEGORY 15, NAME 15, DESCRIPTION 15, CHARACTERISTICS 15, DATE 5, LOCATION 5; thresholds 45/75; photo features compare content (layout, edges, colour/brightness histograms, dHashes, gradients with small rotation/shift tolerance); missing photo redistributes its weight; symmetric scoring. | Slide 7; `RuleBasedMatchScorerTest`, `ImageFeatureExtractorTest` |
+| **DEFAULT exclusion** | V12 adds `image_origin` (`USER_UPLOAD`/`DEFAULT`); `DEFAULT` placeholder rows never earn photo points and user uploads always take precedence. | `ImageFeatureServiceTest`, `MatchingIntegrationTest.defaultPlaceholderImagesNeverEarnPhotoPointsWhileUploadsDo` |
+| **Duplicate cap** | Byte-identical upload (same SHA-256) on both reports is capped at 0.50 similarity = 15 of 30 image points, explanation `IMAGE_DUPLICATE_UPLOAD`; limit: re-encoded/resized copies are not detected yet (perceptual hashing on roadmap). | `ImageFeatureServiceTest`, E2E scenario 1, `RuleBasedMatchScorerTest` |
+| **Async recompute & reconciliation** | Post-commit work on a bounded worker in a fresh `READ_COMMITTED` transaction; max 3 attempts with 1.5 s delay; failures kept in a repair set retried every 5 minutes; queued work deduped; reading matches checks a settings signature and reconciles thresholds/weights before returning results. | `MatchingRecomputeSchedulerTest`, `MatchingIntegrationTest` threshold/weight tests, E2E polling |
+| **Uploads & limits** | Report photos PNG/JPEG/WebP by content, 5 files × 5 MiB; claim evidence PNG/JPEG/PDF 5 × 5 MiB; private evidence store with owner/admin-only `no-store` downloads; images over 36M pixels or 12,000 px/side rejected before decode; corrupt files skipped; LRU cache of 512 without caching failures. | `ReportIntegrationTest`, `ClaimAndSafekeepingIntegrationTest`, `ImageFeatureExtractorTest`, `ImageFeatureServiceTest` |
+| **Concurrency** | Report row lock for photo uploads, claim/handover row locks and generated unique keys for one active claim, one non-cancelled handover, one completed handover, one current match snapshot; concurrent publish tested for one suggestion and one notification per owner. | `ReportIntegrationTest.concurrentPhotoUploadsCannotExceedTheFivePhotoLimit`, `HandoverIntegrationTest`, `MatchingIntegrationTest` |
+| **Tests & evidence** | 113 backend (71 integration + 42 unit), 19 DB checks, 45 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
+| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 10 finalization commits by Chaima under local `chaimae101`; docs commits follow. `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
+| **Deployment status** | Single Docker image (SPA + API), `compose.prod.yaml` + Caddy HTTPS, named volumes, `/healthz`, env secrets; locally verified incl. restart persistence. Public cloud deployment not performed (no provider credentials); no public URL claimed. | Slide 14; §10 of `TEST_REPORT.md`; `Dockerfile`, `compose.prod.yaml` |
+
+## Presenter honesty checklist
+
+- Do **not** claim a public URL or public cloud deployment.
+- Do **not** say the remote is up to date: `origin/main` is old history; push/force-push requires
+  explicit authorization.
+- Say "heuristic" for matching, "byte-identical" for duplicate detection, and "API-level script +
+  manual Chromium checks" for browser/E2E evidence (the npm suite is unit/component).
+- Quote the final numbers only: **113** backend tests (71 integration + 42 unit), **19** DB checks,
+  **45** Vitest, **72/72** E2E (21 Dec), **21** fresh screenshots.
+- The final ZIP is being prepared per the instructor's naming convention; team size 4 vs the
+  two-StudentID pattern is to confirm with the instructor.

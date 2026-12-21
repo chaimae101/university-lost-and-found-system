@@ -3,6 +3,9 @@
 All photographs in `frontend/src/assets/photos/` are authentic local photographs downloaded from
 Unsplash or Pexels and converted to WebP for performance. No AI-generated imagery is used.
 
+Software and library attributions (frameworks, fonts, and other third-party components) are listed
+separately in [`docs/THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
 **Unsplash License:** [Unsplash License](https://unsplash.com/license) — free to use for commercial
 and non-commercial purposes; attribution is appreciated but not required.
 **Pexels License:** [Pexels License](https://www.pexels.com/license/) — free to use; attribution is

@@ -1,6 +1,6 @@
 # Contribution plan and responsibility mapping
 
-Date: 2026-12-15
+Date: 2026-12-21 (final state)
 
 ## Attribution and history rewrite status
 
@@ -10,13 +10,15 @@ the approved 56-commit mapping:
 
 - Commit trees/contents, messages, ordering, parent relationships, author dates, and committer dates
   were preserved; only author name/email metadata changed.
-- The total remains **56 commits**.
+- The total of the rewritten team-phase history remains **56 commits** (20 / 13 / 12 / 11).
 - The previous history is recoverable locally at backup branch
   `backup/pre-author-rewrite-20261215` (old HEAD `4385e62`) and the filter-branch backup ref
-  `refs/original/refs/heads/main`.
-- `origin/main` was not modified and nothing was pushed.
+  `refs/original/refs/heads/main` (also `4385e62`).
+- `origin/main` was **not** modified and nothing has been pushed: it still points at `9bf5ab9`, the
+  old 23-commit single-author history (up to 11 Dec 2026). No force-push has been performed.
 - Contribution-planning counts remain a **separate planning view by responsibility area**, not Git
-  commit counts; actual Git authorship after the approved rewrite is shown below.
+  commit counts; actual Git authorship of the team-phase history after the approved rewrite is shown
+  below.
 
 ## Revised contribution-planning distribution
 
@@ -51,73 +53,97 @@ As **Team Leader**, Chaima provides both leadership and substantial technical de
   reconciliation, report lifecycle and moderation consistency, claims and recovery workflows,
   notification delivery/deduplication, and security controls — rather than limiting the role to
   coordination.
+- **Finalization pass:** after the 56-commit team phase, carried out the 10 finalization commits
+  described below (photo-similarity matching and provenance, matching reliability and security
+  hardening, frontend repairs and the Vitest suite, single-image deployment, live E2E evidence).
 
 ## Agreed responsibilities and file mapping
 
 | Member | Agreed responsibilities | Primary files/directories |
 |---|---|---|
-| **Chaima Abouhas** | Team leadership; backend integration; matching engine; report lifecycle; claims; recovery workflows; notifications; security; overall reliability | `backend/src/main/java/edu/university/lostfound/{matches,reports,claims,handovers,safekeeping,notifications,auth,security}/**`, backend integration wiring, `database/migrations/V10__*` coordination |
+| **Chaima Abouhas** | Team leadership; backend integration; matching engine; report lifecycle; claims; recovery workflows; notifications; security; overall reliability | `backend/src/main/java/edu/university/lostfound/{matches,reports,claims,handovers,safekeeping,notifications,auth,security}/**`, backend integration wiring, `database/migrations/V10__*`–`V12__*` coordination, `Dockerfile`, `compose.prod.yaml`, `deploy/Caddyfile` |
 | **Bouchra Ouakili** | Requirements analysis, SRS, system architecture, database design, ERD, and technical documentation | `database/migrations/**`, `database/schema.sql`, `database/seed.sql`, `database/demo_seed.sql`, `database/test_migrations.py` design contract, `docs/SRS/**`, `docs/system-design/**`, `docs/api/**`, `docs/DEMO_DATA.md`, `database/README.md`, `README.md` |
 | **Ilyass Ougaaddi** | Frontend development, UI, navigation, API integration, dashboards, and presentation | `frontend/src/**`, `frontend/src/views/**`, `frontend/src/lib/photos.ts`, `frontend/src/assets/photos/**`, `docs/design/**`, `docs/PHOTO_CREDITS.md`, `docs/presentation/**` |
 | **Ghita Sadek** | Testing, QA, regression testing, bug tracking, and test documentation | `backend/src/test/**`, `database/test_migrations.py`, `docs/testing/**`, `docs/testing/screenshots/**`, QA regression evidence |
 
-## New-work commit traceability index (31 reliability commits since `69a463a`)
+## Team-phase commit traceability index (31 reliability commits in the rewritten 56-commit history)
 
-This section indexes the 31 reliability follow-up commits already in Git history by technical area
-for traceability only. The counts in these subsection headings are **new-work commit index counts**
-(3 / 11 / 8 / 9), not the revised contribution-planning distribution above. Under the approved
-history rewrite, each entry is authored by the member named in its section heading.
+This section indexes the 31 reliability follow-up commits inside the team-phase history by technical
+area for traceability only. The counts in these subsection headings are **new-work commit index
+counts** (3 / 11 / 8 / 9), not the contribution-planning distribution above. Hashes are from the
+rewritten 56-commit history; each entry is authored by the member named in its section heading.
 
-### Chaima — matching/lifecycle backend and team integration (3 new-work commits indexed)
-
-| Hash | Message |
-|---|---|
-| `18528ad` | `feat(matching): score item characteristics and word-form overlaps` |
-| `8517936` | `fix(backend): make matching, notifications, search, and moderation reliable` |
-| `4385e62` | `docs(contribution): record agreed responsibility mapping and planning counts` |
-
-### Bouchra — database design, analysis, requirements, architecture and docs (11 new-work commits indexed)
+### Chaima — matching/lifecycle backend and team integration (3 indexed commits)
 
 | Hash | Message |
 |---|---|
-| `0002cdc` | `feat(database): add matching, notification, and snapshot reliability constraints` |
-| `81d4918` | `fix(demo): align demonstration reports, matches, and notifications with reliable rules` |
-| `fe15769` | `docs(readme): describe reliable matching, moderation, notifications, and search` |
-| `075d9c6` | `docs(demo): update demonstration content and notification consistency notes` |
-| `e8749ba` | `docs(database): document V10 reliability constraints and clean test database guidance` |
-| `389e7a0` | `docs(api): document reconciliation, dedupe, moderation, and search contracts` |
-| `0fac34b` | `docs(api): finish moderation and match listing contract notes` |
-| `5fc2979` | `docs(api): clarify moderation rejection and stale direct-access errors` |
-| `da5995f` | `docs(requirements): update matching, moderation, notification, and QA criteria` |
-| `bac8420` | `docs(design): document V10 reliability, scoring, and notification design` |
-| `b79c4b8` | `docs(tracker): record final reliability hardening results and verification counts` |
+| `4573d2f` | `feat(matching): score item characteristics and word-form overlaps` |
+| `7f5841a` | `fix(backend): make matching, notifications, search, and moderation reliable` |
+| `5f633c3` | `docs(contribution): record agreed responsibility mapping and planning counts` |
 
-### Ilyass — frontend navigation, imagery and frontend documentation (8 new-work commits indexed)
+### Bouchra — database design, analysis, requirements, architecture and docs (11 indexed commits)
 
 | Hash | Message |
 |---|---|
-| `ebcd6e2` | `fix(frontend): point notification actions at exact related records` |
-| `0a2dfc3` | `feat(frontend): open requested match suggestion from deep link` |
-| `86d345c` | `feat(frontend): open requested claim from staff and claimant links` |
-| `efcef23` | `feat(frontend): open requested owned report from notification links` |
-| `d592eaf` | `chore(assets): replace mismatched book, glasses, key, and umbrella fallbacks` |
-| `d5ee63b` | `feat(frontend): map item fallbacks to specific authentic photography` |
-| `7aafd69` | `docs(photos): credit updated local item photography` |
-| `107c930` | `docs(frontend): record deep-link navigation and updated item photography` |
+| `d0143d9` | `feat(database): add matching, notification, and snapshot reliability constraints` |
+| `e5b79e6` | `fix(demo): align demonstration reports, matches, and notifications with reliable rules` |
+| `3a3d4c7` | `docs(readme): describe reliable matching, moderation, notifications, and search` |
+| `60ea43f` | `docs(demo): update demonstration content and notification consistency notes` |
+| `e348c1b` | `docs(database): document V10 reliability constraints and clean test database guidance` |
+| `d1779d1` | `docs(api): document reconciliation, dedupe, moderation, and search contracts` |
+| `75b5eb5` | `docs(api): finish moderation and match listing contract notes` |
+| `ad5ec17` | `docs(api): clarify moderation rejection and stale direct-access errors` |
+| `1060c60` | `docs(requirements): update matching, moderation, notification, and QA criteria` |
+| `6eee0c0` | `docs(design): document V10 reliability, scoring, and notification design` |
+| `1bf6faf` | `docs(tracker): record final reliability hardening results and verification counts` |
 
-### Ghita — tests, QA regression evidence and test documentation (9 new-work commits indexed)
+### Ilyass — frontend navigation, imagery and frontend documentation (8 indexed commits)
 
 | Hash | Message |
 |---|---|
-| `a87af6d` | `test(matching): cover characteristics, thresholds, stale rows, and concurrency` |
-| `96d4e0d` | `test(notifications): verify idempotent creation and database dedupe guard` |
-| `a0cb9a7` | `test(reports): cover word-form search, expiry filtering, and recovered locks` |
-| `54cb512` | `test(moderation): verify staff decisions, claim separation, and audit records` |
-| `c512714` | `test(demo): verify seeded matches, factors, and notification dedupe consistency` |
-| `1ca3b7b` | `test(database): verify V10 dedupe, current-snapshot, and factor schema` |
-| `2586bab` | `test(notifications): verify duplicate events are not pushed twice over WebSocket` |
-| `e4ad707` | `docs(qa): add reliability verification checklist and observed evidence` |
-| `ead7399` | `docs(testing): update test report with 74-test reliability results and bug resolutions` |
+| `2cf6226` | `fix(frontend): point notification actions at exact related records` |
+| `1bc231f` | `feat(frontend): open requested match suggestion from deep link` |
+| `bd96873` | `feat(frontend): open requested claim from staff and claimant links` |
+| `7cc3428` | `feat(frontend): open requested owned report from notification links` |
+| `be521d2` | `chore(assets): replace mismatched book, glasses, key, and umbrella fallbacks` |
+| `eaf4ccf` | `feat(frontend): map item fallbacks to specific authentic photography` |
+| `751cccf` | `docs(photos): credit updated local item photography` |
+| `f2b8aa4` | `docs(frontend): record deep-link navigation and updated item photography` |
+
+### Ghita — tests, QA regression evidence and test documentation (9 indexed commits)
+
+| Hash | Message |
+|---|---|
+| `e63e12c` | `test(matching): cover characteristics, thresholds, stale rows, and concurrency` |
+| `2d2bd7e` | `test(notifications): verify idempotent creation and database dedupe guard` |
+| `4b5ed79` | `test(reports): cover word-form search, expiry filtering, and recovered locks` |
+| `9405740` | `test(moderation): verify staff decisions, claim separation, and audit records` |
+| `614cbb2` | `test(demo): verify seeded matches, factors, and notification dedupe consistency` |
+| `e44a8ee` | `test(database): verify V10 dedupe, current-snapshot, and factor schema` |
+| `8fe41cf` | `test(notifications): verify duplicate events are not pushed twice over WebSocket` |
+| `2eb9799` | `docs(qa): add reliability verification checklist and observed evidence` |
+| `5e305d9` | `docs(testing): update test report with 74-test reliability results and bug resolutions` |
+
+## Finalization commits (10, after the 56-commit team phase)
+
+At the start of final documentation (21 Dec 2026) local `main` had **66 commits**: the 56 rewritten
+team-phase commits above plus **10 finalization commits** authored under the local
+`chaimae101 <chaimaabouhas@gmail.com>` identity. These 10 are by the same person (Chaima Abouhas)
+and were **not** part of the 15 Dec author-metadata rewrite; they are listed here transparently.
+Documentation commits made during the final documentation pass come on top of the 66.
+
+| Order | Hash | Author identity | Message | Area |
+|---:|---|---|---|---|
+| 1 | `bb4447f` | `chaimae101` | `feat(matching): add photo-similarity scoring and image-origin provenance` | V11/V12: IMAGE factor (rules-v3, 30/15/15/15/15/5/5), content-based photo features, `image_origin` `USER_UPLOAD`/`DEFAULT`, duplicate cap 0.50 |
+| 2 | `805a00f` | `chaimae101` | `feat(frontend): show photo provenance, matching factors and polish desk views` | Photo provenance labels, factor chips with decimals, desk view polish |
+| 3 | `41d30fd` | `chaimae101` | `docs: capture photo-matching overview, demo reset and contribution notes` | Documentation for photo matching, demo reset, contribution notes |
+| 4 | `c0e8d74` | `chaimae101` | `fix(frontend): repair timezone, CSRF and admin flows; add Vitest suite` | H-1 timezone fix, H-2 single-origin CSRF client, M-1…M-4 admin/401 fixes, Vitest setup + specs |
+| 5 | `616a784` | `chaimae101` | `fix(setup): auto-create the isolated test database and clarify env placeholders` | Compose `test-db-init`, `.env.example` JWT generation guidance |
+| 6 | `c56b19c` | `chaimae101` | `fix(matching): harden recomputation, settings refresh, image limits and upload locking` | Async bounded worker + retries + periodic repair + dedupe, settings-signature reconciliation, 36M-pixel / 12,000 px decode limits, LRU cache (512), report row lock for 5-photo limit, batched queries, tests |
+| 7 | `49b7f75` | `chaimae101` | `fix(security): enforce CSRF on cookie-authenticated browser mutations` | `CookieCsrfGuardFilter` + regression test for the Spring Security 7 exemption (BUG-16) |
+| 8 | `9232111` | `chaimae101` | `feat(deploy): add single-image production build and deployment templates` | Single `Dockerfile` (SPA + API), `compose.prod.yaml`, Caddy HTTPS, `.env.production.example`, SPA shell forwarding, `/healthz`, `SpaServingIntegrationTest` |
+| 9 | `d9f6779` | `chaimae101` | `fix(matching): fill factor explanations in batched user match lists` | Factor explanation text populated in list responses |
+| 10 | `87882c2` | `chaimae101` | `test(e2e): add current-tree E2E evidence and fresh browser screenshots` | `docs/testing/e2e/live_e2e.py` + report/output (72/72), 21 fresh screenshots in `final-2026-12-21/` |
 
 ## Contribution-planning verification
 
@@ -127,7 +153,9 @@ history rewrite, each entry is authored by the member named in its section headi
 - **Separation from authorship:** planning counts describe intended responsibility contributions and
   do not alter, replace, or claim ownership of any Git commit.
 
-## Actual Git authorship table (current rewritten history)
+## Actual Git authorship table
+
+Team-phase history (the rewritten 56 commits):
 
 | Git author | Email | Commits authored |
 |---|---|---:|
@@ -137,17 +165,42 @@ history rewrite, each entry is authored by the member named in its section headi
 | Ghita Sadek | `bouchrachra5@gmail.com` | **11** |
 | **Total** | | **56** |
 
-The rewrite updated author name/email metadata only; the committer field and dates were preserved
-from the original history. The pre-rewrite history at `backup/pre-author-rewrite-20261215` had all 56
+Finalization commits (10, on top of the 56, before the final documentation commits):
+
+| Git author | Email | Commits authored |
+|---|---|---:|
+| `chaimae101` (local identity of Chaima Abouhas) | `chaimaabouhas@gmail.com` | **10** |
+
+`git shortlog -sne HEAD` at 66 commits therefore shows 20 / 13 / 12 / 11 / 10. The rewrite updated
+author name/email metadata only; the committer field and dates were preserved from the original
+history. The pre-rewrite history at `backup/pre-author-rewrite-20261215` had all 56 team-phase
 commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 
-## Verification snapshot
+## Final verification snapshot (21 Dec 2026)
 
-- Backend full suite: **74/74** passed on isolated `lost_found_test` (including 3 WebSocket tests).
-- Migration/design checks: **17/17** passed.
-- Frontend: `npm run build` passed; manual browser checks recorded in
-  `docs/testing/RELIABILITY_QA.md`.
-- Demo seed: applied with Compose; API verified for demo students (matches 200, no stale 409) and
-  public search/private-data separation.
-- Push: not performed; `origin/main` remains untouched at `9bf5ab9`. Local `main` contains the
-  rewritten 56-commit history and has not been pushed.
+- **Backend:** **113 tests** passed on isolated `lost_found_test` — 71 integration across 13
+  `@SpringBootTest` classes + 42 unit across 5 classes; 0 failures, 0 errors, 0 skipped; BUILD
+  SUCCESS (MySQL 8.4, Maven/Java 21 in Docker).
+- **Database:** `python -m unittest database.test_migrations` → **19 tests OK**; live structural
+  verification (32 tables, 33 PKs, 55 FKs, 113 indexes, 20 unique, 31 CHECK, 0 orphan rows, Flyway
+  V1–V12).
+- **Frontend:** Vitest 5.1.2 — **9 files, 45 tests pass**; `npm run typecheck` passes; `npm run build`
+  passes (Vite 8).
+- **Live E2E:** **72 passed, 0 failed** on a freshly created isolated `lost_found_e2e` database
+  (Flyway V1–V12 + `demo_seed.sql`) through the Vite proxy at `http://127.0.0.1:5173` (21 Dec 2026,
+  current tree). The 18 Dec run is superseded and not used as evidence.
+- **Browser:** Chromium (in-app browser) checks on 21 Dec 2026; 21 fresh screenshots in
+  `docs/testing/screenshots/final-2026-12-21/`.
+- **Production bundle:** local simulation on 21 Dec 2026 passed (Docker build, fresh volume, V1–V12,
+  SPA routes + `/healthz` 200, API 401, bootstrap 201, login 200, CSRF 403 without header, report
+  201, photo 201, image 200, publish 204, restart persistence).
+- **Deployment:** public cloud deployment **not performed** (no provider account/credentials in the
+  environment); no public URL is claimed.
+- **Git / remote:** local `main` = 66 commits at the start of final documentation, plus the final
+  documentation commits. `origin/main` remains untouched at `9bf5ab9` (old 23-commit single-author
+  history). Remote alignment / pushing the rewritten history requires explicit authorization and has
+  not been done. Local backup refs: `backup/pre-author-rewrite-20261215` and
+  `refs/original/refs/heads/main` (both `4385e62`).
+- **Submission:** final ZIP not built at the time of these documents; it is to be built after the
+  documentation pass, named per the instructor's convention (team size 4 vs the two-StudentID naming
+  pattern needs instructor confirmation).
