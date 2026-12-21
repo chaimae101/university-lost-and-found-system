@@ -1,5 +1,6 @@
 package edu.university.lostfound.web;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
  * API route stays under {@code /api/**}, so no unknown API path can reach the
  * SPA shell by accident.
  */
+@Hidden
 @Controller
 public class SpaForwardController {
 

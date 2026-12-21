@@ -162,6 +162,11 @@ public class SecurityConfiguration {
                         // shell. API routes stay under /api/** and keep their rules below.
                         .requestMatchers(HttpMethod.GET,
                                 "/healthz",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/v3/api-docs.yaml",
                                 "/",
                                 "/index.html",
                                 "/favicon.svg",
