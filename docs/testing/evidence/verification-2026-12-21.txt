@@ -39,6 +39,7 @@ Command: npx vue-tsc --noEmit  -> exit code 0
 LIVE API DOCUMENTATION (added 21 Dec 2026)
   GET /v3/api-docs -> 200, OpenAPI 3.1.0, title 'The Found Desk - University Lost & Found API', 76 paths / 94 operations
   GET /swagger-ui/index.html -> 200 (Swagger UI rendered in Chromium: 94 operations, 0 console errors); /swagger-ui.html redirects to the UI
+  Swagger UI Try it out in Chromium (CSRF interceptor mirrors XSRF-TOKEN into X-XSRF-TOKEN): GET /auth/csrf -> POST /auth/login (demo admin) -> GET /users/me 200 (Demo Administrator) -> POST /auth/logout -> GET /users/me 401
   /healthz and SPA-forwarding routes are hidden from the document; /api/v1/users/me remains 401 unauthenticated
   Covered by OpenApiDocumentationIntegrationTest (2 tests) inside the 115-test backend run
 

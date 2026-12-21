@@ -79,6 +79,14 @@ class OpenApiDocumentationIntegrationTest {
         HttpResponse<String> redirect = get("/swagger-ui.html");
         assertEquals(200, redirect.statusCode(), "Expected /swagger-ui.html to redirect to the UI.");
 
+        // Swagger UI's request interceptor mirrors the XSRF-TOKEN cookie into the
+        // X-XSRF-TOKEN header, so "Try it out" works for authenticated calls.
+        HttpResponse<String> initializer = get("/swagger-ui/swagger-initializer.js");
+        assertEquals(200, initializer.statusCode());
+        assertTrue(
+                initializer.body().contains("XSRF-TOKEN") && initializer.body().contains("X-XSRF-TOKEN"),
+                "Swagger UI should include the CSRF cookie-to-header interceptor.");
+
         HttpResponse<String> secured = get("/api/v1/users/me");
         assertEquals(401, secured.statusCode(), "Adding API docs must not weaken API authentication.");
     }

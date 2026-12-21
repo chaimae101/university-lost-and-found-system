@@ -15,7 +15,10 @@ hand-maintained contract; it is complemented by a **generated OpenAPI 3.1 specif
 The generated document covers all 94 `/api/v1` operations across 76 paths and is produced from the
 real controller mappings and request/response records; the `/healthz` and SPA-forwarding routes
 are hidden with `@Hidden`. Swagger UI and the OpenAPI document are public `GET` routes, while the
-API endpoints keep their authentication and CSRF rules. Disable them in a hardened production
+API endpoints keep their authentication and CSRF rules. Swagger UI's request interceptor mirrors
+the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header (`springdoc.swagger-ui.csrf.enabled=true`),
+so authenticated **Try it out** calls work after executing `GET /api/v1/auth/csrf` and
+`POST /api/v1/auth/login` from the page. Disable them in a hardened production
 deployment with `SPRINGDOC_API_DOCS_ENABLED=false` and `SPRINGDOC_SWAGGER_UI_ENABLED=false`.
 `OpenApiDocumentationIntegrationTest` verifies the document, the UI and that API security is unchanged.
 

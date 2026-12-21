@@ -352,6 +352,16 @@ routes; the API itself keeps its normal authentication and CSRF rules. In a hard
 deployment they can be switched off with `SPRINGDOC_API_DOCS_ENABLED=false` and
 `SPRINGDOC_SWAGGER_UI_ENABLED=false`.
 
+Swagger UI's request interceptor copies the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header,
+so **Try it out** works for signed-in calls as well. To check protected endpoints from the page:
+
+1. `GET /api/v1/auth/csrf` -> **Try it out** -> **Execute** (sets the `XSRF-TOKEN` cookie).
+2. `POST /api/v1/auth/login` -> **Try it out** -> body `{"email":"demo.admin@demo.lostfound.test","password":"DemoPass!2026"}` -> **Execute** (sets the HttpOnly `LF_ACCESS` cookie).
+3. `GET /api/v1/users/me` -> **Execute** -> returns the signed-in profile (200).
+4. `POST /api/v1/auth/logout` -> **Execute**, then `GET /api/v1/users/me` again -> 401.
+
+Public GET endpoints such as `/api/v1/items` or `/api/v1/categories` can be executed without login.
+
 Conventions:
 
 - Auth: browser `LF_ACCESS` HttpOnly cookie (`Path=/api/v1`, `SameSite=Strict`, `Secure` when

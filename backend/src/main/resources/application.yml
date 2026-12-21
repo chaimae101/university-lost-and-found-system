@@ -42,6 +42,16 @@ server:
     include-message: never
     include-stacktrace: never
 
+# Generated API documentation (springdoc-openapi). Swagger UI's request
+# interceptor mirrors the XSRF-TOKEN cookie into the X-XSRF-TOKEN header, so
+# "Try it out" also works for authenticated browser calls on this origin.
+springdoc:
+  swagger-ui:
+    csrf:
+      enabled: true
+      cookie-name: XSRF-TOKEN
+      header-name: X-XSRF-TOKEN
+
 logging:
   level:
     org.flywaydb: INFO

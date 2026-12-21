@@ -495,11 +495,11 @@ locally verified.
   Bouchra Ouakili **13** (requirements/SRS, architecture, database design/ERD, documentation);
   Ilyass Ougaaddi **12** (frontend, UI, API integration, dashboards, presentation assets);
   Ghita Sadek **11** (testing/QA, regression coverage, bug tracking, test documentation).
-- **Finalization commits:** 17 follow-up commits by Chaima Abouhas under the local `chaimae101`
+- **Finalization commits:** 18 follow-up commits by Chaima Abouhas under the local `chaimae101`
   identity (photo-similarity matching + provenance, reliability hardening, frontend fixes + Vitest,
   CSRF guard, single-image deployment, E2E evidence, rebuilt presentation, documentation alignment,
-  OpenAPI/Swagger UI feature, updated docs/evidence and final count/status commits; 73 commits on
-  `main` at hand-off), documented transparently in
+  OpenAPI/Swagger UI feature with CSRF-enabled Try it out, updated docs/evidence and final
+  count/status commits; 74 commits on `main` at hand-off), documented transparently in
   `docs/CONTRIBUTION_PLAN.md`; a 15 Dec author-metadata history rewrite is backed up locally, the
   final tree is pushed to `origin/final-submission`, and `origin/main` has not been force-pushed.
 - **Key challenges & solutions:**
@@ -582,7 +582,7 @@ Thank you — we are happy to take questions."
 | **Uploads & limits** | Report photos PNG/JPEG/WebP by content, 5 files × 5 MiB; claim evidence PNG/JPEG/PDF 5 × 5 MiB; private evidence store with owner/admin-only `no-store` downloads; images over 36M pixels or 12,000 px/side rejected before decode; corrupt files skipped; LRU cache of 512 without caching failures. | `ReportIntegrationTest`, `ClaimAndSafekeepingIntegrationTest`, `ImageFeatureExtractorTest`, `ImageFeatureServiceTest` |
 | **Concurrency** | Report row lock for photo uploads, claim/handover row locks and generated unique keys for one active claim, one non-cancelled handover, one completed handover, one current match snapshot; concurrent publish tested for one suggestion and one notification per owner. | `ReportIntegrationTest.concurrentPhotoUploadsCannotExceedTheFivePhotoLimit`, `HandoverIntegrationTest`, `MatchingIntegrationTest` |
 | **Tests & evidence** | 115 backend (73 integration + 42 unit), 19 DB checks, 45 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
-| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 17 finalization commits by Chaima under local `chaimae101` (73 commits on `main` at hand-off; final tree pushed to `origin/final-submission`). `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
+| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 18 finalization commits by Chaima under local `chaimae101` (74 commits on `main` at hand-off; final tree pushed to `origin/final-submission`). `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
 | **Deployment status** | Single Docker image (SPA + API), `compose.prod.yaml` + Caddy HTTPS, named volumes, `/healthz`, env secrets; locally verified incl. restart persistence. Public cloud deployment not performed (no provider credentials); no public URL claimed. | Slide 14; §10 of `TEST_REPORT.md`; `Dockerfile`, `compose.prod.yaml` |
 
 ## Presenter honesty checklist
