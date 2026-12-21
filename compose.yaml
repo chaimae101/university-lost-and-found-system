@@ -35,6 +35,24 @@ services:
       mysql:
         condition: service_healthy
 
+  test-db-init:
+    # Creates the isolated test database on any MySQL volume (fresh or existing)
+    # so the backend test suite never has to share the development database.
+    image: mysql:8.4
+    profiles: ["test"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS \`lost_found_test\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON \`lost_found_test\`.* TO '$$MYSQL_USER'@'%'; FLUSH PRIVILEGES;"
+        echo "Test database lost_found_test is ready."
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_USER: ${MYSQL_USER:-lost_found_app}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
   backend-test:
     image: maven:3.9.12-eclipse-temurin-21
     profiles: ["test"]
@@ -60,6 +78,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      test-db-init:
+        condition: service_completed_successfully
 
   demo-seed:
     image: mysql:8.4
