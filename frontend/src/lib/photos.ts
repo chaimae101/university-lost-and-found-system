@@ -31,6 +31,34 @@ export function categoryPhoto(code: string | null | undefined): string {
   return categoryPhotos[(code ?? '').toUpperCase()] ?? notebook
 }
 
+const photosByKey: Record<string, string> = {
+  backpack,
+  headphones,
+  earbuds,
+  keys,
+  wallet,
+  cardHolder,
+  jacket,
+  hoodie,
+  notebook,
+  books,
+  textbook,
+  bottle,
+  camera,
+  glasses,
+  laptop,
+  phone,
+  umbrella,
+  calculator,
+  usb,
+}
+
+/** Resolve a backend default-image key. Returns null for unknown keys. */
+export function photoForKey(key: string | null | undefined): string | null {
+  if (!key) return null
+  return photosByKey[key] ?? null
+}
+
 const titlePhotos: Array<[RegExp, string]> = [
   [/calculator/i, calculator],
   [/water bottle|bottle/i, bottle],
@@ -53,7 +81,18 @@ const titlePhotos: Array<[RegExp, string]> = [
   [/laptop|computer/i, laptop],
 ]
 
-export function itemPhoto(item: { title: string; categoryCode?: string | null }): string {
+/**
+ * Fallback illustration used only when a report has no uploaded photo.
+ * When the backend supplies defaultImageKey, that key wins. The title/category
+ * matching mirrors the backend catalog for older saved responses.
+ */
+export function itemPhoto(item: {
+  title: string
+  categoryCode?: string | null
+  defaultImageKey?: string | null
+}): string {
+  const keyed = photoForKey(item.defaultImageKey)
+  if (keyed) return keyed
   for (const [pattern, photo] of titlePhotos) {
     if (pattern.test(item.title)) return photo
   }

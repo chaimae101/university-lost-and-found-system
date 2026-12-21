@@ -79,17 +79,17 @@ function addPhotos(event: Event): void {
   const files = Array.from(input.files ?? [])
   imageError.value = ''
   if (photos.value.length + files.length > 5) {
-    imageError.value = 'You can attach at most five photos.'
+    imageError.value = 'You can add up to 5 photos.'
     input.value = ''
     return
   }
   for (const file of files) {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      imageError.value = 'Only PNG, JPEG, or WebP images are accepted.'
+      imageError.value = 'Please use PNG, JPEG, or WebP images only.'
       continue
     }
     if (file.size > 5 * 1024 * 1024) {
-      imageError.value = 'Each photo must be 5 MiB or smaller.'
+      imageError.value = 'Each photo must be 5 MiB (about 5 MB) or smaller.'
       continue
     }
     photos.value.push({ file, preview: URL.createObjectURL(file) })
@@ -121,14 +121,14 @@ async function uploadPhotos(reportId: number): Promise<void> {
   photos.value = []
   if (failed.length) {
     imageWarning.value =
-      `The notice was saved, but ${failed.length} photo(s) could not be uploaded: ${failed[0]}`
+      `Your report was saved, but ${failed.length} photo(s) could not be uploaded: ${failed[0]}`
   }
 }
 
 async function submit(): Promise<void> {
   error.value = ''
   if (!canSubmit.value) {
-    error.value = 'Complete all required fields before submitting the notice.'
+    error.value = 'Please fill in all required fields before submitting your report.'
     return
   }
   submitting.value = true
@@ -192,15 +192,15 @@ onMounted(async () => {
 <template>
   <div class="report-view">
     <header class="report-header">
-      <p class="eyebrow">Add a notice to the public ledger</p>
+      <p class="eyebrow">Post a report on the public board</p>
       <h1>{{ kind === 'LOST' ? 'Report a lost item' : 'Report a found item' }}</h1>
       <p class="page-header-description">
-        Share only the facts the campus needs to identify and match the item. Private identifiers
-        stay behind the desk and are never shown publicly.
+        Share only the details the campus needs to identify and match the item. Private details
+        are only seen by staff and are never shown publicly.
       </p>
     </header>
 
-    <div class="kind-switch large" role="group" aria-label="Notice type">
+    <div class="kind-switch large" role="group" aria-label="Report type">
       <button
         type="button"
         :class="{ active: kind === 'LOST' }"
@@ -219,20 +219,20 @@ onMounted(async () => {
       </button>
     </div>
 
-    <div class="form-progress" aria-label="Notice progress">
-      <span class="active"><b>01</b> Public facts</span>
-      <span><b>02</b> Photos &amp; safekeeping</span>
+    <div class="form-progress" aria-label="Report progress">
+      <span class="active"><b>01</b> Public details</span>
+      <span><b>02</b> Photos &amp; storage</span>
       <span><b>03</b> Private details &amp; review</span>
     </div>
 
     <section v-if="created" class="panel success-panel">
       <CheckCircle2 :size="34" aria-hidden="true" />
-      <p class="eyebrow">Notice submitted</p>
-      <h2>Your {{ kind === 'LOST' ? 'lost' : 'found' }} notice is in the queue</h2>
+      <p class="eyebrow">Report submitted</p>
+      <h2>Your {{ kind === 'LOST' ? 'lost' : 'found' }} report has been sent for review</h2>
       <p>
-        Notice no. <strong>{{ created.reportId }}</strong> is currently
-        <strong>{{ created.publicationStatus.toLowerCase().replace('_', ' ') }}</strong>. The desk
-        will review it before it appears on the public ledger.
+        Report no. <strong>{{ created.reportId }}</strong> is currently
+        <strong>{{ created.publicationStatus.toLowerCase().replace('_', ' ') }}</strong>. Staff
+        will review it before it appears on the public board.
       </p>
       <p v-if="imageWarning" class="notice notice-error">{{ imageWarning }}</p>
       <div class="button-row">
@@ -240,7 +240,7 @@ onMounted(async () => {
           Open my reports
         </RouterLink>
         <RouterLink class="button button-secondary" :to="{ name: 'home' }">
-          Back to the ledger
+          Back to home
         </RouterLink>
       </div>
     </section>
@@ -252,12 +252,12 @@ onMounted(async () => {
           <div class="form-section-heading">
             <span>01</span>
             <div>
-              <h2>The public facts</h2>
-              <p>These details are visible to everyone browsing the desk.</p>
+              <h2>Public details</h2>
+              <p>Anyone can see these details on the public board.</p>
             </div>
           </div>
           <label>
-            <span>Notice title <b aria-hidden="true">*</b></span>
+            <span>Report title <b aria-hidden="true">*</b></span>
             <input
               v-model="form.title"
               type="text"
@@ -272,7 +272,7 @@ onMounted(async () => {
               v-model="form.publicDescription"
               rows="5"
               maxlength="5000"
-              placeholder="Colour, material, general condition, and any public detail that helps identify the item…"
+              placeholder="Color, material, condition, and any other public detail that helps identify the item…"
               required
             />
             <small>{{ form.publicDescription.length }} / 5000</small>
@@ -329,8 +329,8 @@ onMounted(async () => {
             <div>
               <h2>Photos <span class="optional-label">optional</span></h2>
               <p>
-                A clear photo helps the campus identify the item. Recommended for found items,
-                but never required — do not share a photo when it is unsafe or impractical.
+                A clear photo helps people identify the item. Photos are recommended for found
+                items, but they are optional. Skip the photo if it is unsafe or hard to take.
               </p>
             </div>
           </div>
@@ -344,7 +344,7 @@ onMounted(async () => {
           />
           <div v-if="photos.length" class="image-preview-grid">
             <figure v-for="(photo, index) in photos" :key="photo.preview">
-              <img :src="photo.preview" alt="Selected item preview" />
+              <img :src="photo.preview" alt="Preview of the selected photo" />
               <button type="button" aria-label="Remove photo" @click="removePhoto(index)">
                 <X :size="15" aria-hidden="true" />
               </button>
@@ -352,8 +352,8 @@ onMounted(async () => {
           </div>
           <div class="photo-dropzone">
             <div>
-              <strong>Show the campus what to look for.</strong>
-              <p class="muted">A clear, well-lit photo makes matching and identification much easier.</p>
+              <strong>Help people spot the item.</strong>
+              <p class="muted">A clear photo taken in good light makes it easier to match and identify the item.</p>
             </div>
             <button
               class="button button-secondary button-compact"
@@ -363,7 +363,7 @@ onMounted(async () => {
             >
               <ImagePlus :size="16" aria-hidden="true" /> Choose photos
             </button>
-            <span class="muted image-hint">PNG, JPEG, WebP · 5 MiB each · up to 5</span>
+            <span class="muted image-hint">PNG, JPEG, or WebP · 5 MiB each · up to 5 photos</span>
           </div>
           <ErrorNotice v-if="imageError" :message="imageError" />
         </section>
@@ -373,7 +373,7 @@ onMounted(async () => {
             <span>03</span>
             <div>
               <h2>Where the item is now</h2>
-              <p>Tell the desk how the found item is being kept.</p>
+              <p>Tell us how the found item is being stored.</p>
             </div>
           </div>
           <label>
@@ -405,11 +405,11 @@ onMounted(async () => {
           <label class="check-row">
             <input v-model="form.valuable" type="checkbox" />
             <span>
-              This may be a valuable item or require special safekeeping.
+              This item may be valuable or need special care.
               <small>
-                If it is valuable, contact the university police station or designated university
-                staff to confirm the appropriate procedure before depositing it. The exact
-                arrangements may vary; the application does not register the item with the police.
+                If it is valuable, contact the university police or the staff in charge before
+                handing it in, and confirm the right procedure. Rules can vary, and this site does
+                not register the item with the police.
               </small>
             </span>
           </label>
@@ -420,7 +420,7 @@ onMounted(async () => {
             <span>{{ kind === 'FOUND' ? '04' : '03' }}</span>
             <div>
               <h2>Private identifiers</h2>
-              <p>Optional. Only authorised reviewers can see this field.</p>
+              <p>Optional. Only authorized reviewers can see this.</p>
             </div>
           </div>
           <label>
@@ -441,19 +441,19 @@ onMounted(async () => {
           <img class="form-aside-photo" :src="libraryShelves" alt="Library shelves" loading="lazy" />
           <p class="eyebrow">Before you submit</p>
           <ul class="plain-list">
-            <li>Public notices never include private identifiers or evidence.</li>
-            <li>Found items need a custody arrangement the desk can verify.</li>
-            <li>The desk reviews notices before they appear publicly.</li>
-            <li>You can withdraw or update your notice from My reports.</li>
+            <li>Public reports never show private identifiers or evidence.</li>
+            <li>For found items, staff need to be able to check where the item is kept.</li>
+            <li>Staff review every report before it goes on the public board.</li>
+            <li>You can edit or withdraw your report from My reports.</li>
           </ul>
           <ErrorNotice v-if="error" :message="error" />
           <button class="button button-primary button-wide" type="submit" :disabled="submitting">
             <FilePlus2 :size="17" aria-hidden="true" />
-            {{ submitting ? 'Submitting notice…' : 'Submit notice for review' }}
+            {{ submitting ? 'Submitting report…' : 'Submit report for review' }}
           </button>
           <p class="privacy-stamp">
             <ShieldCheck :size="15" aria-hidden="true" />
-            Private details stay behind the desk.
+            Private details stay private.
           </p>
         </section>
       </aside>

@@ -68,7 +68,7 @@ onMounted(fetchLogs)
     <PageHeader
       eyebrow="Admin workspace"
       title="Audit history"
-      description="Append-only administrative and workflow actions, filterable by action, resource, actor, and inclusive dates. Summaries never contain private evidence."
+      description="See admin and workflow actions in the order they happened. Filter by action, resource, user, or date. Summaries never include private evidence."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="fetchLogs">
@@ -93,7 +93,7 @@ onMounted(fetchLogs)
           <input v-model="filters.resourceId" type="number" min="1" />
         </label>
         <label>
-          <span>Actor ID</span>
+          <span>User ID</span>
           <input v-model="filters.actorId" type="number" min="1" />
         </label>
         <label>
@@ -125,7 +125,7 @@ onMounted(fetchLogs)
           <thead>
             <tr>
               <th>When</th>
-              <th>Actor</th>
+              <th>User</th>
               <th>Action</th>
               <th>Resource</th>
               <th>Summary</th>
@@ -150,8 +150,8 @@ onMounted(fetchLogs)
       </div>
       <EmptyState
         v-else
-        title="No audit entries match"
-        message="Broaden the filters, clear the dates, or perform a workflow action first."
+        title="No audit entries found"
+        message="Try removing some filters. New actions appear here as people use the system."
       >
         <ScrollText :size="18" aria-hidden="true" />
       </EmptyState>

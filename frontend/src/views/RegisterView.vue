@@ -56,17 +56,17 @@ async function submit(): Promise<void> {
 <template>
   <div class="auth-view">
     <section class="auth-card">
-      <p class="eyebrow">Open a desk account</p>
+      <p class="eyebrow">Create an account</p>
       <h1>Join the<br />Found Desk.</h1>
       <p class="auth-lede">
-        One account covers both lost and found notices. A finder and a claimant are activities,
-        not separate account types.
+        One account works for both lost and found reports. You can report a found item and claim
+        a lost one from the same account.
       </p>
       <p class="notice notice-info">
         <ShieldCheck :size="18" aria-hidden="true" />
         <span>
-          Your university ID is private and is never shown in public listings. Entering an ID
-          does not automatically verify your affiliation; staff review is required.
+          Your university ID is private and never shown in public reports. Entering an ID does
+          not verify your affiliation automatically. Staff review is required.
         </span>
       </p>
       <form class="stack-form" @submit.prevent="submit">
@@ -89,7 +89,7 @@ async function submit(): Promise<void> {
             </select>
           </label>
           <label>
-            <span>University ID <span class="optional-label">optional / private</span></span>
+            <span>University ID <span class="optional-label">optional, private</span></span>
             <input v-model="universityId" type="text" maxlength="64" autocomplete="off" placeholder="Not shown publicly" />
           </label>
         </div>
@@ -122,16 +122,16 @@ async function submit(): Promise<void> {
 
     <aside class="auth-aside">
       <img class="auth-aside-photo" :src="heroCampus" alt="A university campus building" />
-      <p class="eyebrow">Why register?</p>
-      <h2>Your notices, claims, and matches in one desk drawer.</h2>
+      <p class="eyebrow">Why sign up?</p>
+      <h2>Your reports, claims, and possible matches in one place.</h2>
       <ul class="plain-list">
-        <li><Sparkles :size="14" aria-hidden="true" /> Submit lost and found notices and track their moderation status.</li>
-        <li><Sparkles :size="14" aria-hidden="true" /> Receive explainable match suggestions from public report facts.</li>
-        <li><ShieldCheck :size="14" aria-hidden="true" /> Make private claims with evidence and follow each decision.</li>
-        <li><ArrowRight :size="14" aria-hidden="true" /> See collection appointments and desk notifications.</li>
+        <li><Sparkles :size="14" aria-hidden="true" /> Post lost and found reports and follow their review status.</li>
+        <li><Sparkles :size="14" aria-hidden="true" /> Get possible matches with reasons, based on the public details in your reports.</li>
+        <li><ShieldCheck :size="14" aria-hidden="true" /> Send private claims with proof and follow each decision.</li>
+        <li><ArrowRight :size="14" aria-hidden="true" /> See handover appointments and notifications.</li>
       </ul>
       <RouterLink class="text-link inline-link" :to="{ name: 'home' }">
-        Browse the public ledger first
+        Browse public reports first
         <ArrowRight :size="15" aria-hidden="true" />
       </RouterLink>
     </aside>

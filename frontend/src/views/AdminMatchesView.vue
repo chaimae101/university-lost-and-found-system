@@ -97,11 +97,11 @@ onMounted(fetchMatches)
     <PageHeader
       eyebrow="Admin workspace"
       title="Match review"
-      description="Inspect the immutable score snapshot and factor explanations. Confirmation is separate from claims, custody, and collection."
+      description="Review the saved score and how each factor added points. Confirming a suggestion does not prove ownership or move the item. Claims and handovers are separate steps."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="fetchMatches">
-          <RefreshCw :size="16" aria-hidden="true" /> Refresh queue
+          <RefreshCw :size="16" aria-hidden="true" /> Refresh list
         </button>
       </template>
     </PageHeader>
@@ -110,9 +110,9 @@ onMounted(fetchMatches)
     <div class="toolbar">
       <div class="toolbar-filters">
         <label>
-          <span>Review state</span>
+          <span>Review status</span>
           <select v-model="reviewStatus" @change="page = 0; fetchMatches()">
-            <option value="PENDING">Pending</option>
+            <option value="PENDING">Needs review</option>
             <option value="CONFIRMED">Confirmed</option>
             <option value="DISMISSED">Dismissed</option>
           </select>
@@ -121,12 +121,12 @@ onMounted(fetchMatches)
           <span>Strength</span>
           <select v-model="strength" @change="page = 0; fetchMatches()">
             <option value="">All strengths</option>
-            <option value="STRONG">Strong</option>
-            <option value="POTENTIAL">Potential</option>
+            <option value="STRONG">Strong match</option>
+            <option value="POTENTIAL">Possible match</option>
           </select>
         </label>
       </div>
-      <span class="results-count">{{ totalItems }} suggestions</span>
+      <span class="results-count">{{ totalItems }} match suggestions</span>
     </div>
 
     <ErrorNotice v-if="error" :message="error" />
@@ -140,7 +140,7 @@ onMounted(fetchMatches)
               <th>Lost report</th>
               <th>Found report</th>
               <th>Strength</th>
-              <th>Review</th>
+              <th>Review status</th>
               <th><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -162,8 +162,8 @@ onMounted(fetchMatches)
       </div>
       <EmptyState
         v-else
-        title="No suggestions in this queue"
-        message="Choose another review state or wait for reports to produce new suggestions."
+        title="No suggestions here"
+        message="Try another review status, or wait for new reports to create suggestions."
       />
     </template>
 
@@ -183,35 +183,35 @@ onMounted(fetchMatches)
           <div class="match-summary-strip">
             <div>
               <strong>{{ Number(selected.score).toFixed(0) }}</strong>
-              <span>score</span>
+              <span>match score</span>
             </div>
             <StatusBadge :status="selected.strength" />
             <StatusBadge :status="selected.reviewStatus" subtle />
-            <span class="muted">Algorithm {{ selected.algorithmVersion }}</span>
+            <span class="muted">Scoring version {{ selected.algorithmVersion }}</span>
           </div>
 
           <div class="report-pair">
             <article>
-              <p class="eyebrow">Lost notice</p>
+              <p class="eyebrow">Lost report</p>
               <h3>{{ selected.lostReport.title }}</h3>
               <p class="muted">{{ selected.lostReport.categoryName }} · {{ selected.lostReport.eventLocationDescription }}</p>
               <p>{{ selected.lostReport.publicDescription }}</p>
               <RouterLink class="card-link" :to="{ name: 'item-detail', params: { id: selected.lostReport.reportId } }">
-                Public notice →
+                View public report →
               </RouterLink>
             </article>
             <article>
-              <p class="eyebrow">Found notice</p>
+              <p class="eyebrow">Found report</p>
               <h3>{{ selected.foundReport.title }}</h3>
               <p class="muted">{{ selected.foundReport.categoryName }} · {{ selected.foundReport.eventLocationDescription }}</p>
               <p>{{ selected.foundReport.publicDescription }}</p>
               <RouterLink class="card-link" :to="{ name: 'item-detail', params: { id: selected.foundReport.reportId } }">
-                Public notice →
+                View public report →
               </RouterLink>
             </article>
           </div>
 
-          <h3 class="drawer-subheading">Factor explanations</h3>
+          <h3 class="drawer-subheading">Score breakdown</h3>
           <ul class="factor-list">
             <li v-for="factor in selected.factors" :key="factor.factorCode">
               <span>{{ factor.displayName }}</span>
@@ -235,18 +235,18 @@ onMounted(fetchMatches)
           </template>
 
           <template v-if="selected.reviewStatus === 'PENDING'">
-            <h3 class="drawer-subheading">Record review</h3>
+            <h3 class="drawer-subheading">Record your review</h3>
             <form class="stack-form" @submit.prevent="review">
               <label>
-                <span>Review decision</span>
+                <span>Decision</span>
                 <select v-model="decision">
-                  <option value="CONFIRMED">Confirm the match</option>
-                  <option value="DISMISSED">Dismiss the match</option>
+                  <option value="CONFIRMED">Confirm this suggestion</option>
+                  <option value="DISMISSED">Dismiss this suggestion</option>
                 </select>
               </label>
               <label>
                 <span>Reason</span>
-                <textarea v-model="reason" rows="3" maxlength="1000" required />
+                <textarea v-model="reason" rows="3" maxlength="1000" placeholder="Why did you confirm or dismiss this suggestion?" required />
               </label>
               <ErrorNotice v-if="detailError" :message="detailError" />
               <div class="button-row">

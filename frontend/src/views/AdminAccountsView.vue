@@ -44,10 +44,10 @@ async function fetchAccounts(): Promise<void> {
 
 async function setStaff(account: AdminAccount): Promise<void> {
   const hasStaff = account.roles.includes('STAFF')
-  if (!window.confirm(`${hasStaff ? 'Revoke' : 'Grant'} staff privileges for ${account.displayName}?`)) return
+  if (!window.confirm(`${hasStaff ? 'Remove staff access from' : 'Give staff access to'} ${account.displayName}?`)) return
   try {
     await api.patch(`/api/v1/admin/accounts/${account.userId}/staff`, { staff: !hasStaff })
-    toasts.push(`Staff privileges ${hasStaff ? 'revoked' : 'granted'}.`, 'success')
+    toasts.push(`Staff access ${hasStaff ? 'removed' : 'given'}.`, 'success')
     await fetchAccounts()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -60,7 +60,7 @@ async function toggleStatus(account: AdminAccount): Promise<void> {
   if (!reason?.trim()) return
   try {
     await api.patch(`/api/v1/admin/accounts/${account.userId}/status`, { status: next, reason: reason.trim() })
-    toasts.push(`Account ${next.toLowerCase()}.`, 'success')
+    toasts.push(`Account ${next === 'SUSPENDED' ? 'suspended' : 'reactivated'}.`, 'success')
     await fetchAccounts()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -71,7 +71,7 @@ async function verify(account: AdminAccount, status: string): Promise<void> {
   const note = window.prompt(`Verification note for ${account.displayName} (optional):`) ?? ''
   try {
     await api.patch(`/api/v1/admin/accounts/${account.userId}/verification`, { status, note: note.trim() || null })
-    toasts.push(`Affiliation marked ${status.toLowerCase()}.`, 'success')
+    toasts.push(`Affiliation ${status === 'VERIFIED' ? 'verified' : 'rejected'}.`, 'success')
     await fetchAccounts()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -85,12 +85,12 @@ onMounted(fetchAccounts)
   <div class="admin-view">
     <PageHeader
       eyebrow="Admin workspace"
-      title="Accounts & access"
-      description="Review university affiliation, grant or revoke staff privileges, and suspend or reactivate accounts. Every change is audited."
+      title="Accounts and access"
+      description="Check university affiliation, give or remove staff access, and suspend or reactivate accounts. Every change is recorded in the audit log."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="fetchAccounts">
-          <RefreshCw :size="16" aria-hidden="true" /> Refresh
+          <RefreshCw :size="16" aria-hidden="true" /> Refresh list
         </button>
       </template>
     </PageHeader>
@@ -150,7 +150,7 @@ onMounted(fetchAccounts)
           <thead>
             <tr>
               <th>Account</th>
-              <th>University identity</th>
+              <th>University details</th>
               <th>Roles</th>
               <th>Status</th>
               <th>Created</th>
@@ -178,7 +178,7 @@ onMounted(fetchAccounts)
               <td class="account-actions">
                 <button class="button button-ghost button-compact" type="button" @click="setStaff(account)">
                   <ShieldPlus :size="15" aria-hidden="true" />
-                  {{ account.roles.includes('STAFF') ? 'Revoke staff' : 'Make staff' }}
+                  {{ account.roles.includes('STAFF') ? 'Remove staff access' : 'Give staff access' }}
                 </button>
                 <button class="button button-ghost button-compact" type="button" @click="toggleStatus(account)">
                   <Ban v-if="account.accountStatus === 'ACTIVE'" :size="15" aria-hidden="true" />
@@ -206,7 +206,7 @@ onMounted(fetchAccounts)
           </tbody>
         </table>
       </div>
-      <EmptyState v-else title="No accounts match" message="Broaden the filters or search by a different name.">
+      <EmptyState v-else title="No accounts found" message="Try different filters or search for another name.">
         <UserRoundCog :size="18" aria-hidden="true" />
       </EmptyState>
     </template>

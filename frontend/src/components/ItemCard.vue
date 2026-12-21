@@ -3,12 +3,13 @@ import { computed } from 'vue'
 import { CalendarDays, MapPin } from '@lucide/vue'
 import type { PublicItem } from '../types/api'
 import { formatDate, reportKindLabel, truncate } from '../lib/format'
-import { firstImage, publicImageUrl } from '../lib/images'
+import { firstImage, publicImageUrl, usesDefaultImage } from '../lib/images'
 import { itemPhoto } from '../lib/photos'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps<{ item: PublicItem }>()
 const leadImage = computed(() => firstImage(props.item.images))
+const showDefaultImage = computed(() => usesDefaultImage(props.item))
 const fallbackImage = computed(() => itemPhoto(props.item))
 
 const unavailable = computed(
@@ -34,8 +35,15 @@ const unavailable = computed(
         :alt="leadImage.altText || item.title"
         loading="lazy"
       />
-      <img v-else :src="fallbackImage" :alt="''" aria-hidden="true" loading="lazy" />
-      <span v-if="item.valuable" class="valuable-chip">Valuable · special care</span>
+      <img
+        v-else-if="showDefaultImage"
+        :src="fallbackImage"
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+      />
+      <span v-if="showDefaultImage" class="default-photo-chip">Illustration</span>
+      <span v-if="item.valuable" class="valuable-chip">Valuable · needs special care</span>
     </div>
     <h3 class="item-card-title">
       <RouterLink :to="{ name: 'item-detail', params: { id: item.reportId } }">
@@ -64,7 +72,7 @@ const unavailable = computed(
         class="card-link"
         :to="{ name: 'item-detail', params: { id: item.reportId } }"
       >
-        View notice
+        View report
         <span aria-hidden="true">→</span>
       </RouterLink>
     </div>

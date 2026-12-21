@@ -42,11 +42,11 @@ async function submit(): Promise<void> {
 <template>
   <div class="auth-view">
     <section class="auth-card">
-      <p class="eyebrow">Return to the desk</p>
-      <h1>Good to see<br />you again.</h1>
+      <p class="eyebrow">Sign in</p>
+      <h1>Welcome<br />back.</h1>
       <p class="auth-lede">
-        Pick up your reports, private claims, match suggestions, and collection appointments.
-        Everything is waiting where you left it.
+        Check your reports, private claims, possible matches, and handover appointments.
+        Everything is right where you left it.
       </p>
       <form class="stack-form" @submit.prevent="submit">
         <label>
@@ -60,30 +60,30 @@ async function submit(): Promise<void> {
         <ErrorNotice v-if="error" :message="error" />
         <button class="button button-primary button-wide" type="submit" :disabled="loading">
           <KeyRound :size="17" aria-hidden="true" />
-          {{ loading ? 'Signing in…' : 'Sign in to my desk' }}
+          {{ loading ? 'Signing in…' : 'Sign in' }}
         </button>
       </form>
       <p class="auth-switch">
-        New to the desk?
+        New here?
         <RouterLink :to="{ name: 'register', query: route.query }">Create an account</RouterLink>
       </p>
     </section>
 
     <aside class="auth-aside">
-      <img class="auth-aside-photo" :src="heroLibrary" alt="University students working together in a library" />
-      <p class="eyebrow">A quieter way to recover</p>
-      <h2>Private claims.<br />Explainable matches.<br />Documented handovers.</h2>
+      <img class="auth-aside-photo" :src="heroLibrary" alt="University students studying together in a library" />
+      <p class="eyebrow">Why use The Found Desk</p>
+      <h2>Private claims.<br />Possible matches.<br />Recorded handovers.</h2>
       <p>
-        The Found Desk keeps public notices and private ownership evidence separate, so the
-        campus can search freely without exposing what should stay confidential.
+        The Found Desk keeps public reports separate from private proof of ownership. You can
+        search freely without exposing anything that should stay private.
       </p>
       <ul class="plain-list">
-        <li><ShieldCheck :size="14" aria-hidden="true" /> Private ownership evidence</li>
-        <li><Sparkles :size="14" aria-hidden="true" /> Match suggestions with reasons</li>
-        <li><ArrowRight :size="14" aria-hidden="true" /> Collection recorded in person</li>
+        <li><ShieldCheck :size="14" aria-hidden="true" /> Private proof of ownership</li>
+        <li><Sparkles :size="14" aria-hidden="true" /> Possible matches with reasons</li>
+        <li><ArrowRight :size="14" aria-hidden="true" /> Handovers recorded in person</li>
       </ul>
       <RouterLink class="text-link inline-link" :to="{ name: 'home' }">
-        Continue browsing without signing in
+        Keep browsing without signing in
         <ArrowRight :size="15" aria-hidden="true" />
       </RouterLink>
     </aside>

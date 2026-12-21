@@ -7,7 +7,7 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, reportKindLabel } from '../lib/format'
-import { publicImageUrl } from '../lib/images'
+import { publicImageUrl, uploadedImages, usesDefaultImage } from '../lib/images'
 import { itemPhoto } from '../lib/photos'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
@@ -25,8 +25,10 @@ const privateSubmission = ref('')
 const claimError = ref('')
 const claimLoading = ref(false)
 const submittedClaim = ref<ClaimDetails | null>(null)
+const uploadedPhotos = computed(() => (item.value ? uploadedImages(item.value.images) : []))
+const showDefaultPhoto = computed(() => (item.value ? usesDefaultImage(item.value) : false))
 const fallbackPhoto = computed(() =>
-  item.value ? itemPhoto(item.value) : null,
+  showDefaultPhoto.value && item.value ? itemPhoto(item.value) : null,
 )
 
 const canClaim = computed(() => {
@@ -62,7 +64,7 @@ async function submitClaim(): Promise<void> {
   if (!item.value) return
   claimError.value = ''
   if (privateSubmission.value.trim().length < 20) {
-    claimError.value = 'Describe at least 20 characters of private ownership evidence.'
+    claimError.value = 'Please write at least 20 characters of private proof of ownership.'
     return
   }
   claimLoading.value = true
@@ -73,7 +75,7 @@ async function submitClaim(): Promise<void> {
     })
     submittedClaim.value = data
     privateSubmission.value = ''
-    toasts.push('Claim submitted. The desk will review it privately.', 'success')
+    toasts.push('Claim submitted. Staff will review it privately.', 'success')
   } catch (caught) {
     claimError.value = errorMessage(caught)
   } finally {
@@ -87,16 +89,16 @@ onMounted(fetchItem)
 <template>
   <div class="detail-view">
     <RouterLink class="back-link" :to="{ name: 'home' }">
-      <ArrowLeft :size="16" aria-hidden="true" /> Back to the ledger
+      <ArrowLeft :size="16" aria-hidden="true" /> Back to the public board
     </RouterLink>
 
     <ErrorNotice v-if="error" :message="error" />
     <LoadingBlock v-if="loading" />
 
     <section v-else-if="notFound" class="state-block state-empty">
-      <h2>This notice is not on the public ledger</h2>
-      <p>It may have been withdrawn, archived, or it never existed.</p>
-      <RouterLink class="button button-secondary" :to="{ name: 'home' }">Browse notices</RouterLink>
+      <h2>This report is not on the public board</h2>
+      <p>It may have been withdrawn, archived, or it may never have existed.</p>
+      <RouterLink class="button button-secondary" :to="{ name: 'home' }">Browse reports</RouterLink>
     </section>
 
     <template v-else-if="item">
@@ -106,11 +108,11 @@ onMounted(fetchItem)
             <span class="kind-stamp" :class="`kind-${item.reportKind.toLowerCase()}`">
               {{ reportKindLabel(item.reportKind) }}
             </span>
-            <span class="notice-ref">Notice no. {{ item.reportId }}</span>
+            <span class="notice-ref">Report no. {{ item.reportId }}</span>
           </div>
-          <div v-if="item.images.length" class="notice-gallery">
+          <div v-if="uploadedPhotos.length" class="notice-gallery">
             <a
-              v-for="image in item.images"
+              v-for="image in uploadedPhotos"
               :key="image.imageId"
               :href="publicImageUrl(item.reportId, image.imageId)"
               target="_blank"
@@ -123,21 +125,29 @@ onMounted(fetchItem)
               />
             </a>
           </div>
-          <img
-            v-else-if="fallbackPhoto"
-            class="notice-fallback"
-            :src="fallbackPhoto"
-            alt=""
-            aria-hidden="true"
-          />
+          <p v-if="uploadedPhotos.length" class="photo-origin-note">
+            Photo uploaded by the reporter.
+          </p>
+          <figure v-else-if="fallbackPhoto" class="notice-fallback-wrap">
+            <img
+              class="notice-fallback"
+              :src="fallbackPhoto"
+              alt=""
+              aria-hidden="true"
+            />
+            <figcaption class="photo-origin-note">
+              Default illustration: the reporter did not upload a photo. This is a category
+              placeholder, not the actual item.
+            </figcaption>
+          </figure>
           <p class="eyebrow">{{ item.categoryName }}</p>
           <h1>{{ item.title }}</h1>
           <p v-if="item.valuable" class="notice notice-info">
             <ShieldCheck :size="18" aria-hidden="true" />
             <span>
-              This item was reported as potentially valuable. If you found it, contact the
-              university police station or designated university staff to confirm the appropriate
-              safekeeping procedure before depositing it. The exact arrangements may vary.
+              This item was reported as possibly valuable. If you found it, contact the
+              university police or the staff in charge to confirm the right safekeeping steps
+              before handing it in. The exact rules may vary.
             </span>
           </p>
           <p class="notice-description">{{ item.publicDescription }}</p>
@@ -164,8 +174,8 @@ onMounted(fetchItem)
             </div>
           </dl>
           <p class="notice-privacy">
-            Only public report facts are shown here. Private identifiers and claim evidence are
-            never displayed on a public notice.
+            Only public report details are shown here. Private identifiers and claim evidence are
+            never shown on a public report.
           </p>
         </article>
 
@@ -187,12 +197,12 @@ onMounted(fetchItem)
             </template>
             <template v-else-if="canClaim">
               <p>
-                Describe a detail only the owner would know. This submission stays private and is
-                reviewed by designated staff.
+                Describe a detail that only the owner would know. Your answer stays private and is
+                reviewed by staff.
               </p>
               <form class="stack-form" @submit.prevent="submitClaim">
                 <label>
-                  <span>Private ownership evidence</span>
+                  <span>Private proof of ownership</span>
                   <textarea
                     v-model="privateSubmission"
                     rows="5"
@@ -209,7 +219,7 @@ onMounted(fetchItem)
               </form>
             </template>
             <template v-else-if="!auth.isAuthenticated">
-              <p>Sign in to submit a private claim for this item.</p>
+              <p>Sign in to make a private claim for this item.</p>
               <RouterLink
                 class="button button-primary"
                 :to="{ name: 'login', query: { next: route.fullPath } }"
@@ -219,8 +229,8 @@ onMounted(fetchItem)
             </template>
             <template v-else>
               <p class="muted">
-                This item is no longer accepting new claims. If you already hold an approved
-                claim, check your collection details.
+                This item is no longer accepting new claims. If your claim was already approved,
+                check your handover details.
               </p>
               <RouterLink class="button button-secondary" :to="{ name: 'my-claims' }">
                 View my claims
@@ -230,10 +240,10 @@ onMounted(fetchItem)
 
           <section v-else class="panel claim-panel">
             <p class="eyebrow">Did you find this?</p>
-            <h2>Post a found notice</h2>
+            <h2>Post a found report</h2>
             <p>
-              If this lost notice matches an object you found, post a found notice so the desk
-              can suggest the match and keep the handover documented.
+              If this lost report matches something you found, post a found report. The system can
+              then suggest a possible match, and staff can keep a record of the handover.
             </p>
             <RouterLink
               class="button button-primary"
@@ -244,11 +254,11 @@ onMounted(fetchItem)
           </section>
 
           <section class="panel quiet-panel">
-            <p class="eyebrow">At the desk</p>
+            <p class="eyebrow">How it works</p>
             <ul class="plain-list">
-              <li>Claims are reviewed by designated staff, not by the finder.</li>
-              <li>A match suggestion is advice; it never approves a claim.</li>
-              <li>Collection is recorded only after an in-person handover.</li>
+              <li>Staff review every claim. The finder does not decide.</li>
+              <li>A possible match is only a suggestion. It never approves a claim.</li>
+              <li>An item is marked as collected only after it is handed over in person.</li>
             </ul>
           </section>
         </aside>

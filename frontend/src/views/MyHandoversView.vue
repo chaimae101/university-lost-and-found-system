@@ -54,8 +54,8 @@ onMounted(fetchHandovers)
   <div class="account-view">
     <PageHeader
       eyebrow="My desk"
-      title="Collection appointments"
-      description="A scheduled appointment is not a completed handover. The desk records collection only after the item is physically released."
+      title="Handover appointments"
+      description="A scheduled appointment is not a completed handover. Staff mark an item as collected only after it has been handed over in person."
     />
     <AccountTabs />
 
@@ -66,7 +66,7 @@ onMounted(fetchHandovers)
           <select v-model="outcome" @change="page = 0; fetchHandovers()">
             <option value="">All appointments</option>
             <option value="SCHEDULED">Scheduled</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="CANCELLED">Canceled</option>
             <option value="COMPLETED">Completed</option>
           </select>
         </label>
@@ -95,15 +95,15 @@ onMounted(fetchHandovers)
           </div>
           <div class="ledger-row-actions">
             <button class="button button-ghost button-compact" type="button" @click="openHandover(handover.handoverId)">
-              <MapPin :size="16" aria-hidden="true" /> Collection details
+              <MapPin :size="16" aria-hidden="true" /> Handover details
             </button>
           </div>
         </article>
       </div>
       <EmptyState
         v-else
-        title="No collection appointments"
-        message="Once an approved claim is scheduled for collection, the appointment will appear here."
+        title="No handover appointments"
+        message="Once your approved claim has a scheduled handover, the appointment will show up here."
       >
         <RouterLink class="button button-secondary" :to="{ name: 'my-claims' }">Open my claims</RouterLink>
       </EmptyState>
@@ -127,15 +127,15 @@ onMounted(fetchHandovers)
             <dd>{{ formatDateTime(selected.scheduledAt) }}</dd>
           </div>
           <div>
-            <dt>Collection instructions</dt>
-            <dd>{{ selected.collectionInstructions || 'The desk will provide instructions.' }}</dd>
+            <dt>Handover instructions</dt>
+            <dd>{{ selected.collectionInstructions || 'Staff will add instructions here.' }}</dd>
           </div>
           <div v-if="selected.completedAt">
-            <dt>Collected</dt>
+            <dt>Handed over</dt>
             <dd>{{ formatDateTime(selected.completedAt) }}</dd>
           </div>
           <div v-if="selected.completionNotes">
-            <dt>Completion notes</dt>
+            <dt>Handover notes</dt>
             <dd>{{ selected.completionNotes }}</dd>
           </div>
         </dl>
@@ -150,7 +150,7 @@ onMounted(fetchHandovers)
             </div>
           </li>
         </ol>
-        <p class="view-footnote">Bring valid university identification to the property desk.</p>
+        <p class="view-footnote">Bring a valid university ID to the lost and found desk.</p>
       </aside>
     </div>
   </div>

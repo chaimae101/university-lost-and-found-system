@@ -125,7 +125,7 @@ async function createHandover(): Promise<void> {
 async function cancelHandover(): Promise<void> {
   if (!selected.value) return
   if (!cancelReason.value.trim()) {
-    detailError.value = 'Give a reason for cancelling the appointment.'
+    detailError.value = 'Give a reason for canceling the appointment.'
     return
   }
   actionLoading.value = true
@@ -137,7 +137,7 @@ async function cancelHandover(): Promise<void> {
     )
     selected.value = data
     cancelReason.value = ''
-    toasts.push('Appointment cancelled; the claim remains approved.', 'success')
+    toasts.push('Appointment canceled; the claim remains approved.', 'success')
     await fetchHandovers()
   } catch (caught) {
     detailError.value = errorMessage(caught)
@@ -164,7 +164,7 @@ async function completeHandover(): Promise<void> {
     )
     selected.value = data
     completionNotes.value = ''
-    toasts.push('Physical collection confirmed and item returned.', 'success')
+    toasts.push('Collection confirmed. The item is now marked as returned.', 'success')
     await fetchHandovers()
   } catch (caught) {
     detailError.value = errorMessage(caught)
@@ -183,12 +183,12 @@ onMounted(async () => {
     <PageHeader
       eyebrow="Admin workspace"
       title="Physical handovers"
-      description="Schedule collection for approved claims, cancel an appointment without losing the reservation, and confirm the in-person handover."
+      description="Book a collection time for an approved claim. You can cancel an appointment and keep the claim approved, or confirm that the item was collected in person."
     >
       <template #actions>
         <div class="button-row">
           <button class="button button-ghost button-compact" type="button" @click="fetchHandovers">
-            <RefreshCw :size="16" aria-hidden="true" /> Refresh
+            <RefreshCw :size="16" aria-hidden="true" /> Refresh list
           </button>
           <button class="button button-primary button-compact" type="button" @click="createOpen = !createOpen">
             <CalendarPlus :size="16" aria-hidden="true" /> Schedule collection
@@ -203,7 +203,7 @@ onMounted(async () => {
         <span>+</span>
         <div>
           <h2>Schedule a collection</h2>
-          <p>Only approved claims whose found item is reserved can be scheduled.</p>
+          <p>Only approved claims with a reserved item can be scheduled.</p>
         </div>
       </div>
       <form class="form-grid three" @submit.prevent="createHandover">
@@ -221,8 +221,8 @@ onMounted(async () => {
           <input v-model="createForm.scheduledAt" type="datetime-local" required />
         </label>
         <label>
-          <span>Instructions</span>
-          <input v-model="createForm.collectionInstructions" type="text" maxlength="1000" placeholder="Desk, entrance, ID needed…" />
+          <span>Collection instructions</span>
+          <input v-model="createForm.collectionInstructions" type="text" maxlength="1000" placeholder="Where to go, what to bring…" />
         </label>
         <div class="form-grid-footer">
           <ErrorNotice v-if="detailError" :message="detailError" />
@@ -243,7 +243,7 @@ onMounted(async () => {
           <select v-model="outcome" @change="page = 0; fetchHandovers()">
             <option value="">All handovers</option>
             <option value="SCHEDULED">Scheduled</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="CANCELLED">Canceled</option>
             <option value="COMPLETED">Completed</option>
           </select>
         </label>
@@ -275,7 +275,7 @@ onMounted(async () => {
               <td class="muted">{{ formatDateTime(handover.completedAt) }}</td>
               <td class="table-action">
                 <button class="button button-ghost button-compact" type="button" @click="openHandover(handover.handoverId)">
-                  <Eye :size="15" aria-hidden="true" /> Open
+                  <Eye :size="15" aria-hidden="true" /> View
                 </button>
               </td>
             </tr>
@@ -284,8 +284,8 @@ onMounted(async () => {
       </div>
       <EmptyState
         v-else
-        title="No handovers in this view"
-        message="Schedule an approved claim for collection or choose another outcome."
+        title="No handovers here"
+        message="Schedule a collection for an approved claim, or pick another outcome."
       />
     </template>
 
@@ -314,7 +314,7 @@ onMounted(async () => {
             </div>
             <div>
               <dt>Collection instructions</dt>
-              <dd>{{ selected.collectionInstructions || 'None recorded' }}</dd>
+              <dd>{{ selected.collectionInstructions || 'None' }}</dd>
             </div>
             <div v-if="selected.completedAt">
               <dt>Completed</dt>
@@ -347,7 +347,7 @@ onMounted(async () => {
               </label>
               <label>
                 <span>Confirmation notes</span>
-                <textarea v-model="completionNotes" rows="3" maxlength="1000" placeholder="ID checked, claimant acknowledged receipt…" required />
+                <textarea v-model="completionNotes" rows="3" maxlength="1000" placeholder="ID checked, item handed over…" required />
               </label>
               <ErrorNotice v-if="detailError" :message="detailError" />
               <button class="button button-primary" type="submit" :disabled="actionLoading">

@@ -191,8 +191,8 @@ onMounted(loadAll)
   <div class="admin-view">
     <PageHeader
       eyebrow="Admin workspace"
-      title="Locations & reference data"
-      description="Configure categories, campus locations, and storage points. Demonstration locations are marked UNVERIFIED until an administrator confirms the official campus name."
+      title="Locations and reference data"
+      description="Manage categories, campus locations, and storage locations. Demonstration locations are marked unverified until an admin confirms the official campus name."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="loadAll">
@@ -236,15 +236,15 @@ onMounted(loadAll)
 
       <section class="panel reference-section">
         <div class="chart-panel-heading">
-          <div><p class="eyebrow">Campus areas</p><h2>Locations</h2></div>
+          <div><p class="eyebrow">Campus</p><h2>Locations</h2></div>
           <MapPinned :size="22" aria-hidden="true" />
         </div>
         <form class="form-grid five reference-add-form" @submit.prevent="addLocation">
           <label><span>Code</span><input v-model="locationForm.code" type="text" placeholder="e.g. DEMO_GYM" required /></label>
           <label><span>Display name</span><input v-model="locationForm.displayName" type="text" required /></label>
           <label><span>Building</span><input v-model="locationForm.buildingName" type="text" /></label>
-          <label><span>Verification</span><select v-model="locationForm.verificationStatus"><option value="UNVERIFIED">Unverified</option><option value="PENDING">Pending</option><option value="VERIFIED">Verified</option></select></label>
-          <label><span>Note</span><input v-model="locationForm.notes" type="text" maxlength="500" /></label>
+          <label><span>Verification</span><select v-model="locationForm.verificationStatus"><option value="UNVERIFIED">Unverified</option><option value="PENDING">Needs review</option><option value="VERIFIED">Verified</option></select></label>
+          <label><span>Notes</span><input v-model="locationForm.notes" type="text" maxlength="500" /></label>
           <div class="form-grid-footer">
             <button class="button button-primary button-compact" type="submit" :disabled="saving"><Plus :size="15" aria-hidden="true" /> Add location</button>
           </div>
@@ -266,7 +266,7 @@ onMounted(loadAll)
         <form v-if="selectedLocation" class="form-grid five reference-add-form nested-form" @submit.prevent="saveLocation">
           <label><span>Code</span><input v-model="editLocation.code" type="text" required /></label>
           <label><span>Name</span><input v-model="editLocation.displayName" type="text" required /></label>
-          <label><span>Verification</span><select v-model="editLocation.verificationStatus"><option value="UNVERIFIED">Unverified</option><option value="PENDING">Pending</option><option value="VERIFIED">Verified</option></select></label>
+          <label><span>Verification</span><select v-model="editLocation.verificationStatus"><option value="UNVERIFIED">Unverified</option><option value="PENDING">Needs review</option><option value="VERIFIED">Verified</option></select></label>
           <label><span>Active</span><select v-model="editLocation.active"><option :value="true">Active</option><option :value="false">Inactive</option></select></label>
           <label><span>Notes</span><input v-model="editLocation.notes" type="text" maxlength="500" /></label>
           <div class="form-grid-footer">
@@ -284,7 +284,7 @@ onMounted(loadAll)
           <label><span>Code</span><input v-model="storageForm.code" type="text" required /></label>
           <label><span>Display name</span><input v-model="storageForm.displayName" type="text" required /></label>
           <label><span>Campus location</span><select v-model="storageForm.campusLocationId"><option value="">None</option><option v-for="location in locations" :key="location.locationId" :value="String(location.locationId)">{{ location.displayName }}</option></select></label>
-          <div class="form-grid-footer"><button class="button button-primary button-compact" type="submit" :disabled="saving"><Plus :size="15" aria-hidden="true" /> Add storage</button></div>
+          <div class="form-grid-footer"><button class="button button-primary button-compact" type="submit" :disabled="saving"><Plus :size="15" aria-hidden="true" /> Add storage location</button></div>
         </form>
         <div class="data-table-wrap">
           <table class="data-table">

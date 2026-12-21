@@ -24,11 +24,16 @@ import ReportImageManager from '../components/ReportImageManager.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, humanize } from '../lib/format'
-import { firstImage, ownerImageUrl } from '../lib/images'
-import { itemPhoto } from '../lib/photos'
+import {
+  imageOriginAfterChange,
+  ownerImageUrl,
+  uploadedImages,
+  usesDefaultImage,
+} from '../lib/images'
+import { itemPhoto, photoForKey } from '../lib/photos'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
-import type { OwnedReport, Page } from '../types/api'
+import type { OwnedReport, Page, ReportImage, ReportImageOrigin } from '../types/api'
 import heroStudents from '../assets/photos/hero-students.webp'
 
 const auth = useAuthStore()
@@ -49,15 +54,33 @@ const summary = ref({ claims: 0, handovers: 0, notifications: 0 })
 
 const firstName = computed(() => auth.displayName.split(' ')[0] || 'there')
 const nextStep = computed(() => {
-  if (summary.value.claims > 0) return 'A private claim is moving through the desk.'
-  if (summary.value.handovers > 0) return 'A collection appointment is on your desk.'
-  if (totalItems.value > 0) return 'Your notices are on the public ledger. Keep an eye on new matches.'
-  return 'Post your first lost or found notice and let the campus help.'
+  if (summary.value.claims > 0) return 'A private claim is being reviewed by staff.'
+  if (summary.value.handovers > 0) return 'You have a handover appointment scheduled.'
+  if (totalItems.value > 0) return 'Your reports are on the public board. Keep an eye out for new possible matches.'
+  return 'Post your first lost or found report and let the campus help.'
 })
 
 function reportThumb(report: OwnedReport): string {
-  const lead = firstImage(report.images)
-  return lead ? ownerImageUrl(report.reportId, lead.imageId) : itemPhoto(report)
+  const lead = uploadedImages(report.images)[0]
+  if (lead) return ownerImageUrl(report.reportId, lead.imageId)
+  return photoForKey(report.defaultImageKey) ?? itemPhoto(report)
+}
+
+function updateReportImages(
+  report: OwnedReport,
+  images: ReportImage[],
+  origin?: ReportImageOrigin,
+): void {
+  report.images = images
+  report.imageOrigin =
+    origin ?? imageOriginAfterChange(images, report.defaultImageKey)
+}
+
+function selectedImagesUpdated(images: ReportImage[], origin: ReportImageOrigin): void {
+  if (!selected.value) return
+  updateReportImages(selected.value, images, origin)
+  const row = reports.value.find((report) => report.reportId === selected.value?.reportId)
+  if (row) updateReportImages(row, images, origin)
 }
 
 async function fetchSummary(): Promise<void> {
@@ -135,10 +158,10 @@ async function openFromQuery(): Promise<void> {
 }
 
 async function withdraw(report: OwnedReport): Promise<void> {
-  if (!window.confirm(`Withdraw “${report.title}” from the public ledger?`)) return
+  if (!window.confirm(`Withdraw “${report.title}” from the public board?`)) return
   try {
     await api.delete(`/api/v1/reports/${report.reportId}`)
-    toasts.push('Notice withdrawn.', 'success')
+    toasts.push('Report withdrawn.', 'success')
     closeSelected()
     await fetchReports()
   } catch (caught) {
@@ -147,11 +170,11 @@ async function withdraw(report: OwnedReport): Promise<void> {
 }
 
 async function markRecovered(report: OwnedReport): Promise<void> {
-  const reason = window.prompt('Why is this lost item marked recovered?', 'The owner recovered the item.')
+  const reason = window.prompt('Why is this lost item marked as recovered?', 'The owner got the item back.')
   if (reason === null) return
   try {
     await api.post(`/api/v1/reports/${report.reportId}/recovery`, { reason })
-    toasts.push('Lost item marked recovered.', 'success')
+    toasts.push('Lost item marked as recovered.', 'success')
     closeSelected()
     await fetchReports()
   } catch (caught) {
@@ -182,11 +205,11 @@ watch(
   <div class="account-view">
     <section class="desk-hero">
       <div class="desk-hero-copy">
-        <p class="eyebrow">Your desk</p>
+        <p class="eyebrow">My desk</p>
         <h1>Welcome back,<br />{{ firstName }}.</h1>
         <p>
-          Everything you have posted, claimed, matched, and collected lives here. Pick up where
-          you left off — or start a new notice for the campus.
+          Everything you have posted, claimed, matched, and picked up is here. Pick up where you
+          left off, or start a new report for the campus.
         </p>
         <div class="button-row">
           <RouterLink class="button button-primary" :to="{ name: 'report-create', query: { kind: 'LOST' } }">
@@ -206,7 +229,7 @@ watch(
       <RouterLink class="desk-stat-card" :to="{ name: 'my-reports' }">
         <span>
           <span class="desk-stat-value"><CountUp :value="totalItems" /></span>
-          <span class="desk-stat-label">My notices</span>
+          <span class="desk-stat-label">My reports</span>
           <span class="desk-stat-detail">Lost and found reports</span>
         </span>
         <FilePlus2 :size="18" aria-hidden="true" />
@@ -215,14 +238,14 @@ watch(
         <span>
           <span class="desk-stat-value"><CountUp :value="summary.claims" /></span>
           <span class="desk-stat-label">Private claims</span>
-          <span class="desk-stat-detail">Ownership reviews in motion</span>
+          <span class="desk-stat-detail">Ownership reviews in progress</span>
         </span>
         <Handshake :size="18" aria-hidden="true" />
       </RouterLink>
       <RouterLink class="desk-stat-card" :to="{ name: 'my-handovers' }">
         <span>
           <span class="desk-stat-value"><CountUp :value="summary.handovers" /></span>
-          <span class="desk-stat-label">Collections</span>
+          <span class="desk-stat-label">Handovers</span>
           <span class="desk-stat-detail">Scheduled and completed</span>
         </span>
         <PackageCheck :size="18" aria-hidden="true" />
@@ -231,7 +254,7 @@ watch(
         <span>
           <span class="desk-stat-value"><CountUp :value="summary.notifications" /></span>
           <span class="desk-stat-label">Unread updates</span>
-          <span class="desk-stat-detail">From the desk and the campus</span>
+          <span class="desk-stat-detail">From staff and the campus</span>
         </span>
         <Bell :size="18" aria-hidden="true" />
       </RouterLink>
@@ -239,8 +262,8 @@ watch(
 
     <p class="desk-tip">
       <Bell :size="16" aria-hidden="true" />
-      <span><strong>Next up:</strong> {{ nextStep }}</span>
-      <RouterLink class="text-link" :to="{ name: 'notifications' }">Open notifications <ArrowRight :size="13" aria-hidden="true" /></RouterLink>
+      <span><strong>What's next:</strong> {{ nextStep }}</span>
+      <RouterLink class="text-link" :to="{ name: 'notifications' }">View notifications <ArrowRight :size="13" aria-hidden="true" /></RouterLink>
     </p>
 
     <AccountTabs />
@@ -281,13 +304,14 @@ watch(
         <article v-for="report in reports" :key="report.reportId" class="ledger-row">
           <div class="ledger-row-thumb">
             <img :src="reportThumb(report)" alt="" aria-hidden="true" loading="lazy" />
+            <span v-if="usesDefaultImage(report)" class="thumb-default-tag">Illustration</span>
           </div>
           <div class="ledger-row-main">
             <div class="ledger-row-topline">
               <span class="kind-stamp" :class="`kind-${report.reportKind.toLowerCase()}`">
                 {{ report.reportKind === 'LOST' ? 'Lost' : 'Found' }}
               </span>
-              <span class="ledger-ref">Notice no. {{ report.reportId }}</span>
+              <span class="ledger-ref">Report no. {{ report.reportId }}</span>
               <StatusBadge :status="report.publicationStatus" />
               <StatusBadge
                 v-if="report.reportKind === 'LOST' && report.recoveryStatus"
@@ -330,7 +354,7 @@ watch(
               type="button"
               @click="markRecovered(report)"
             >
-              <Undo2 :size="16" aria-hidden="true" /> Recovered
+              <Undo2 :size="16" aria-hidden="true" /> Mark recovered
             </button>
             <button
               v-if="!['WITHDRAWN', 'ARCHIVED', 'EXPIRED'].includes(report.publicationStatus)"
@@ -345,11 +369,11 @@ watch(
       </div>
       <EmptyState
         v-else
-        title="Your desk drawer is empty"
-        message="Post a lost or found notice and it will appear here with its review status."
+        title="You have no reports yet"
+        message="Post a lost or found report and it will show up here with its review status."
       >
         <RouterLink class="button button-primary" :to="{ name: 'report-create' }">
-          Post the first notice
+          Post your first report
         </RouterLink>
       </EmptyState>
     </template>
@@ -365,7 +389,7 @@ watch(
       <aside class="detail-drawer" aria-label="Report details">
         <div class="drawer-heading">
           <div>
-            <p class="eyebrow">Notice no. {{ selected.reportId }}</p>
+            <p class="eyebrow">Report no. {{ selected.reportId }}</p>
             <h2>{{ selected.title }}</h2>
           </div>
           <button class="icon-button" type="button" aria-label="Close details" @click="closeSelected">
@@ -390,7 +414,11 @@ watch(
             :report-id="selected.reportId"
             :images="selected.images"
             :editable="['SUBMITTED', 'IN_REVIEW', 'PUBLISHED'].includes(selected.publicationStatus)"
-            @updated="selected.images = $event"
+            :title="selected.title"
+            :category-code="selected.categoryCode"
+            :default-image-key="selected.defaultImageKey"
+            :image-origin="selected.imageOrigin"
+            @updated="selectedImagesUpdated"
           />
           <dl class="detail-list">
             <div>
@@ -398,7 +426,7 @@ watch(
               <dd>{{ humanize(selected.reportKind) }}</dd>
             </div>
             <div>
-              <dt>Occurred</dt>
+              <dt>Date &amp; time</dt>
               <dd>{{ formatDate(selected.occurredAt) }}</dd>
             </div>
             <div>
@@ -414,7 +442,7 @@ watch(
               <dd>{{ selected.privateIdentifiers || 'None recorded' }}</dd>
             </div>
             <div v-if="selected.foundItemStatus">
-              <dt>Found-item state</dt>
+              <dt>Found item status</dt>
               <dd>{{ humanize(selected.foundItemStatus) }}</dd>
             </div>
             <div v-if="selected.storageArrangementCode">
@@ -422,8 +450,8 @@ watch(
               <dd>{{ humanize(selected.storageArrangementCode) }}</dd>
             </div>
             <div v-if="selected.reportKind === 'FOUND'">
-              <dt>Special safekeeping</dt>
-              <dd>{{ selected.valuable ? 'Potentially valuable — confirm procedure with staff' : 'Not flagged' }}</dd>
+              <dt>Special care</dt>
+              <dd>{{ selected.valuable ? 'May be valuable — check the procedure with staff' : 'No special care noted' }}</dd>
             </div>
           </dl>
           <div class="button-row">
@@ -432,7 +460,7 @@ watch(
               class="button button-secondary"
               :to="{ name: 'item-detail', params: { id: selected.reportId } }"
             >
-              Open public notice
+              View public report
             </RouterLink>
             <button
               v-if="selected.reportKind === 'LOST' && selected.recoveryStatus === 'OPEN'"
@@ -448,7 +476,7 @@ watch(
               type="button"
               @click="withdraw(selected)"
             >
-              Withdraw notice
+              Withdraw report
             </button>
           </div>
         </template>
@@ -457,7 +485,7 @@ watch(
 
     <p class="view-footnote">
       <WalletCards :size="15" aria-hidden="true" />
-      Private identifiers are shown only in this owner view and to authorised reviewers.
+      Private identifiers are only shown here, to you and to authorized reviewers.
     </p>
   </div>
 </template>

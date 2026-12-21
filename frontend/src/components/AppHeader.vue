@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
         </span>
       </RouterLink>
 
-      <nav class="desktop-nav" aria-label="Primary">
+      <nav class="desktop-nav" aria-label="Main navigation">
         <RouterLink :to="{ name: 'home' }">
           <Search :size="15" aria-hidden="true" />
           Browse
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <RouterLink class="text-link" :to="{ name: 'login' }">Sign in</RouterLink>
           <RouterLink class="button button-primary button-compact" :to="{ name: 'register' }">
-            Join the desk
+            Create an account
           </RouterLink>
         </template>
         <button
@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-expanded="mobileOpen"
           aria-controls="mobile-navigation"
-          aria-label="Toggle navigation"
+          aria-label="Open or close menu"
           @click="mobileOpen = !mobileOpen"
         >
           <X v-if="mobileOpen" :size="21" aria-hidden="true" />
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
     </div>
 
     <Transition name="mobile-menu">
-      <nav v-if="mobileOpen" id="mobile-navigation" class="mobile-nav" aria-label="Mobile">
+      <nav v-if="mobileOpen" id="mobile-navigation" class="mobile-nav" aria-label="Mobile navigation">
         <RouterLink :to="{ name: 'home' }" @click="closeMenu">Browse items</RouterLink>
         <a href="/#how-it-works" @click="closeMenu">How it works</a>
         <RouterLink v-if="signedIn" :to="{ name: 'my-reports' }" @click="closeMenu">My desk</RouterLink>
@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
           Notifications <span v-if="unread" class="chip chip-amber">{{ unread }}</span>
         </RouterLink>
         <RouterLink v-if="canManage" :to="{ name: 'admin-moderation' }" @click="closeMenu">
-          {{ isAdmin ? 'Admin workspace' : 'Staff workspace' }}
+          {{ isAdmin ? 'Admin dashboard' : 'Staff dashboard' }}
         </RouterLink>
         <RouterLink v-if="signedIn" :to="{ name: 'report-create' }" @click="closeMenu">
           <Sparkles :size="15" aria-hidden="true" /> Report an item

@@ -104,7 +104,7 @@ async function decide(): Promise<void> {
     ['ADDITIONAL_INFO_REQUESTED', 'APPROVED', 'REJECTED'].includes(decisionStatus.value) &&
     !decisionReason.value.trim()
   ) {
-    detailError.value = 'This decision requires a reason.'
+    detailError.value = 'Add a reason for this decision.'
     return
   }
   actionLoading.value = true
@@ -161,11 +161,11 @@ watch(
     <PageHeader
       eyebrow="Admin workspace"
       title="Claim review"
-      description="Verify private ownership evidence, request more information, and record a reasoned decision. Approval reserves the item but does not complete collection."
+      description="Check the private evidence, ask for more information if needed, and record your decision with a reason. Approving a claim reserves the item but does not hand it over."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="fetchClaims">
-          <RefreshCw :size="16" aria-hidden="true" /> Refresh queue
+          <RefreshCw :size="16" aria-hidden="true" /> Refresh list
         </button>
       </template>
     </PageHeader>
@@ -177,12 +177,12 @@ watch(
           <span>Status</span>
           <select v-model="status" @change="page = 0; fetchClaims()">
             <option value="">All claims</option>
-            <option value="PENDING">Pending</option>
+            <option value="PENDING">Needs review</option>
             <option value="UNDER_REVIEW">Under review</option>
-            <option value="ADDITIONAL_INFO_REQUESTED">Information requested</option>
+            <option value="ADDITIONAL_INFO_REQUESTED">More information required</option>
             <option value="APPROVED">Approved</option>
             <option value="REJECTED">Rejected</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="CANCELLED">Canceled</option>
           </select>
         </label>
       </div>
@@ -222,8 +222,8 @@ watch(
       </div>
       <EmptyState
         v-else
-        title="No claims in this queue"
-        message="Choose another status or refresh the review queue."
+        title="No claims here"
+        message="Try another status, or refresh the list."
       />
     </template>
 
@@ -247,7 +247,7 @@ watch(
               <dd>{{ selected.claimantDisplayName }} · account #{{ selected.claimantId }}</dd>
             </div>
             <div>
-              <dt>Private submission</dt>
+              <dt>Claimant's private details</dt>
               <dd>{{ selected.privateSubmission }}</dd>
             </div>
             <div>
@@ -292,7 +292,7 @@ watch(
             <h3 class="drawer-subheading">Record a decision</h3>
             <form class="stack-form" @submit.prevent="decide">
               <label>
-                <span>Next status</span>
+                <span>New status</span>
                 <select v-model="decisionStatus">
                   <option value="UNDER_REVIEW">Under review</option>
                   <option value="ADDITIONAL_INFO_REQUESTED">Request more information</option>
@@ -302,13 +302,13 @@ watch(
               </label>
               <label>
                 <span>Decision reason</span>
-                <textarea v-model="decisionReason" rows="3" maxlength="1000" placeholder="Required for approval, rejection, and information requests." />
+                <textarea v-model="decisionReason" rows="3" maxlength="1000" placeholder="Required when you approve, reject, or ask for more information." />
               </label>
               <ErrorNotice v-if="detailError" :message="detailError" />
               <div class="button-row">
                 <button class="button button-primary" type="submit" :disabled="actionLoading">
                   <Check :size="16" aria-hidden="true" />
-                  {{ actionLoading ? 'Saving decision…' : 'Apply decision' }}
+                  {{ actionLoading ? 'Saving decision…' : 'Save decision' }}
                 </button>
                 <button class="button button-secondary" type="button" @click="closeSelected">
                   <X :size="16" aria-hidden="true" /> Close

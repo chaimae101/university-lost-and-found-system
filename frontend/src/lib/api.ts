@@ -34,8 +34,8 @@ api.interceptors.response.use(
           payload?.code ?? 'REQUEST_FAILED',
           payload?.message ??
             (status === 0
-              ? 'The server could not be reached. Check that the API is running.'
-              : 'The request could not be completed.'),
+              ? "We can't reach the server. Check your connection and try again."
+              : 'Something went wrong. Please try again.'),
         ),
       )
     }

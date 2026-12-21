@@ -119,7 +119,7 @@ onBeforeUnmount(() => {
     <PageHeader
       eyebrow="My desk"
       title="Notifications"
-      description="Updates about claims, moderation, collection appointments, and confirmed matches."
+      description="Updates about claims, report reviews, handover appointments, and possible matches."
     >
       <template #actions>
         <div class="button-row">
@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
             </div>
             <p>{{ notification.body }}</p>
             <div class="notification-actions">
-              <RouterLink class="card-link" :to="targetLink(notification)">Open related record →</RouterLink>
+              <RouterLink class="card-link" :to="targetLink(notification)">View details →</RouterLink>
               <button v-if="!notification.readAt" class="text-button" type="button" @click="markRead(notification)">
                 Mark read
               </button>
@@ -170,8 +170,8 @@ onBeforeUnmount(() => {
       </div>
       <EmptyState
         v-else
-        title="The inbox is clear"
-        message="Claim decisions, collection updates, moderation outcomes, and confirmed matches will arrive here."
+        title="You're all caught up"
+        message="Updates about claim decisions, handovers, report reviews, and possible matches will show up here."
       />
     </template>
 

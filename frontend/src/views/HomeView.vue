@@ -24,6 +24,7 @@ import CountUp from '../components/CountUp.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
 import { formatDate } from '../lib/format'
+import { publicImageUrl, uploadedImages } from '../lib/images'
 import { categoryPhoto, itemPhoto } from '../lib/photos'
 import { useReferenceStore } from '../stores/reference'
 import type { Page, PublicItem } from '../types/api'
@@ -65,6 +66,21 @@ function buildParams(): Record<string, string | number> {
   if (filters.categoryId) params.categoryId = filters.categoryId
   if (filters.locationId) params.locationId = filters.locationId
   return params
+}
+
+function leadPhoto(item: PublicItem) {
+  return uploadedImages(item.images)[0]
+}
+
+function returnedPhotoUrl(item: PublicItem): string | null {
+  const lead = leadPhoto(item)
+  if (lead) return publicImageUrl(item.reportId, lead.imageId)
+  if (item.imageOrigin === 'NONE') return null
+  return itemPhoto(item)
+}
+
+function returnedHasUpload(item: PublicItem): boolean {
+  return Boolean(leadPhoto(item))
 }
 
 async function fetchItems(): Promise<void> {
@@ -168,27 +184,27 @@ onMounted(async () => {
   <div class="home-view">
     <section class="home-hero">
       <div v-reveal class="hero-copy">
-        <p class="hero-badge"><Sparkles :size="14" aria-hidden="true" /> Campus lost &amp; found, with a human desk</p>
+        <p class="hero-badge"><Sparkles :size="14" aria-hidden="true" /> Campus lost &amp; found, all in one place</p>
         <h1 class="hero-title">
           Lost it?<br />
-          <span class="hero-em">Let's bring it</span><br />
-          home<span class="hero-dot">.</span>
+          <span class="hero-em">Let's get it</span><br />
+          back<span class="hero-dot">.</span>
         </h1>
         <p class="hero-lede">
-          One friendly place to post what you lost, celebrate what you found, and get both back
-          to the right person — privately, safely, and with the desk keeping track.
+          One place to report what you lost, post what you found, and get it back to the right
+          person. It's private, safe, and staff keep track of every step.
         </p>
         <form class="hero-search" role="search" @submit.prevent="applyFilters">
           <Search :size="20" aria-hidden="true" />
-          <label class="sr-only" for="home-search">Search the lost and found desk</label>
+          <label class="sr-only" for="home-search">Search lost and found reports</label>
           <input
             id="home-search"
             v-model="filters.keyword"
             type="search"
-            placeholder="Search a wallet, keys, headphones, place…"
+            placeholder="Try a wallet, keys, headphones, or a place…"
             autocomplete="off"
           />
-          <button class="button button-primary" type="submit">Search the desk</button>
+          <button class="button button-primary" type="submit">Search reports</button>
         </form>
         <div class="hero-actions">
           <RouterLink class="button button-secondary" :to="{ name: 'report-create', query: { kind: 'LOST' } }">
@@ -200,12 +216,12 @@ onMounted(async () => {
         </div>
         <div class="hero-trust">
           <span><ShieldCheck :size="14" aria-hidden="true" /> Private claims</span>
-          <span><Sparkles :size="14" aria-hidden="true" /> Explainable matches</span>
-          <span><Handshake :size="14" aria-hidden="true" /> Documented handovers</span>
+          <span><Sparkles :size="14" aria-hidden="true" /> Possible matches with reasons</span>
+          <span><Handshake :size="14" aria-hidden="true" /> Recorded handovers</span>
         </div>
       </div>
 
-      <div v-reveal="120" class="hero-collage" aria-label="University life and lost belongings">
+      <div v-reveal="120" class="hero-collage" aria-label="University life and lost items">
         <div class="hero-photo hero-photo-main">
           <img :src="heroStudents" alt="University students laughing together around a table" />
         </div>
@@ -217,12 +233,12 @@ onMounted(async () => {
         </div>
         <span class="hero-sticker hero-sticker-found">FOUND<br />IT!</span>
         <span class="hero-sticker hero-sticker-reunited">
-          <small>one desk</small>
+          <small>back together</small>
           REUNITED
         </span>
         <span class="hero-note">
           <UsersRound :size="18" aria-hidden="true" />
-          A campus that looks out for each other — one notice at a time.
+          A campus that looks out for each other, one report at a time.
         </span>
         <svg class="hero-doodle" viewBox="0 0 90 60" fill="none" aria-hidden="true">
           <path d="M4 38C21 6 49 2 63 24c12 19-5 33-17 25-10-7 4-23 22-21 8 1 14 4 18 8" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
@@ -233,12 +249,12 @@ onMounted(async () => {
 
     <div class="ticker-band" aria-hidden="true">
       <div class="ticker-track">
-        <span>Lost keys · found headphones · reunited backpack · one good desk</span>
-        <span>Report it · match it · claim it · collect it</span>
-        <span>Private by design · kind by default · campus-wide</span>
-        <span>Lost keys · found headphones · reunited backpack · one good desk</span>
-        <span>Report it · match it · claim it · collect it</span>
-        <span>Private by design · kind by default · campus-wide</span>
+        <span>Lost keys · found headphones · returned backpack · one helpful place</span>
+        <span>Report it · find a match · claim it · pick it up</span>
+        <span>Private details stay private · open to the whole campus</span>
+        <span>Lost keys · found headphones · returned backpack · one helpful place</span>
+        <span>Report it · find a match · claim it · pick it up</span>
+        <span>Private details stay private · open to the whole campus</span>
       </div>
     </div>
 
@@ -247,11 +263,11 @@ onMounted(async () => {
         <div class="section-heading-row">
           <div>
             <p class="eyebrow">The short version</p>
-            <h2>Three little steps<br />to a big relief.</h2>
+            <h2>Three simple steps<br />to get it back.</h2>
           </div>
           <p class="section-intro">
-            The Found Desk keeps the public facts public and the private proof private. You bring
-            the details; the desk helps the right object find its way home.
+            The Found Desk keeps public details public and private proof private. You share what
+            you know, and we help the item get back to its owner.
           </p>
         </div>
         <div class="process-grid">
@@ -259,13 +275,13 @@ onMounted(async () => {
             <span class="process-number">01</span>
             <FilePlus2 class="process-icon" :size="28" aria-hidden="true" />
             <div>
-              <h3>Post the public facts.</h3>
+              <h3>Share the public details.</h3>
               <p>
-                Tell the campus what was lost or found, where, and when. Add a photo if you have
-                one. Private identifiers stay behind the desk.
+                Say what was lost or found, where, and when. Add a photo if you have one. Private
+                details like ID numbers are never shown publicly.
               </p>
               <RouterLink class="card-link" :to="{ name: 'report-create' }">
-                Start a notice <ArrowRight :size="14" aria-hidden="true" />
+                Start a report <ArrowRight :size="14" aria-hidden="true" />
               </RouterLink>
             </div>
           </article>
@@ -273,10 +289,10 @@ onMounted(async () => {
             <span class="process-number">02</span>
             <Sparkles class="process-icon" :size="28" aria-hidden="true" />
             <div>
-              <h3>Let the desk spot the match.</h3>
+              <h3>We suggest a possible match.</h3>
               <p>
-                Category, wording, time, and place are scored into an explainable suggestion. A
-                match is a helpful nudge, never an automatic claim.
+                We compare category, wording, time, and place to suggest a possible match. A
+                suggestion is only a hint. It never approves a claim on its own.
               </p>
               <RouterLink class="card-link" :to="{ name: 'my-matches' }">
                 See how matching works <ArrowRight :size="14" aria-hidden="true" />
@@ -287,10 +303,10 @@ onMounted(async () => {
             <span class="process-number">03</span>
             <Handshake class="process-icon" :size="28" aria-hidden="true" />
             <div>
-              <h3>Verify, meet, and reunite.</h3>
+              <h3>Verify ownership and pick up.</h3>
               <p>
-                Submit a private claim, let designated staff review ownership, then collect in
-                person. The handover is recorded only when it really happens.
+                Send a private claim and let staff review your proof of ownership. Then pick up
+                the item in person. A handover is recorded only after it actually happens.
               </p>
               <RouterLink class="card-link" :to="{ name: 'my-claims' }">
                 Track a claim <ArrowRight :size="14" aria-hidden="true" />
@@ -305,10 +321,10 @@ onMounted(async () => {
       <div class="browse-shell">
         <div class="section-heading-row">
           <div>
-            <p class="eyebrow">The public ledger</p>
-            <h2 id="browse-heading">Fresh on the desk.</h2>
+            <p class="eyebrow">Public reports</p>
+            <h2 id="browse-heading">Recently reported.</h2>
           </div>
-          <div class="kind-switch" role="group" aria-label="Filter by notice type">
+          <div class="kind-switch" role="group" aria-label="Filter by report type">
             <button type="button" :class="{ active: !filters.kind }" :aria-pressed="!filters.kind" @click="filters.kind = ''; applyFilters()">
               All
             </button>
@@ -323,7 +339,7 @@ onMounted(async () => {
 
         <div class="category-chips" aria-label="Filter by category">
           <button class="category-chip" :class="{ active: !filters.categoryId }" type="button" @click="filters.categoryId = ''; applyFilters()">
-            Everything
+            All categories
           </button>
           <button
             v-for="category in reference.categories"
@@ -340,7 +356,7 @@ onMounted(async () => {
         <div class="filter-bar">
           <div class="filter-selects">
             <label>
-              <span>Place on campus</span>
+              <span>Campus location</span>
               <select v-model="filters.locationId" @change="applyFilters">
                 <option value="">Anywhere on campus</option>
                 <option v-for="location in reference.locations" :key="location.locationId" :value="String(location.locationId)">
@@ -349,7 +365,7 @@ onMounted(async () => {
               </select>
             </label>
             <label>
-              <span>Words to look for</span>
+              <span>Keywords</span>
               <span class="input-with-icon">
                 <Search :size="14" aria-hidden="true" />
                 <input v-model="filters.keyword" type="search" placeholder="e.g. blue, keys, library" @keyup.enter="applyFilters" />
@@ -357,7 +373,7 @@ onMounted(async () => {
             </label>
           </div>
           <div class="filter-actions">
-            <span class="results-count">{{ totalItems }} {{ totalItems === 1 ? 'notice' : 'notices' }}</span>
+            <span class="results-count">{{ totalItems }} {{ totalItems === 1 ? 'report' : 'reports' }}</span>
             <button class="button button-ghost button-compact filter-toggle" type="button" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
               <SlidersHorizontal :size="15" aria-hidden="true" /> Filters
             </button>
@@ -370,7 +386,7 @@ onMounted(async () => {
 
         <div v-if="filtersOpen" class="filter-drawer">
           <p class="muted">
-            Showing {{ filters.kind ? filters.kind.toLowerCase() : 'all types' }}
+            Showing {{ filters.kind ? filters.kind.toLowerCase() : 'all report types' }}
             <template v-if="filters.keyword"> · “{{ filters.keyword }}”</template>
             <template v-if="filters.categoryId"> · {{ reference.categoryName(Number(filters.categoryId)) }}</template>
             <template v-if="filters.locationId"> · {{ reference.locationName(Number(filters.locationId)) }}</template>
@@ -391,8 +407,8 @@ onMounted(async () => {
           </div>
           <EmptyState
             v-else
-            title="No notices match this search"
-            message="Try a broader word, another category, or clear the filters to see the whole ledger."
+            title="No reports match this search"
+            message="Try a broader keyword, another category, or clear the filters to see all reports."
           >
             <button class="button button-secondary" type="button" @click="clearFilters">Clear the filters</button>
           </EmptyState>
@@ -402,36 +418,36 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section v-reveal class="stats-band" aria-label="Live desk statistics">
+    <section v-reveal class="stats-band" aria-label="Live report statistics">
       <div class="stats-inner">
         <div class="stats-copy">
-          <p class="eyebrow">The desk, right now</p>
+          <p class="eyebrow">Right now</p>
           <h2>Small numbers.<br />Real relief.</h2>
           <p>
-            Every number below is read live from the public ledger. Behind each one is a person
-            hoping their day gets a little lighter.
+            Every number below comes straight from public reports. Behind each one is a student
+            hoping to get their item back.
           </p>
         </div>
         <div class="stats-grid">
           <div class="stat-item">
             <span class="stat-value"><CountUp :value="stats.total" /></span>
-            <span class="stat-label">Live notices</span>
-            <span class="stat-detail">On the public ledger today</span>
+            <span class="stat-label">Public reports</span>
+            <span class="stat-detail">On the public list right now</span>
           </div>
           <div class="stat-item">
             <span class="stat-value"><CountUp :value="stats.lost" /></span>
-            <span class="stat-label">Lost notices</span>
-            <span class="stat-detail">Objects waiting to be spotted</span>
+            <span class="stat-label">Lost reports</span>
+            <span class="stat-detail">Items someone is looking for</span>
           </div>
           <div class="stat-item">
             <span class="stat-value"><CountUp :value="stats.found" /></span>
-            <span class="stat-label">Found notices</span>
-            <span class="stat-detail">Good news looking for an owner</span>
+            <span class="stat-label">Found reports</span>
+            <span class="stat-detail">Items waiting for their owner</span>
           </div>
           <div class="stat-item">
             <span class="stat-value"><CountUp :value="reference.categories.length" /></span>
             <span class="stat-label">Categories</span>
-            <span class="stat-detail">From bags to bikes and beyond</span>
+            <span class="stat-detail">From bags to bikes and more</span>
           </div>
         </div>
       </div>
@@ -441,12 +457,12 @@ onMounted(async () => {
       <div class="section-shell">
         <div class="section-heading-row">
           <div>
-            <p class="eyebrow">Start with what went missing</p>
-            <h2>What does the campus<br />leave behind?</h2>
+            <p class="eyebrow">Browse by category</p>
+            <h2>What gets left behind<br />on campus?</h2>
           </div>
           <p class="section-intro">
-            Pick a category to jump straight into the notices. These are the categories the desk
-            uses to organise reports and power better matches.
+            Pick a category to see matching reports right away. We use these categories to
+            organize reports and suggest possible matches.
           </p>
         </div>
         <div class="category-grid">
@@ -460,7 +476,7 @@ onMounted(async () => {
             <img :src="categoryPhoto(category.code)" alt="" aria-hidden="true" loading="lazy" decoding="async" />
             <span>
               <strong>{{ category.displayName }}</strong>
-              <small>Browse category <ArrowUpRight :size="12" aria-hidden="true" /></small>
+              <small>View category <ArrowUpRight :size="12" aria-hidden="true" /></small>
             </span>
           </button>
         </div>
@@ -470,36 +486,36 @@ onMounted(async () => {
     <section id="private-by-design" v-reveal class="safety-section">
       <div class="safety-grid">
         <div class="safety-photo">
-          <img :src="storageArchive" alt="Shelves of carefully stored and tagged items" loading="lazy" decoding="async" />
+          <img :src="storageArchive" alt="Shelves of stored items with labels" loading="lazy" decoding="async" />
         </div>
         <div class="safety-copy">
-          <p class="eyebrow">Private by design</p>
-          <h2>Public facts. Private proof.</h2>
+          <p class="eyebrow">Privacy first</p>
+          <h2>Public details. Private proof.</h2>
           <p>
-            A lost-and-found desk only works when people trust it. The Found Desk keeps public
-            notices separate from the details that prove ownership — so browsing is open, but
-            evidence is not.
+            Lost and found only works when people trust it. The Found Desk keeps public reports
+            separate from the details that prove ownership. Anyone can browse, but your proof
+            stays private.
           </p>
           <div class="safety-points">
             <div class="safety-point">
               <ShieldCheck :size="18" aria-hidden="true" />
               <div>
-                <strong>Ownership evidence stays private</strong>
-                <span>Claim answers and files are visible only to the claimant and authorised staff.</span>
+                <strong>Your proof stays private</strong>
+                <span>Only you and staff can see your claim answers and files.</span>
               </div>
             </div>
             <div class="safety-point">
               <Sparkles :size="18" aria-hidden="true" />
               <div>
-                <strong>Matches explain themselves</strong>
-                <span>Every suggestion shows the public factors behind it. A match never approves a claim.</span>
+                <strong>Possible matches show their reasons</strong>
+                <span>Each possible match shows which public details it is based on. A match never approves a claim.</span>
               </div>
             </div>
             <div class="safety-point">
               <Handshake :size="18" aria-hidden="true" />
               <div>
-                <strong>Handovers are recorded, not assumed</strong>
-                <span>An item is marked returned only after a staff-confirmed, in-person collection.</span>
+                <strong>Handovers are recorded in person</strong>
+                <span>An item is marked as returned only after staff confirm the pickup in person.</span>
               </div>
             </div>
           </div>
@@ -511,23 +527,35 @@ onMounted(async () => {
       <div class="section-shell">
         <div class="section-heading-row">
           <div>
-            <p class="eyebrow">Good news travels</p>
-            <h2>Recently reunited.</h2>
+            <p class="eyebrow">Good news</p>
+            <h2>Recently returned.</h2>
           </div>
           <p class="section-intro">
-            Real notices from the public ledger whose found-item state is now returned. A little
-            proof that the desk is doing its job.
+            Real found item reports that are now marked as returned. A small reminder that the
+            process works.
           </p>
         </div>
         <div class="reunion-grid">
           <article v-for="item in returnedItems" :key="item.reportId" class="reunion-card">
-            <img :src="itemPhoto(item)" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+            <div class="reunion-card-media">
+              <img
+                v-if="returnedPhotoUrl(item)"
+                :src="returnedPhotoUrl(item)!"
+                :alt="returnedHasUpload(item) ? item.title : ''"
+                :aria-hidden="!returnedHasUpload(item)"
+                loading="lazy"
+                decoding="async"
+              />
+              <span v-if="returnedPhotoUrl(item) && !returnedHasUpload(item)" class="default-photo-chip">
+                Illustration
+              </span>
+            </div>
             <div class="reunion-card-body">
               <StatusBadge :status="item.foundItemStatus ?? 'RETURNED'" subtle />
               <h3>{{ item.title }}</h3>
               <p><CalendarDays :size="13" aria-hidden="true" /> {{ formatDate(item.occurredAt) }} · {{ item.eventLocationDescription }}</p>
               <RouterLink class="card-link" :to="{ name: 'item-detail', params: { id: item.reportId } }">
-                Read the notice <ArrowRight :size="14" aria-hidden="true" />
+                View the report <ArrowRight :size="14" aria-hidden="true" />
               </RouterLink>
             </div>
           </article>
@@ -541,20 +569,20 @@ onMounted(async () => {
           <p class="eyebrow">Be someone's good news</p>
           <h2>Found something?<br />Make someone's day.</h2>
           <p>
-            A found notice takes a minute to post and can save someone a week of worry. The desk
-            will keep the private details private and help arrange a safe return.
+            A found item report takes a minute to post and can save someone days of worry. We
+            keep your private details private and help arrange a safe handover.
           </p>
           <div class="button-row">
             <RouterLink class="button button-primary" :to="{ name: 'report-create', query: { kind: 'FOUND' } }">
               <FilePlus2 :size="16" aria-hidden="true" /> Report a found item
             </RouterLink>
             <RouterLink class="button button-secondary" :to="{ name: 'register' }">
-              Join the desk <ArrowRight :size="16" aria-hidden="true" />
+              Create an account <ArrowRight :size="16" aria-hidden="true" />
             </RouterLink>
           </div>
         </div>
         <div class="cta-photo">
-          <img :src="studentsOutside" alt="University students enjoying time together outside" loading="lazy" decoding="async" />
+          <img :src="studentsOutside" alt="University students spending time together outside" loading="lazy" decoding="async" />
         </div>
       </div>
     </section>

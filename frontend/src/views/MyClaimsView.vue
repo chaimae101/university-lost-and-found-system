@@ -91,11 +91,11 @@ async function openFromQuery(): Promise<void> {
 
 async function cancelClaim(): Promise<void> {
   if (!selected.value) return
-  if (!window.confirm('Cancel this claim? This cannot be undone.')) return
+  if (!window.confirm('Cancel this claim? You cannot undo this.')) return
   try {
     const { data } = await api.post<ClaimDetails>(`/api/v1/claims/${selected.value.claimId}/cancel`)
     selected.value = data
-    toasts.push('Claim cancelled.', 'success')
+    toasts.push('Claim canceled.', 'success')
     await fetchClaims()
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -106,7 +106,7 @@ async function respond(): Promise<void> {
   if (!selected.value) return
   responseError.value = ''
   if (responseText.value.trim().length < 10) {
-    responseError.value = 'Write at least 10 characters.'
+    responseError.value = 'Please write at least 10 characters.'
     return
   }
   responseLoading.value = true
@@ -117,7 +117,7 @@ async function respond(): Promise<void> {
     )
     selected.value = data
     responseText.value = ''
-    toasts.push('Information sent to the review desk.', 'success')
+    toasts.push('Your information was sent to the review team.', 'success')
     await fetchClaims()
   } catch (caught) {
     responseError.value = errorMessage(caught)
@@ -128,6 +128,7 @@ async function respond(): Promise<void> {
 
 async function uploadEvidence(event: Event): Promise<void> {
   if (!selected.value) return
+  const claimId = selected.value.claimId
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
@@ -135,13 +136,12 @@ async function uploadEvidence(event: Event): Promise<void> {
   try {
     const formData = new FormData()
     formData.append('file', file)
-    const { data } = await api.post<ClaimDetails>(
-      `/api/v1/claims/${selected.value.claimId}/evidence`,
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    )
+    await api.post(`/api/v1/claims/${claimId}/evidence`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    const { data } = await api.get<ClaimDetails>(`/api/v1/claims/${claimId}`)
     selected.value = data
-    toasts.push('Evidence uploaded privately.', 'success')
+    toasts.push('Evidence uploaded. It stays private.', 'success')
     input.value = ''
   } catch (caught) {
     toasts.push(errorMessage(caught), 'error')
@@ -187,7 +187,7 @@ watch(
     <PageHeader
       eyebrow="My desk"
       title="My claims"
-      description="Private ownership claims, review decisions, evidence, and requests for more information."
+      description="Track your private ownership claims, review decisions, evidence, and requests for more information."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="fetchClaims">
@@ -203,12 +203,12 @@ watch(
           <span>Status</span>
           <select v-model="status" @change="page = 0; fetchClaims()">
             <option value="">Any status</option>
-            <option value="PENDING">Pending</option>
+            <option value="PENDING">Needs review</option>
             <option value="UNDER_REVIEW">Under review</option>
-            <option value="ADDITIONAL_INFO_REQUESTED">More information requested</option>
+            <option value="ADDITIONAL_INFO_REQUESTED">More information required</option>
             <option value="APPROVED">Approved</option>
             <option value="REJECTED">Rejected</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="CANCELLED">Canceled</option>
           </select>
         </label>
       </div>
@@ -230,7 +230,7 @@ watch(
           </div>
           <div class="ledger-row-actions">
             <button class="button button-ghost button-compact" type="button" @click="openClaim(claim.claimId)">
-              <Handshake :size="16" aria-hidden="true" /> Open claim
+              <Handshake :size="16" aria-hidden="true" /> View claim
             </button>
           </div>
         </article>
@@ -238,9 +238,9 @@ watch(
       <EmptyState
         v-else
         title="No private claims yet"
-        message="When you claim a found item, its private evidence and review timeline will live here."
+        message="When you make a claim on a found item, your private evidence and review history will show up here."
       >
-        <RouterLink class="button button-secondary" :to="{ name: 'home' }">Browse found notices</RouterLink>
+        <RouterLink class="button button-secondary" :to="{ name: 'home' }">Browse found reports</RouterLink>
       </EmptyState>
     </template>
 
@@ -260,7 +260,7 @@ watch(
           <StatusBadge :status="selected.status" />
           <dl class="detail-list">
             <div>
-              <dt>Private submission</dt>
+              <dt>Your private submission</dt>
               <dd>{{ selected.privateSubmission }}</dd>
             </div>
             <div>
@@ -292,7 +292,7 @@ watch(
           </template>
 
           <template v-if="selected.status === 'ADDITIONAL_INFO_REQUESTED'">
-            <h3 class="drawer-subheading">Respond to the desk</h3>
+            <h3 class="drawer-subheading">Reply to staff</h3>
             <form class="stack-form" @submit.prevent="respond">
               <label>
                 <span>Additional information</span>
@@ -310,7 +310,7 @@ watch(
           <template v-if="['PENDING', 'ADDITIONAL_INFO_REQUESTED'].includes(selected.status)">
             <h3 class="drawer-subheading">Supporting evidence</h3>
             <p class="muted">
-              PNG, JPEG, or PDF. Maximum 5 MiB each and five files per claim.
+              PNG, JPEG, or PDF. Up to 5 MiB per file and up to 5 files per claim.
             </p>
             <ul v-if="selected.evidence.length" class="evidence-list">
               <li v-for="evidence in selected.evidence" :key="evidence.evidenceId">
@@ -333,7 +333,7 @@ watch(
               class="button button-secondary"
               :to="{ name: 'my-handovers' }"
             >
-              View collection details
+              View handover details
             </RouterLink>
             <button
               v-if="['PENDING', 'ADDITIONAL_INFO_REQUESTED'].includes(selected.status)"

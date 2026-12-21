@@ -94,10 +94,10 @@ async function openFromQuery(): Promise<void> {
 }
 
 async function dismiss(suggestionId: number): Promise<void> {
-  if (!window.confirm('Hide this suggestion from your desk? This does not change the reports.')) return
+  if (!window.confirm('Hide this possible match for your account? This does not change either report.')) return
   try {
     await api.post(`/api/v1/matches/${suggestionId}/dismiss`)
-    toasts.push('Suggestion hidden for your account.', 'success')
+    toasts.push('Possible match hidden for your account.', 'success')
     closeSelected()
     await fetchMatches()
   } catch (caught) {
@@ -122,8 +122,8 @@ watch(
   <div class="account-view">
     <PageHeader
       eyebrow="My desk"
-      title="Match suggestions"
-      description="Explainable suggestions built from public report facts. A match is advice, not an approval, and never changes a claim or an item by itself."
+      title="Possible matches"
+      description="Possible matches are based on details from public reports. A match is only a suggestion. It is not an approval, and it never changes a claim or a report by itself."
     />
     <AccountTabs />
 
@@ -132,20 +132,20 @@ watch(
         <label>
           <span>Strength</span>
           <select v-model="strength" @change="page = 0; fetchMatches()">
-            <option value="">All suggestions</option>
-            <option value="STRONG">Strong</option>
-            <option value="POTENTIAL">Potential</option>
+            <option value="">All possible matches</option>
+            <option value="STRONG">Strong match</option>
+            <option value="POTENTIAL">Possible match</option>
           </select>
         </label>
       </div>
-      <span class="results-count">{{ totalItems }} suggestions</span>
+      <span class="results-count">{{ totalItems }} possible matches</span>
     </div>
 
     <ErrorNotice v-if="error" :message="error" />
     <p v-if="staleMatches" class="notice notice-info">
       <Sparkles :size="18" aria-hidden="true" />
-      The desk is refreshing a few older suggestions. Current suggestions will reappear as the
-      public reports change.
+      We are updating a few older possible matches. They will show up again as public reports
+      change.
     </p>
     <LoadingBlock v-if="loading" />
     <template v-else>
@@ -159,7 +159,7 @@ watch(
             <div class="ledger-row-topline">
               <StatusBadge :status="match.strength" />
               <StatusBadge :status="match.reviewStatus" subtle />
-              <span class="ledger-ref">Suggestion no. {{ match.suggestionId }}</span>
+              <span class="ledger-ref">Possible match no. {{ match.suggestionId }}</span>
             </div>
             <h2>{{ match.otherReport.title }}</h2>
             <p class="muted">
@@ -175,18 +175,18 @@ watch(
           </div>
           <div class="match-actions">
             <button class="button button-secondary button-compact" type="button" @click="openMatch(match.suggestionId)">
-              Review reasoning
+              Score breakdown
             </button>
             <button class="button button-ghost button-compact danger-text" type="button" @click="dismiss(match.suggestionId)">
-              Dismiss
+              Hide
             </button>
           </div>
         </article>
       </div>
       <EmptyState
         v-else
-        title="No match suggestions right now"
-        message="When another report shares enough public facts, the desk will place an explainable suggestion here."
+        title="No possible matches right now"
+        message="When another report matches enough public details, possible matches will show up here."
       >
         <RouterLink class="button button-secondary" :to="{ name: 'my-reports' }">Open my reports</RouterLink>
       </EmptyState>
@@ -195,13 +195,13 @@ watch(
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchMatches()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
-      <aside class="detail-drawer" aria-label="Match details">
+      <aside class="detail-drawer" aria-label="Possible match details">
         <div class="drawer-heading">
           <div>
-            <p class="eyebrow">Suggestion no. {{ selected.suggestionId }}</p>
+            <p class="eyebrow">Possible match no. {{ selected.suggestionId }}</p>
             <h2>{{ selected.otherReport.title }}</h2>
           </div>
-          <button class="icon-button" type="button" aria-label="Close match details" @click="closeSelected">✕</button>
+          <button class="icon-button" type="button" aria-label="Close possible match details" @click="closeSelected">✕</button>
         </div>
         <LoadingBlock v-if="detailLoading" />
         <template v-else>
@@ -224,7 +224,7 @@ watch(
               <dd>{{ selected.otherReport.eventLocationDescription }}</dd>
             </div>
           </dl>
-          <h3 class="drawer-subheading">Why the desk suggested this</h3>
+          <h3 class="drawer-subheading">Score breakdown</h3>
           <ul class="factor-list">
             <li v-for="factor in selected.factors" :key="factor.factorCode">
               <span>{{ factor.displayName }}</span>
@@ -234,13 +234,13 @@ watch(
           </ul>
           <div class="button-row">
             <RouterLink class="button button-secondary" :to="{ name: 'item-detail', params: { id: selected.otherReport.reportId } }">
-              Open other notice
+              Open the other report
             </RouterLink>
             <button class="button button-secondary danger-text" type="button" @click="dismiss(selected.suggestionId)">
-              Dismiss for me
+              Hide for me
             </button>
           </div>
-          <p class="view-footnote">Dismissing hides the suggestion only for your account. It does not edit either report.</p>
+          <p class="view-footnote">Hiding a possible match removes it for your account only. It does not edit either report.</p>
         </template>
       </aside>
     </div>

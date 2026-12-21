@@ -51,9 +51,18 @@ export function localInputToUtc(value: string): string {
 export function humanize(value: string | null | undefined): string {
   if (!value) return '—'
   const labels: Record<string, string> = {
-    RESERVED_FOR_COLLECTION: 'Awaiting collection',
+    RESERVED_FOR_COLLECTION: 'Reserved for handover',
     AWAITING_STORAGE: 'Awaiting storage',
     ADDITIONAL_INFO_REQUESTED: 'More information required',
+    PENDING: 'Needs review',
+    UNDER_REVIEW: 'Under review',
+    CONFIRMED: 'Confirmed',
+    CANCELLED: 'Canceled',
+    DISMISSED: 'Dismissed',
+    STRONG: 'Strong match',
+    POTENTIAL: 'Possible match',
+    OPEN: 'Open',
+    AVAILABLE: 'Available',
     RECOVERED: 'Recovered',
     RETURNED: 'Returned',
     ARCHIVED: 'Archived',

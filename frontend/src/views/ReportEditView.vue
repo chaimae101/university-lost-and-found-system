@@ -9,7 +9,7 @@ import { api, errorMessage } from '../lib/api'
 import { localInputToUtc, toUtcLocalInput } from '../lib/format'
 import { useReferenceStore } from '../stores/reference'
 import { useToastStore } from '../stores/toast'
-import type { OwnedReport } from '../types/api'
+import type { OwnedReport, ReportImage, ReportImageOrigin } from '../types/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,6 +53,13 @@ function fill(data: OwnedReport): void {
   form.valuable = data.valuable
 }
 
+function applyImages(images: ReportImage[], origin?: ReportImageOrigin): void {
+  if (!report.value) return
+  report.value.images = images
+  report.value.imageOrigin =
+    origin ?? (images.length ? 'USER_UPLOAD' : report.value.defaultImageKey ? 'DEFAULT' : 'NONE')
+}
+
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
@@ -70,11 +77,11 @@ async function save(): Promise<void> {
   if (!report.value) return
   error.value = ''
   if (!form.title.trim() || !form.publicDescription.trim() || !form.categoryId) {
-    error.value = 'Title, description, and category are required.'
+    error.value = 'Please add a title, description, and category.'
     return
   }
   if (report.value.reportKind === 'FOUND' && storageRequired.value && !form.storageLocationId) {
-    error.value = 'Select the storage location for this arrangement.'
+    error.value = 'Choose a storage location for this arrangement.'
     return
   }
   saving.value = true
@@ -116,17 +123,18 @@ onMounted(async () => {
     <ErrorNotice v-else-if="error && !report" :message="error" />
     <template v-else-if="report">
       <header class="report-header">
-        <p class="eyebrow">Edit notice no. {{ report.reportId }}</p>
+        <p class="eyebrow">Edit report no. {{ report.reportId }}</p>
         <h1>{{ report.title }}</h1>
         <p class="page-header-description">
-          Update public facts and photos while the report is eligible. A found item with an active
-          claim, reservation, or completed handover cannot be edited.
+          You can update the public details and photos while the report can still be edited. A
+          found item cannot be edited once it has an active claim, a reservation, or a completed
+          handover.
         </p>
       </header>
 
       <div v-if="!editable" class="notice notice-info">
         <ShieldCheck :size="18" aria-hidden="true" />
-        This report is no longer editable in its current state. You can still view it from My reports.
+        This report can't be edited at this stage. You can still view it in My reports.
       </div>
 
       <div class="notice-form">
@@ -134,7 +142,7 @@ onMounted(async () => {
           <section class="form-section">
             <div class="form-section-heading">
               <span>01</span>
-              <div><h2>Public facts</h2><p>These fields are visible on the public ledger once published.</p></div>
+              <div><h2>Public details</h2><p>These details are shown on the public board once the report is published.</p></div>
             </div>
             <label><span>Title</span><input v-model="form.title" type="text" maxlength="160" required /></label>
             <label>
@@ -170,7 +178,7 @@ onMounted(async () => {
           <section v-if="report.reportKind === 'FOUND'" class="form-section">
             <div class="form-section-heading">
               <span>02</span>
-              <div><h2>Safekeeping</h2><p>Changes append custody history; they do not erase earlier events.</p></div>
+              <div><h2>Safekeeping</h2><p>Changes are added to the history. Earlier entries are kept.</p></div>
             </div>
             <label>
               <span>Storage arrangement</span>
@@ -192,14 +200,14 @@ onMounted(async () => {
             </label>
             <label class="check-row">
               <input v-model="form.valuable" type="checkbox" />
-              <span>This is potentially valuable or needs special safekeeping. Confirm the procedure with staff; this does not register it with police.</span>
+              <span>This item may be valuable or need special care. Check the procedure with staff; this does not register it with the police.</span>
             </label>
           </section>
 
           <section class="form-section">
             <div class="form-section-heading">
               <span>03</span>
-              <div><h2>Private identifiers</h2><p>Never shown on public pages.</p></div>
+              <div><h2>Private identifiers</h2><p>These are never shown on public pages.</p></div>
             </div>
             <label>
               <span>Private identifying details</span>
@@ -221,11 +229,15 @@ onMounted(async () => {
               :report-id="report.reportId"
               :images="report.images"
               :editable="editable"
-              @updated="report.images = $event"
+              :title="report.title"
+              :category-code="report.categoryCode"
+              :default-image-key="report.defaultImageKey"
+              :image-origin="report.imageOrigin"
+              @updated="applyImages"
             />
             <p class="privacy-stamp">
               <ShieldCheck :size="15" aria-hidden="true" />
-              Photos are served from the report record; private identifiers and claim evidence are separate.
+              Photos are stored with the report. Private identifiers and claim evidence are kept separate.
             </p>
           </section>
         </aside>

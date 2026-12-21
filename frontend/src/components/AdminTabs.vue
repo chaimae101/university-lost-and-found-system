@@ -39,7 +39,7 @@ const auth = useAuthStore()
       <UsersRound :size="16" aria-hidden="true" /> Accounts
     </RouterLink>
     <RouterLink v-if="auth.isAdmin" :to="{ name: 'admin-reference' }">
-      <MapPinned :size="16" aria-hidden="true" /> Locations &amp; data
+      <MapPinned :size="16" aria-hidden="true" /> Locations and data
     </RouterLink>
     <RouterLink v-if="auth.isAdmin" :to="{ name: 'admin-audit' }">
       <ScrollText :size="16" aria-hidden="true" /> Audit

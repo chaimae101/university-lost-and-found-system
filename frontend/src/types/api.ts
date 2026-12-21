@@ -21,12 +21,15 @@ export interface AuthUser {
   roles: string[]
 }
 
+export type ReportImageOrigin = 'USER_UPLOAD' | 'DEFAULT' | 'NONE'
+
 export interface ReportImage {
   imageId: number
   mediaType: string
   sizeBytes: number
   altText: string | null
   uploadedAt: string
+  imageOrigin?: 'USER_UPLOAD' | 'DEFAULT'
 }
 
 export interface AdminAccount {
@@ -110,12 +113,15 @@ export interface PublicItem {
   recoveryStatus: string | null
   valuable: boolean
   images: ReportImage[]
+  imageOrigin?: ReportImageOrigin
+  defaultImageKey?: string | null
 }
 
 export interface OwnedReport {
   reportId: number
   reportKind: 'LOST' | 'FOUND'
   categoryId: number
+  categoryCode?: string
   title: string
   publicDescription: string
   occurredAt: string | null
@@ -128,6 +134,8 @@ export interface OwnedReport {
   storageArrangementCode: string | null
   valuable: boolean
   images: ReportImage[]
+  imageOrigin?: ReportImageOrigin
+  defaultImageKey?: string | null
 }
 
 export interface ClaimSummary {

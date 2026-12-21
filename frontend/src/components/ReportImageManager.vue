@@ -1,44 +1,70 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { ImagePlus, Trash2 } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { ImagePlus, RefreshCw, Trash2 } from '@lucide/vue'
 import { api, errorMessage } from '../lib/api'
-import { ownerImageUrl } from '../lib/images'
+import { imageOriginAfterChange, ownerImageUrl, uploadedImages } from '../lib/images'
+import { itemPhoto, photoForKey } from '../lib/photos'
 import { useToastStore } from '../stores/toast'
-import type { ReportImage } from '../types/api'
+import type { ReportImage, ReportImageOrigin } from '../types/api'
 
 const props = defineProps<{
   reportId: number
   images: ReportImage[]
   editable: boolean
+  title?: string
+  categoryCode?: string | null
+  defaultImageKey?: string | null
+  imageOrigin?: ReportImageOrigin | null
 }>()
 
-const emit = defineEmits<{ (event: 'updated', images: ReportImage[]): void }>()
+const emit = defineEmits<{
+  (event: 'updated', images: ReportImage[], origin: ReportImageOrigin): void
+}>()
 const toasts = useToastStore()
 const input = ref<HTMLInputElement | null>(null)
+const replaceInput = ref<HTMLInputElement | null>(null)
+const replaceTarget = ref<number | null>(null)
 const uploading = ref(false)
+const replacing = ref<number | null>(null)
 const deleting = ref<number | null>(null)
 const error = ref('')
+
+const uploads = computed(() => uploadedImages(props.images))
+const showDefault = computed(
+  () => uploads.value.length === 0 && props.imageOrigin !== 'NONE',
+)
+const defaultPhoto = computed(
+  () => photoForKey(props.defaultImageKey) ?? itemPhoto({ title: props.title ?? '', categoryCode: props.categoryCode }),
+)
+
+function validateFile(file: File): void {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    throw new Error('Please use PNG, JPEG, or WebP images only.')
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Each photo must be 5 MiB (about 5 MB) or smaller.')
+  }
+}
+
+function emitUpdated(images: ReportImage[]): void {
+  emit('updated', images, imageOriginAfterChange(images, props.defaultImageKey))
+}
 
 async function upload(event: Event): Promise<void> {
   const element = event.target as HTMLInputElement
   const files = Array.from(element.files ?? [])
   if (!files.length) return
-  if (props.images.length + files.length > 5) {
-    error.value = 'A report can have at most five images.'
+  if (uploads.value.length + files.length > 5) {
+    error.value = 'A report can have up to 5 photos.'
     element.value = ''
     return
   }
   uploading.value = true
   error.value = ''
   try {
-    const updated = [...props.images]
+    const updated = [...uploads.value]
     for (const file of files) {
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-        throw new Error('Only PNG, JPEG, or WebP images are accepted.')
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        throw new Error('Each image must be 5 MiB or smaller.')
-      }
+      validateFile(file)
       const form = new FormData()
       form.append('file', file)
       const { data } = await api.post<ReportImage>(
@@ -48,8 +74,8 @@ async function upload(event: Event): Promise<void> {
       )
       updated.push(data)
     }
-    emit('updated', updated)
-    toasts.push(`${files.length} image${files.length === 1 ? '' : 's'} uploaded.`, 'success')
+    emitUpdated(updated)
+    toasts.push(`${files.length} photo${files.length === 1 ? '' : 's'} uploaded.`, 'success')
   } catch (caught) {
     error.value = errorMessage(caught)
     toasts.push(error.value, 'error')
@@ -59,14 +85,48 @@ async function upload(event: Event): Promise<void> {
   }
 }
 
+function chooseReplacement(imageId: number): void {
+  if (replacing.value !== null || uploading.value) return
+  replaceTarget.value = imageId
+  replaceInput.value?.click()
+}
+
+async function replaceSelected(event: Event): Promise<void> {
+  const element = event.target as HTMLInputElement
+  const file = element.files?.[0]
+  const imageId = replaceTarget.value
+  element.value = ''
+  replaceTarget.value = null
+  if (!file || imageId === null) return
+  replacing.value = imageId
+  error.value = ''
+  try {
+    validateFile(file)
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await api.put<ReportImage>(
+      `/api/v1/reports/${props.reportId}/images/${imageId}`,
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    )
+    emitUpdated(uploads.value.map((image) => (image.imageId === imageId ? data : image)))
+    toasts.push('Photo replaced.', 'success')
+  } catch (caught) {
+    error.value = errorMessage(caught)
+    toasts.push(error.value, 'error')
+  } finally {
+    replacing.value = null
+  }
+}
+
 async function remove(imageId: number): Promise<void> {
-  if (!window.confirm('Remove this image from the report?')) return
+  if (!window.confirm('Remove this photo from the report?')) return
   deleting.value = imageId
   error.value = ''
   try {
     await api.delete(`/api/v1/reports/${props.reportId}/images/${imageId}`)
-    emit('updated', props.images.filter((image) => image.imageId !== imageId))
-    toasts.push('Image removed.', 'success')
+    emitUpdated(uploads.value.filter((image) => image.imageId !== imageId))
+    toasts.push('Photo removed.', 'success')
   } catch (caught) {
     error.value = errorMessage(caught)
     toasts.push(error.value, 'error')
@@ -78,26 +138,52 @@ async function remove(imageId: number): Promise<void> {
 
 <template>
   <div class="report-image-manager">
-    <div v-if="images.length" class="report-image-grid">
-      <figure v-for="image in images" :key="image.imageId" class="report-image-tile">
+    <div v-if="uploads.length" class="report-image-grid">
+      <figure v-for="image in uploads" :key="image.imageId" class="report-image-tile">
         <img
           :src="ownerImageUrl(reportId, image.imageId)"
-          :alt="image.altText || 'Uploaded item image'"
+          :alt="image.altText || 'Uploaded item photo'"
           loading="lazy"
         />
-        <button
-          v-if="editable"
-          class="report-image-remove"
-          type="button"
-          :disabled="deleting === image.imageId"
-          aria-label="Remove image"
-          @click="remove(image.imageId)"
-        >
-          <Trash2 :size="15" aria-hidden="true" />
-        </button>
+        <span class="report-image-origin">Your photo</span>
+        <div v-if="editable" class="report-image-actions">
+          <button
+            class="report-image-replace"
+            type="button"
+            :disabled="replacing !== null || uploading"
+            :aria-label="replacing === image.imageId ? 'Replacing photo' : 'Replace photo'"
+            title="Replace photo"
+            @click="chooseReplacement(image.imageId)"
+          >
+            <RefreshCw :size="14" aria-hidden="true" />
+          </button>
+          <button
+            class="report-image-remove"
+            type="button"
+            :disabled="deleting === image.imageId || replacing !== null"
+            aria-label="Remove photo"
+            title="Remove photo"
+            @click="remove(image.imageId)"
+          >
+            <Trash2 :size="15" aria-hidden="true" />
+          </button>
+        </div>
       </figure>
     </div>
-    <p v-else class="muted">No photos attached yet.</p>
+    <p v-if="uploads.length" class="photo-origin-note">
+      These photos were uploaded by the reporter and are used for photo matching.
+    </p>
+    <figure v-else-if="showDefault" class="report-image-default">
+      <img :src="defaultPhoto" alt="" aria-hidden="true" loading="lazy" />
+      <figcaption>
+        <span class="report-image-origin">Default illustration</span>
+        <span>
+          No photo was uploaded. This is a category placeholder, not the actual item, and it is
+          not used for matching.
+        </span>
+      </figcaption>
+    </figure>
+    <p v-else class="muted">No photo uploaded. This report has no display image.</p>
     <input
       ref="input"
       class="sr-only"
@@ -106,17 +192,27 @@ async function remove(imageId: number): Promise<void> {
       multiple
       @change="upload"
     />
+    <input
+      ref="replaceInput"
+      class="sr-only"
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      @change="replaceSelected"
+    />
     <div v-if="editable" class="button-row">
       <button
         class="button button-secondary button-compact"
         type="button"
-        :disabled="uploading || images.length >= 5"
+        :disabled="uploading || replacing !== null || uploads.length >= 5"
         @click="input?.click()"
       >
         <ImagePlus :size="16" aria-hidden="true" />
-        {{ uploading ? 'Uploading…' : 'Add photos' }}
+        {{ uploading ? 'Uploading...' : uploads.length ? 'Add photos' : 'Upload a photo' }}
       </button>
-      <span class="muted image-hint">PNG, JPEG, or WebP · max 5 MiB · up to 5 images</span>
+      <span class="muted image-hint">
+        PNG, JPEG, or WebP, up to 5 MiB each and up to 5 photos. Use the replace button on a
+        photo to swap it.
+      </span>
     </div>
     <p v-if="error" class="form-error">{{ error }}</p>
   </div>

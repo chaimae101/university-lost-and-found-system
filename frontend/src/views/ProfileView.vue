@@ -25,7 +25,7 @@ const user = computed(() => auth.user)
 const verificationNote = computed(
   () =>
     user.value?.verificationNote ??
-    'University affiliation is not verified yet. An administrator can review your affiliation; entering an ID alone does not verify the account.',
+    'Your university affiliation is not verified yet. An admin can review it. Entering an ID alone does not verify your account.',
 )
 
 function fillForm(): void {
@@ -69,8 +69,8 @@ onMounted(async () => {
   <div class="account-view">
     <PageHeader
       eyebrow="My desk"
-      title="Profile & university identity"
-      description="Your university ID is private. It is never shown in public listings or item cards."
+      title="Profile and university details"
+      description="Your university ID is private. It is never shown in public reports or on item cards."
     />
     <AccountTabs />
 
@@ -103,7 +103,7 @@ onMounted(async () => {
           </label>
           <div class="form-grid two">
             <label>
-              <span>Affiliation type</span>
+              <span>Affiliation</span>
               <select v-model="form.affiliationType">
                 <option value="STUDENT">Student</option>
                 <option value="TEACHER">Teacher</option>
@@ -112,13 +112,13 @@ onMounted(async () => {
               </select>
             </label>
             <label>
-              <span>University ID / Student ID / Staff ID</span>
+              <span>University ID (student or staff ID)</span>
               <input
                 v-model="form.universityId"
                 type="text"
                 maxlength="64"
                 autocomplete="off"
-                placeholder="Private — not shown publicly"
+                placeholder="Private, not shown publicly"
               />
             </label>
           </div>
@@ -128,7 +128,7 @@ onMounted(async () => {
           </label>
           <p class="privacy-stamp">
             <LockKeyhole :size="15" aria-hidden="true" />
-            Changing your university ID or affiliation resets verification to UNVERIFIED.
+            If you change your university ID or affiliation, your verification status goes back to unverified.
           </p>
           <ErrorNotice v-if="error" :message="error" />
           <button class="button button-primary" type="submit" :disabled="saving">
@@ -140,16 +140,16 @@ onMounted(async () => {
 
       <aside class="panel quiet-panel">
         <p class="eyebrow">Verification</p>
-        <h2>How affiliation review works</h2>
+        <h2>How affiliation checks work</h2>
         <ul class="plain-list">
-          <li>Entering a student or staff ID does not automatically verify the account.</li>
-          <li>An authorized administrator can review the affiliation and mark it verified or rejected.</li>
-          <li>Institutional email or university SSO can replace manual review if the university provides it later.</li>
-          <li>This demonstration does not query an official university database.</li>
+          <li>Entering a student or staff ID does not verify your account automatically.</li>
+          <li>An admin can review your affiliation and mark it as verified or rejected.</li>
+          <li>If the university offers it later, a university email address or single sign-on could replace manual review.</li>
+          <li>This is a course project, so it does not check any official university database.</li>
         </ul>
         <p class="view-footnote">
           <LockKeyhole :size="15" aria-hidden="true" />
-          Public report responses never include your ID, department, or verification note.
+          Public reports never show your university ID, department, or verification note.
         </p>
       </aside>
     </div>

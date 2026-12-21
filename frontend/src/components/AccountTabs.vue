@@ -14,7 +14,7 @@ import { Bell, FileText, Handshake, PackageCheck, Sparkles, UserRound } from '@l
       <Handshake :size="16" aria-hidden="true" /> Claims
     </RouterLink>
     <RouterLink :to="{ name: 'my-handovers' }">
-      <PackageCheck :size="16" aria-hidden="true" /> Collections
+      <PackageCheck :size="16" aria-hidden="true" /> Handovers
     </RouterLink>
     <RouterLink :to="{ name: 'notifications' }">
       <Bell :size="16" aria-hidden="true" /> Notifications

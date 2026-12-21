@@ -74,7 +74,7 @@ function defaultModerationTarget(current: string): string {
 async function moderate(): Promise<void> {
   if (!selected.value) return
   if (['REJECTED'].includes(moderationStatus.value) && !reason.value.trim()) {
-    detailError.value = 'Give a reason for rejecting the notice.'
+    detailError.value = 'Give a reason for rejecting the report.'
     return
   }
   actionLoading.value = true
@@ -84,7 +84,7 @@ async function moderate(): Promise<void> {
       status: moderationStatus.value,
       reason: reason.value.trim() || null,
     })
-    toasts.push(`Notice moved to ${moderationStatus.value.toLowerCase().replace('_', ' ')}.`, 'success')
+    toasts.push(`Report moved to ${moderationStatus.value.toLowerCase().replace('_', ' ')}.`, 'success')
     selected.value = null
     await fetchQueue()
   } catch (caught) {
@@ -102,11 +102,11 @@ onMounted(fetchQueue)
     <PageHeader
       eyebrow="Admin workspace"
       title="Report moderation"
-      description="Review public facts, private identifiers, and the publication pipeline before a notice reaches the campus ledger."
+      description="Check the public details and private identifiers before a report goes public."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="fetchQueue">
-          <RefreshCw :size="16" aria-hidden="true" /> Refresh queue
+          <RefreshCw :size="16" aria-hidden="true" /> Refresh list
         </button>
       </template>
     </PageHeader>
@@ -115,7 +115,7 @@ onMounted(fetchQueue)
     <div class="toolbar">
       <div class="toolbar-filters">
         <label>
-          <span>Queue</span>
+          <span>Status</span>
           <select v-model="status" @change="page = 0; fetchQueue()">
             <option value="SUBMITTED">Submitted</option>
             <option value="IN_REVIEW">In review</option>
@@ -134,7 +134,7 @@ onMounted(fetchQueue)
           </select>
         </label>
       </div>
-      <span class="results-count">{{ totalItems }} notices</span>
+      <span class="results-count">{{ totalItems }} reports</span>
     </div>
 
     <ErrorNotice v-if="error" :message="error" />
@@ -147,7 +147,7 @@ onMounted(fetchQueue)
               <span class="kind-stamp" :class="`kind-${notice.reportKind.toLowerCase()}`">
                 {{ notice.reportKind === 'LOST' ? 'Lost' : 'Found' }}
               </span>
-              <span class="ledger-ref">Notice no. {{ notice.reportId }}</span>
+              <span class="ledger-ref">Report no. {{ notice.reportId }}</span>
               <StatusBadge :status="notice.publicationStatus" />
             </div>
             <h2>{{ notice.title }}</h2>
@@ -155,14 +155,14 @@ onMounted(fetchQueue)
             <p class="ledger-excerpt">{{ notice.publicDescription }}</p>
           </div>
           <button class="button button-secondary button-compact" type="button" @click="openReport(notice.reportId)">
-            <Eye :size="16" aria-hidden="true" /> Review notice
+            <Eye :size="16" aria-hidden="true" /> Review report
           </button>
         </article>
       </div>
       <EmptyState
         v-else
-        title="This moderation queue is clear"
-        message="Choose another status or refresh to see notices at a different stage."
+        title="No reports in this queue"
+        message="Try another status, or refresh to see reports at other stages."
       />
     </template>
 
@@ -172,7 +172,7 @@ onMounted(fetchQueue)
       <aside class="detail-drawer drawer-wide" aria-label="Moderation details">
         <div class="drawer-heading">
           <div>
-            <p class="eyebrow">Notice no. {{ selected.reportId }}</p>
+            <p class="eyebrow">Report no. {{ selected.reportId }}</p>
             <h2>{{ selected.title }}</h2>
           </div>
           <button class="icon-button" type="button" aria-label="Close moderation details" @click="selected = null">✕</button>
@@ -190,8 +190,8 @@ onMounted(fetchQueue)
               <dd>{{ selected.publicDescription }}</dd>
             </div>
             <div>
-              <dt>Public private-identifiers field</dt>
-              <dd>{{ selected.privateIdentifiers || 'None supplied' }}</dd>
+              <dt>Private identifiers</dt>
+              <dd>{{ selected.privateIdentifiers || 'None provided' }}</dd>
             </div>
             <div>
               <dt>Occurred</dt>
@@ -207,10 +207,10 @@ onMounted(fetchQueue)
             </div>
           </dl>
 
-          <h3 class="drawer-subheading">Moderation action</h3>
+          <h3 class="drawer-subheading">Moderation decision</h3>
           <form class="stack-form" @submit.prevent="moderate">
             <label>
-              <span>New publication state</span>
+              <span>New status</span>
               <select v-model="moderationStatus">
                 <option v-if="['SUBMITTED', 'IN_REVIEW'].includes(selected.publicationStatus)" value="PUBLISHED">Publish</option>
                 <option v-if="['SUBMITTED', 'IN_REVIEW'].includes(selected.publicationStatus)" value="REJECTED">Reject</option>
@@ -221,14 +221,14 @@ onMounted(fetchQueue)
               </select>
             </label>
             <label>
-              <span>Reason / note</span>
-              <textarea v-model="reason" rows="3" maxlength="1000" placeholder="Record why this decision was made." />
+              <span>Reason</span>
+              <textarea v-model="reason" rows="3" maxlength="1000" placeholder="Why are you making this change?" />
             </label>
             <ErrorNotice v-if="detailError" :message="detailError" />
             <div class="button-row">
               <button class="button button-primary" type="submit" :disabled="actionLoading">
                 <Check :size="16" aria-hidden="true" />
-                {{ actionLoading ? 'Saving…' : 'Apply moderation action' }}
+                {{ actionLoading ? 'Saving…' : 'Save decision' }}
               </button>
               <button class="button button-secondary" type="button" @click="selected = null">
                 <X :size="16" aria-hidden="true" /> Close
@@ -237,7 +237,7 @@ onMounted(fetchQueue)
           </form>
           <p class="view-footnote">
             <ClipboardCheck :size="15" aria-hidden="true" />
-            Moderation changes publication state only. It never edits claims or custody facts.
+            Moderation only changes whether a report is public. It does not change claims, handovers, or report details.
           </p>
         </template>
       </aside>

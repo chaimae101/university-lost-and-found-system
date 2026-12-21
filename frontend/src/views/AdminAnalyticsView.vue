@@ -99,7 +99,7 @@ const activityChart = computed<ChartData>(() => ({
       borderWidth: 2,
     },
     {
-      label: 'Collections',
+      label: 'Handovers',
       data: activity.value.map((point) => point.handoversCompleted),
       borderColor: rust,
       backgroundColor: 'rgba(166, 71, 53, 0.15)',
@@ -213,12 +213,12 @@ onMounted(fetchAnalytics)
   <div class="admin-view">
     <PageHeader
       eyebrow="Admin workspace"
-      title="Desk analytics"
-      description="Read-only operational totals and SQL-backed activity, so the desk can see patterns without a separate reporting store."
+      title="Analytics"
+      description="See totals and trends for reports, claims, and handovers. This page is read-only."
     >
       <template #actions>
         <label class="compact-field">
-          <span>Window</span>
+          <span>Period</span>
           <select v-model.number="activityDays" @change="changeDays">
             <option :value="7">7 days</option>
             <option :value="30">30 days</option>
@@ -255,7 +255,7 @@ onMounted(fetchAnalytics)
         <article class="metric-card">
           <Handshake :size="20" aria-hidden="true" />
           <span class="metric-value">{{ overview.scheduledHandovers }}</span>
-          <span class="metric-label">Scheduled collections</span>
+          <span class="metric-label">Scheduled handovers</span>
         </article>
         <article class="metric-card">
           <CheckCircle2 :size="20" aria-hidden="true" />
@@ -265,21 +265,21 @@ onMounted(fetchAnalytics)
         <article class="metric-card">
           <Archive :size="20" aria-hidden="true" />
           <span class="metric-value">{{ overview.returnedFoundItems }}</span>
-          <span class="metric-label">Items returned</span>
+          <span class="metric-label">Found items returned</span>
           <span class="metric-detail">{{ overview.availableFoundItems }} currently available</span>
         </article>
         <article class="metric-card">
           <CheckCircle2 :size="20" aria-hidden="true" />
           <span class="metric-value">{{ overview.recoveryRatePercent.toFixed(1) }}%</span>
-          <span class="metric-label">Lost recovery rate</span>
-          <span class="metric-detail">{{ overview.recoveredLostItems }} recovered notices</span>
+          <span class="metric-label">Lost item recovery rate</span>
+          <span class="metric-detail">{{ overview.recoveredLostItems }} recovered reports</span>
         </article>
         <article class="metric-card">
           <Clock3 :size="20" aria-hidden="true" />
           <span class="metric-value">
             {{ overview.averageRecoveryDays == null ? '—' : overview.averageRecoveryDays.toFixed(1) }}
           </span>
-          <span class="metric-label">Avg. recovery days</span>
+          <span class="metric-label">Average recovery days</span>
           <span class="metric-detail">{{ overview.pendingClaims }} pending · {{ overview.rejectedClaims }} rejected claims</span>
         </article>
       </section>
@@ -289,7 +289,7 @@ onMounted(fetchAnalytics)
           <div class="chart-panel-heading">
             <div>
               <p class="eyebrow">Last {{ activityDays }} days</p>
-              <h2>Desk activity</h2>
+              <h2>Activity</h2>
             </div>
             <PackageCheck :size="22" aria-hidden="true" />
           </div>
@@ -297,14 +297,14 @@ onMounted(fetchAnalytics)
             type="line"
             :data="activityChart"
             :options="chartOptions"
-            label="Daily report, claim, and collection activity"
+            label="Daily reports, claims, and handovers"
           />
         </section>
 
         <section class="chart-panel">
           <div class="chart-panel-heading">
             <div>
-              <p class="eyebrow">Published notices</p>
+              <p class="eyebrow">Published reports</p>
               <h2>Reports by category</h2>
             </div>
           </div>
@@ -319,7 +319,7 @@ onMounted(fetchAnalytics)
         <section class="chart-panel">
           <div class="chart-panel-heading">
             <div>
-              <p class="eyebrow">Published notices</p>
+              <p class="eyebrow">Published reports</p>
               <h2>Reports by location</h2>
             </div>
           </div>
@@ -349,15 +349,15 @@ onMounted(fetchAnalytics)
         <section class="chart-panel">
           <div class="chart-panel-heading">
             <div>
-              <p class="eyebrow">All attempts</p>
-              <h2>Collections by outcome</h2>
+              <p class="eyebrow">All handovers</p>
+              <h2>Handovers by outcome</h2>
             </div>
           </div>
           <ChartPanel
             type="bar"
             :data="handoverChart"
             :options="{ ...chartOptions, indexAxis: 'y' }"
-            label="Handover attempts grouped by outcome"
+            label="Handovers grouped by outcome"
           />
         </section>
 
@@ -365,7 +365,7 @@ onMounted(fetchAnalytics)
           <div class="chart-panel-heading">
             <div>
               <p class="eyebrow">All reports</p>
-              <h2>Publication pipeline</h2>
+              <h2>Reports by status</h2>
             </div>
           </div>
           <ul class="status-summary">
@@ -378,8 +378,8 @@ onMounted(fetchAnalytics)
       </div>
 
       <p class="view-footnote">
-        These totals come from the live MySQL schema. The activity series returns a continuous UTC
-        range with explicit zeroes.
+        These totals come from live data. The activity chart shows every day in the range, including
+        days with no activity.
       </p>
     </template>
   </div>

@@ -45,7 +45,7 @@ async function saveSettings(): Promise<void> {
       contactInstructions: settingsForm.contactInstructions.trim(),
     })
     settings.value = data
-    toasts.push('Safekeeping guidance updated.', 'success')
+    toasts.push('Guidance saved.', 'success')
   } catch (caught) {
     settingsError.value = errorMessage(caught)
   } finally {
@@ -90,7 +90,7 @@ async function loadSafekeeping(): Promise<void> {
   eventError.value = ''
   availabilityError.value = ''
   if (!reportId.value) {
-    error.value = 'Enter a found-report ID to open its custody record.'
+    error.value = 'Enter a found report ID to open its custody record.'
     return
   }
   loading.value = true
@@ -116,7 +116,7 @@ async function recordEvent(): Promise<void> {
   if (!details.value) return
   eventError.value = ''
   if (!eventForm.arrangementCode || !eventForm.occurredAt) {
-    eventError.value = 'Choose an arrangement and event time.'
+    eventError.value = 'Choose an arrangement and set a date and time.'
     return
   }
   if (storageRequired.value && !eventForm.storageLocationId) {
@@ -138,7 +138,7 @@ async function recordEvent(): Promise<void> {
     )
     details.value = data
     eventForm.notes = ''
-    toasts.push('Custody event appended.', 'success')
+    toasts.push('Custody event added.', 'success')
   } catch (caught) {
     eventError.value = errorMessage(caught)
   } finally {
@@ -160,7 +160,7 @@ async function updateAvailability(): Promise<void> {
     )
     details.value = data
     availabilityForm.reason = ''
-    toasts.push('Found-item availability updated.', 'success')
+    toasts.push('Availability updated.', 'success')
   } catch (caught) {
     availabilityError.value = errorMessage(caught)
   } finally {
@@ -184,8 +184,8 @@ onMounted(async () => {
   <div class="admin-view">
     <PageHeader
       eyebrow="Admin workspace"
-      title="Safekeeping &amp; custody"
-      description="Append custody events and move a found item between AWAITING_STORAGE and AVAILABLE. Reservation and return are owned by claims and handovers."
+      title="Safekeeping and custody"
+      description="Record custody events and update a found item's availability. Claims reserve items, and handovers mark them returned."
     />
     <AdminTabs />
 
@@ -193,21 +193,21 @@ onMounted(async () => {
       <div class="chart-panel-heading">
         <div>
           <p class="eyebrow">Valuable items</p>
-          <h2>Demonstration guidance</h2>
+          <h2>Guidance for finders</h2>
         </div>
         <ShieldCheck :size="22" aria-hidden="true" />
       </div>
       <p class="muted">
-        This text is shown to finders who flag an item as valuable. It is configuration, not a claim
-        that the university police or a collection procedure has been verified.
+        Finders see this text when they mark an item as valuable. It is only a setting. It does not
+        mean that campus police or a handover process has been checked.
       </p>
       <form class="stack-form" @submit.prevent="saveSettings">
         <label>
-          <span>Finder guidance</span>
+          <span>Guidance for finders</span>
           <textarea v-model="settingsForm.valuableGuidance" rows="3" maxlength="1000" />
         </label>
         <label>
-          <span>Contact / procedure instructions</span>
+          <span>Contact and process instructions</span>
           <textarea v-model="settingsForm.contactInstructions" rows="3" maxlength="1000" />
         </label>
         <ErrorNotice v-if="settingsError" :message="settingsError" />
@@ -219,7 +219,7 @@ onMounted(async () => {
 
     <div class="lookup-bar">
       <label>
-        <span>Found-report ID</span>
+        <span>Found report ID</span>
         <input v-model="reportId" type="number" min="1" placeholder="e.g. 42" @keyup.enter="loadSafekeeping" />
       </label>
       <button class="button button-primary" type="button" :disabled="loading" @click="loadSafekeeping">
@@ -232,11 +232,11 @@ onMounted(async () => {
     <template v-if="details">
       <section class="panel custody-summary">
         <div>
-          <p class="eyebrow">Found report no. {{ details.foundReportId }}</p>
+          <p class="eyebrow">Found report #{{ details.foundReportId }}</p>
           <h2>{{ details.reportTitle }}</h2>
           <p class="muted">
-            Publication <StatusBadge :status="details.publicationStatus" /> ·
-            Item <StatusBadge :status="details.foundItemStatus" />
+            Report status <StatusBadge :status="details.publicationStatus" /> ·
+            Item status <StatusBadge :status="details.foundItemStatus" />
           </p>
         </div>
         <Archive :size="30" aria-hidden="true" />
@@ -275,9 +275,9 @@ onMounted(async () => {
               </div>
             </dl>
           </template>
-          <p v-else class="muted">No custody history yet. Append the first deposit event.</p>
+          <p v-else class="muted">No custody history yet. Add the first deposit event.</p>
 
-          <h3 class="drawer-subheading">Append a custody event</h3>
+          <h3 class="drawer-subheading">Add a custody event</h3>
           <form class="stack-form" @submit.prevent="recordEvent">
             <div class="form-grid two">
               <label>
@@ -288,7 +288,7 @@ onMounted(async () => {
                 </select>
               </label>
               <label>
-                <span>Occurred at</span>
+                <span>Date and time</span>
                 <input v-model="eventForm.occurredAt" type="datetime-local" required />
               </label>
             </div>
@@ -317,7 +317,7 @@ onMounted(async () => {
               </label>
               <label>
                 <span>Custodian user ID (optional)</span>
-                <input v-model="eventForm.custodianUserId" type="number" min="1" placeholder="Numeric user ID" />
+                <input v-model="eventForm.custodianUserId" type="number" min="1" placeholder="User ID number" />
               </label>
             </div>
             <label>
@@ -326,7 +326,7 @@ onMounted(async () => {
             </label>
             <ErrorNotice v-if="eventError" :message="eventError" />
             <button class="button button-primary" type="submit" :disabled="eventLoading">
-              {{ eventLoading ? 'Appending…' : 'Append custody event' }}
+              {{ eventLoading ? 'Adding…' : 'Add custody event' }}
             </button>
           </form>
         </section>
@@ -334,14 +334,14 @@ onMounted(async () => {
         <div class="admin-stack">
           <section class="panel">
             <p class="eyebrow">Availability</p>
-            <h2>Move found item</h2>
+            <h2>Update found item availability</h2>
             <p class="muted">
-              Only AWAITING_STORAGE and AVAILABLE can be set here. Approval reserves the item and
-              handover completion returns it.
+              You can only set Awaiting storage or Available here. Approving a claim reserves the
+              item, and completing the handover returns it.
             </p>
             <form class="stack-form" @submit.prevent="updateAvailability">
               <label>
-                <span>Target availability</span>
+                <span>New availability</span>
                 <select v-model="availabilityForm.status">
                   <option value="AVAILABLE">Available</option>
                   <option value="AWAITING_STORAGE">Awaiting storage</option>
