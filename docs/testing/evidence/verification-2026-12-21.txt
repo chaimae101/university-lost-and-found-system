@@ -59,3 +59,15 @@ REAL-BROWSER VERIFICATION (Chromium, 21 December 2026)
   Swagger UI at /swagger-ui/index.html rendered 94 operations with 0 console errors
   Logout, user login as E2E user, user desk pages; console errors: only expected guest 401 probes
   Screenshots: docs/testing/screenshots/final-2026-12-21/ (21 files)
+
+CLEAN-EXTRACTION VERIFICATION OF THE FINAL ZIP (21 December 2026)
+  The 72-commit ZIP (359 files, SHA-256 CE15B287...E7BD9B) was extracted to a fresh folder and run under a separate Compose project (lf-fresh-zip) on a new MySQL volume:
+  - docker compose --profile migration run --rm migrate -> Successfully applied 12 migrations (V1-V12)
+  - python -m unittest database.test_migrations -> Ran 19 tests, OK
+  - docker compose --profile test run --rm backend-test mvn --batch-mode "-Dtest=DatabaseFoundationTest,AuthIntegrationTest,SpaServingIntegrationTest,OpenApiDocumentationIntegrationTest" test
+    -> test-db-init auto-created lost_found_test; Tests run: 23, Failures: 0, Errors: 0, Skipped: 0; BUILD SUCCESS (4:16 min)
+  Earlier full clean-clone verification (70-commit tree, code identical apart from the later OpenAPI/Swagger addition):
+  - migrate applied 12 migrations; 19 DB checks OK; demo-seed OK
+  - frontend: npm ci (163 packages), npm test 45/45, npm run typecheck pass, npm run build pass
+  - backend documented command: 113 tests, 0 failures, BUILD SUCCESS (8:25 min)
+  The final 73-commit ZIP differs from the fresh-extracted 72-commit ZIP only by this evidence file.
