@@ -31,7 +31,9 @@ third-party code is claimed as original work of the project team.
 
 | Component | Role | Licence (see upstream) |
 |---|---|---|
-| [Spring Boot 4.2](https://spring.io/projects/spring-boot) | Application framework, auto-configuration, starters | Apache-2.0 — https://github.com/spring-projects/spring-boot/blob/main/LICENSE.txt |
+| [Spring Boot 4.2](https://spring.io/projects/spring-boot) | Application framework, auto-configuration, starters | Apache-2.0 - https://github.com/spring-projects/spring-boot/blob/main/LICENSE.txt |
+| [springdoc-openapi 3.3.0](https://springdoc.org/) (`springdoc-openapi-starter-webmvc-ui`) | Generated OpenAPI 3.1 document (`/v3/api-docs`) and Swagger UI (`/swagger-ui/index.html`) | Apache-2.0 - https://github.com/springdoc/springdoc-openapi/blob/main/LICENSE |
+| [Swagger UI](https://swagger.io/tools/swagger-ui/) (bundled by springdoc via swagger-core / swagger-ui webjar) | Interactive API documentation page | Apache-2.0 - https://github.com/swagger-api/swagger-ui/blob/master/LICENSE |
 | [Spring Security](https://spring.io/projects/spring-security) | Authentication, authorization, CSRF, OAuth2 resource server/JWT | Apache-2.0 |
 | [Spring Web MVC](https://spring.io/projects/spring-framework) | REST controllers and static resource serving | Apache-2.0 |
 | [Spring WebSocket](https://spring.io/projects/spring-websocket) / STOMP | Live notification endpoint `/api/v1/ws` | Apache-2.0 |

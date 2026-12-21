@@ -4,8 +4,20 @@ Version: `v1` · Base path: `/api/v1` · Content type: `application/json` (multi
 
 This reference documents the final REST API: **94 endpoint mappings under `/api/v1` across 19
 controllers**, plus the infrastructure routes `GET /healthz` and the SPA shell forwarding described
-in section 13. The complete route index is in section 1.1. It is a hand-maintained contract; a
-generated OpenAPI specification is not included yet.
+in section 13. The complete route index is in section 1.1. This document is the detailed
+hand-maintained contract; it is complemented by a **generated OpenAPI 3.1 specification**:
+
+- **Swagger UI (interactive explorer with "Try it out"):** start the backend and open
+  `http://localhost:8080/swagger-ui/index.html` (`GET /swagger-ui/index.html`, redirected from
+  `/swagger-ui.html`).
+- **Raw OpenAPI document:** `GET /v3/api-docs` (JSON) and `GET /v3/api-docs.yaml` (YAML).
+
+The generated document covers all 94 `/api/v1` operations across 76 paths and is produced from the
+real controller mappings and request/response records; the `/healthz` and SPA-forwarding routes
+are hidden with `@Hidden`. Swagger UI and the OpenAPI document are public `GET` routes, while the
+API endpoints keep their authentication and CSRF rules. Disable them in a hardened production
+deployment with `SPRINGDOC_API_DOCS_ENABLED=false` and `SPRINGDOC_SWAGGER_UI_ENABLED=false`.
+`OpenApiDocumentationIntegrationTest` verifies the document, the UI and that API security is unchanged.
 
 ## 1. Conventions
 

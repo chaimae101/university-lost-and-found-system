@@ -15,7 +15,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Area | State | Evidence |
 |---|---|---|
 | Database | Flyway V1–V12, 32 tables, 3NF, InnoDB/utf8mb4; 33 PKs, 55 FKs, 113 indexes, 20 unique, 31 CHECK; 0 orphan rows | 19 migration/design checks pass; live structural verification |
-| Backend | Spring Boot 4.2 / Java 21 REST API (94 routes under `/api/v1`) + STOMP `/api/v1/ws`; auth, reports/photos, matching, claims/evidence, safekeeping, handovers, notifications, moderation, accounts/affiliation, reference data, analytics, audit, SPA serving + `/healthz` | **113 backend tests pass** (71 integration across 13 `@SpringBootTest` classes + 42 unit across 5 classes), BUILD SUCCESS on isolated `lost_found_test` |
+| Backend | Spring Boot 4.2 / Java 21 REST API (94 routes under `/api/v1`; generated OpenAPI 3.1 + Swagger UI at `/swagger-ui/index.html`) + STOMP `/api/v1/ws`; auth, reports/photos, matching, claims/evidence, safekeeping, handovers, notifications, moderation, accounts/affiliation, reference data, analytics, audit, SPA serving + `/healthz` | **115 backend tests pass** (73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes), BUILD SUCCESS on isolated `lost_found_test` |
 | Matching | Seven-factor `rules-v3` (IMAGE 30, CATEGORY 15, NAME 15, DESCRIPTION 15, CHARACTERISTICS 15, DATE 5, LOCATION 5; thresholds 45/75), content-based photo similarity, duplicate cap 0.50, DEFAULT exclusion, snapshots, async recompute with retries + periodic repair, settings reconciliation | `MatchingIntegrationTest` (17), `RuleBasedMatchScorerTest` (16), `ImageFeatureExtractorTest` (11), `ImageFeatureServiceTest` (5), `MatchingRecomputeSchedulerTest` (4); E2E scenarios 1–6 |
 | Frontend | Vue 3 + TypeScript SPA, **22 views / 24 routes**, 2026 editorial redesign, loading/empty/error states, accessible drawers, chart data tables, responsive layouts | Vitest **9 files / 45 tests pass**; `npm run typecheck` passes; `npm run build` passes (Vite 8) |
 | Security | BCrypt, 15-minute HttpOnly JWT cookie + bearer for API clients, revocation, CSRF double-submit guard (incl. Spring Security 7 exemption fix), RBAC, conflict-of-interest checks, upload limits, decode limits, env-only secrets | `AuthIntegrationTest` (9), `CookieCsrfGuardFilter`, security checks in `TEST_REPORT.md` §12 |
@@ -33,16 +33,16 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Design report (3-tier architecture, ERD, API table, wireframes, state machines) | `docs/system-design/DESIGN_REPORT.md`; `docs/system-design/DATABASE_AND_DFD_PROPOSAL.md` | Schema/ERD alignment checked by `database/test_migrations.py` (19 tests) |
 | API reference (80 REST routes + STOMP) | `docs/api/API_REFERENCE.md`; route index in `README.md` | Exercised by backend integration tests and E2E script |
 | Database migrations + snapshots | `database/migrations/V1__*` … `V12__*`, `schema.sql`, `seed.sql` | 19 migration/design checks; snapshots align with migrations; live MySQL 8.4 verification |
-| Spring Boot backend | `backend/src/main/java/edu/university/lostfound/**` | 113 backend tests pass (`mvn --batch-mode test` in `backend-test`, `lost_found_test`) |
+| Spring Boot backend | `backend/src/main/java/edu/university/lostfound/**` | 115 backend tests pass (`mvn --batch-mode test` in `backend-test`, `lost_found_test`) |
 | Vue 3 SPA | `frontend/src/**` (22 views, 24 routes) | 45 Vitest tests; `vue-tsc --noEmit`; Vite 8 production build; Chromium checks 21 Dec 2026 |
-| Automated tests + evidence | `backend/src/test/**`, `database/test_migrations.py`, `frontend/src/test/**`, `docs/testing/e2e/**` | Final results: 113 backend, 19 DB, 45 frontend, 72/72 E2E |
+| Automated tests + evidence | `backend/src/test/**`, `database/test_migrations.py`, `frontend/src/test/**`, `docs/testing/e2e/**` | Final results: 115 backend, 19 DB, 45 frontend, 72/72 E2E |
 | Test report (strategy, per-class results, FT-01…FT-58, bug log, gaps) | `docs/testing/TEST_REPORT.md` | Counts and evidence paths verified against the repository |
 | Reliability QA checklist | `docs/testing/RELIABILITY_QA.md` | Issue-by-issue status updated with final counts |
 | Screenshots | `docs/testing/screenshots/` (9 older, pre-V12) and `docs/testing/screenshots/final-2026-12-21/` (21 fresh) | Described in `docs/testing/screenshots/README.md` |
 | Demonstration data guide | `docs/DEMO_DATA.md`; `database/demo_seed.sql` | `DemoSeedIntegrationTest`; verified against seed/Compose |
 | Photo credits and third-party notices | `docs/PHOTO_CREDITS.md`; `docs/THIRD_PARTY_NOTICES.md` | Local photography sources/licences; software/library attributions |
 | Frontend redesign record | `docs/design/FRONTEND_REDESIGN.md` | Updated verification and known issues |
-| Contribution plan (mapping, authorship, finalization, rewrite status) | `docs/CONTRIBUTION_PLAN.md` | Matches `git shortlog` / `git log` at 70 commits (56 team-phase + 14 finalization, including docs/deck) |
+| Contribution plan (mapping, authorship, finalization, rewrite status) | `docs/CONTRIBUTION_PLAN.md` | Matches `git shortlog` / `git log` at 73 commits (56 team-phase + 17 finalization, including docs/deck/OpenAPI) |
 | Presentation (16 slides, 16:9) and presenter outline | `docs/presentation/The_Found_Desk_Presentation.pptx`; `docs/presentation/PRESENTATION_OUTLINE.md` | Deck rebuilt to match the 16-slide outline; 10-minute timings and Q&A hints included |
 | README and setup guide | `README.md`, `.env.example`, `database/README.md` | Compose profiles (`migration`, `demo`, `test`, `app`) documented; `test-db-init` auto-creates `lost_found_test` |
 | Deployment bundle + guide | `Dockerfile`, `compose.prod.yaml`, `deploy/Caddyfile`, `.env.production.example`, `docs/DEPLOYMENT.md` | Local production-bundle smoke on 21 Dec 2026 (see `TEST_REPORT.md` §10); public cloud deployment pending provider credentials |
@@ -51,7 +51,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 
 | Check | Result |
 |---|---|
-| Backend full suite (`mvn --batch-mode test`, `lost_found_test`) | **113 passed, 0 failed, 0 errors, 0 skipped — BUILD SUCCESS** (71 integration + 42 unit) |
+| Backend full suite (`mvn --batch-mode test`, `lost_found_test`) | **115 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** (73 integration + 42 unit) |
 | Database contract (`python -m unittest database.test_migrations`) | **19 passed** |
 | Live DB structure | 32 tables, 33 PKs, 55 FKs, 113 indexes, 20 unique, 31 CHECK, InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12; `system_settings` 15 seeded + runtime `matching.applied_configuration` (16 after first app start); 7 orphan inserts rejected (MySQL 1452) |
 | Frontend (`npm test`, `npm run typecheck`, `npm run build`) | **45 tests pass** (9 files); typecheck passes; build passes |
@@ -69,15 +69,15 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
    provision a host with Docker (e.g. a VPS with a DNS name), fill `.env.production`, run
    `docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d --build`,
    bootstrap the first admin, verify HTTPS/cookies/CSRF/WebSocket, and record the URL.
-2. **Git remote alignment / main push** - **pending explicit authorization**. Local `main` has 70
-   commits (56 rewritten team-phase commits + 14 finalization commits). The final tree was pushed
+2. **Git remote alignment / main push** - **pending explicit authorization**. Local `main` has 73
+   commits (56 rewritten team-phase commits + 17 finalization commits). The final tree was pushed
    non-destructively to `origin/final-submission`; `origin/main` is still the old 23-commit
    single-author history at `9bf5ab9`. Aligning `main` needs either a force-with-lease push (after
    saving `9bf5ab9` as a remote backup ref) or a `merge -s ours origin/main` fast-forward, both
    requiring explicit team authorization. No force-push has been performed. Backup refs exist:
    `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main` at `4385e62`.
 3. **Final ZIP submission package** - built as `The_Found_Desk_University_Lost_and_Found_System_2026-12-25.zip`
-   (357 files, ~15.4 MB, clean 70-commit tree). **Naming/team-size confirmation needed:** the course
+   (357 files, ~15.4 MB, clean 73-commit tree). **Naming/team-size confirmation needed:** the course
    convention uses a two-StudentID pattern (`StudentID1_StudentID2_<topic>.zip`), while this team
    has four members - **to confirm with the instructor** (together with any remaining team-ID/topic
    details); rename the ZIP once confirmed.
@@ -94,7 +94,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
   WebSocket push only).
 - Object storage for report photos and claim evidence, STOMP broker relay/sticky sessions for
   multiple API instances, location-scoped staff permissions.
-- Archive/expiry automation and generated OpenAPI specification.
+- Archive/expiry automation and a browser-driver suite in CI.
 - Frontend aggregate endpoint for public "items returned / reunions" homepage stats.
 
 ## 5. Course requirements context (concise and honest)

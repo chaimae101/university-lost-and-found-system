@@ -13,7 +13,7 @@ reference-data administration, matching and guidance settings, and an opt-in dem
 set. The production bundle (single image, `compose.prod.yaml`, Caddy HTTPS profile) is prepared and
 **locally verified**, including persistence across container restarts. A **public cloud HTTPS
 deployment is pending provider credentials — no public URL is claimed**. All regression suites
-pass: backend 113/113, database checks 19/19, frontend 45/45 plus type-check and production build,
+pass: backend 115/115, database checks 19/19, frontend 45/45 plus type-check and production build,
 and API-level E2E 72/72.
 
 ## Features
@@ -264,7 +264,7 @@ not on a private trusted network.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `docker compose --profile test run --rm backend-test` | **113 tests, 0 failures/errors/skipped** — 71 integration across 13 `@SpringBootTest` classes + 42 unit across 5 classes |
+| Backend | `docker compose --profile test run --rm backend-test` | **115 tests, 0 failures/errors/skipped** - 73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes |
 | Database checks | `python -m unittest database.test_migrations` | **19/19 pass**; 7 orphan-FK probes rejected with MySQL 1452 |
 | Frontend tests | `cd frontend; npm test` | **45 pass in 9 files** (Vitest 5.1.2) |
 | Frontend type-check | `cd frontend; npm run typecheck` | Pass (`vue-tsc --noEmit`) |
@@ -273,11 +273,12 @@ not on a private trusted network.
 | Browser screenshots | — | 21 fresh Chromium screenshots in `docs/testing/screenshots/final-2026-12-21/` |
 | Production bundle | see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Image build and local single-origin smoke checks passed (public deployment pending) |
 
-Backend integration classes (13): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
+Backend integration classes (14): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
 `AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9,
 `DemoSeedIntegrationTest` 1, `HandoverIntegrationTest` 5, `MatchingIntegrationTest` 17,
 `ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest` 4,
-`NotificationWebSocketIntegrationTest` 3, `ReportIntegrationTest` 8, `SpaServingIntegrationTest` 3.
+`NotificationWebSocketIntegrationTest` 3, `OpenApiDocumentationIntegrationTest` 2, `ReportIntegrationTest` 8,
+`SpaServingIntegrationTest` 3.
 Unit classes (5): `UserAccountServiceTest` 6, `ImageFeatureExtractorTest` 11,
 `ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 16.
 
@@ -340,6 +341,16 @@ mappings under `/api/v1` across 19 controllers**, plus the infrastructure routes
 (returns `{"status":"UP"}`) and SPA shell forwarding in `SpaForwardController` for `GET /`, `/login`,
 `/register`, `/items/{id}`, `/reports/new`, `/reports/{id}/edit`, `/me`, `/me/{section}`, `/admin`,
 `/admin/{section}` (all `permitAll`; `/api/**` rules unchanged).
+
+**Live interactive API documentation (Swagger UI):** start the backend and open
+`http://localhost:8080/swagger-ui/index.html` - a generated Swagger UI page (OpenAPI 3.1) listing
+every operation with request/response schemas and a **Try it out** button. The raw document is at
+`http://localhost:8080/v3/api-docs` (JSON) and `http://localhost:8080/v3/api-docs.yaml` (YAML). It
+is generated from the real controller mappings and records (94 operations across 76 paths;
+`/healthz` and the SPA shell are hidden). Swagger UI and the OpenAPI document are public `GET`
+routes; the API itself keeps its normal authentication and CSRF rules. In a hardened production
+deployment they can be switched off with `SPRINGDOC_API_DOCS_ENABLED=false` and
+`SPRINGDOC_SWAGGER_UI_ENABLED=false`.
 
 Conventions:
 
@@ -624,7 +635,7 @@ in [`docs/PHOTO_CREDITS.md`](docs/PHOTO_CREDITS.md).
 
 **AI disclosure:** AI coding assistance (OpenCode) was used during final debugging, testing,
 documentation, and deployment preparation on 21 December 2026. Every AI-assisted change was
-reviewed and verified with executed tests (backend 113/113, database 19/19, frontend 45/45 +
+reviewed and verified with executed tests (backend 115/115, database 19/19, frontend 45/45 +
 type-check + build, E2E 72/72, and local production-bundle smoke checks). AI tools are not runtime
 dependencies of the application.
 
@@ -650,7 +661,7 @@ dependencies of the application.
 
 ## Current verification status (21 December 2026)
 
-- Backend: **113 tests pass** (71 integration across 13 `@SpringBootTest` classes + 42 unit across
+- Backend: **115 tests pass** (73 integration across 14 `@SpringBootTest` classes + 42 unit across
   5 classes), 0 failures/errors/skipped, against isolated `lost_found_test` with test-only storage.
 - Database: Flyway **V1–V12**; 32 application tables, 33 PK constraints, 55 FKs, 113 indexes, 20
   unique constraints, 31 CHECK constraints; `schema.sql`/`seed.sql` snapshots aligned; **19/19**

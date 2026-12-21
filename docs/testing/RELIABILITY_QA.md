@@ -9,7 +9,7 @@ was observed after the fixes. Automated coverage is summarised in [`TEST_REPORT.
 
 | Layer | Final result |
 |---|---|
-| Backend suite (`mvn --batch-mode test`, isolated `lost_found_test`) | **113 passed, 0 failed, 0 errors, 0 skipped — BUILD SUCCESS** (71 integration across 13 `@SpringBootTest` classes + 42 unit across 5 classes) |
+| Backend suite (`mvn --batch-mode test`, isolated `lost_found_test`) | **115 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** (73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes) |
 | Database migration/design checks (`python -m unittest database.test_migrations`) | **19 passed** |
 | Live DB structure | 32 tables, 33 PKs, 55 FKs, 113 indexes, 20 unique, 31 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12 |
 | Frontend Vitest | **9 files, 45 tests pass** |

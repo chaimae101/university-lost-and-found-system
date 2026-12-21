@@ -965,5 +965,6 @@ flowchart LR
   settings-signature checks make convergence reliable for a single instance.
 - Trade-off: local filesystem report-image and evidence stores are packaged as persistent Docker
   volumes; production-grade private object storage is not yet integrated.
-- Known gaps: public cloud deployment (no provider credentials), archive/expiry automation, OpenAPI
-  generation, private object storage integration, and browser-driven automated E2E suites.
+- Known gaps: public cloud deployment (no provider credentials), archive/expiry automation,
+  private object storage integration, and browser-driven automated E2E suites. The API also exposes
+  a generated OpenAPI 3.1 document (`/v3/api-docs`) and Swagger UI (`/swagger-ui/index.html`).

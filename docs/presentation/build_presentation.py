@@ -595,7 +595,7 @@ add_notes(slide,
 # ---------------------------------------------------------------------------
 slide = base_slide("12 · Verification", "Tested at every layer — current tree, 21 Dec 2026", 13)
 stat_cards = [
-    ("113", "backend tests", "71 integration · 42 unit\n0 failures · 0 skipped", NAVY, WHITE),
+    ("115", "backend tests", "73 integration · 42 unit\n0 failures · 0 skipped", NAVY, WHITE),
     ("19", "database checks", "schema, seeds, constraints\n+ 7 orphan FK probes rejected", COBALT, WHITE),
     ("45", "frontend tests", "9 Vitest files\n+ typecheck + production build", LAVENDER, NAVY),
     ("72/72", "E2E scenarios", "fresh isolated DB via Vite proxy\nscript + report committed", LIME, NAVY),
@@ -610,13 +610,14 @@ add_paragraphs(slide, [
     ("Backend coverage. ", "Auth + CSRF (incl. cookie-authenticated mutations), RBAC, reports, images, claims/evidence, safekeeping, handovers, matching (thresholds, weights, DEFAULT vs uploads, duplicate cap, concurrency), notifications REST + WebSocket, analytics/audit, SPA shell/health, DB foundation."),
     ("Regression tests for this phase. ", "H-1 timezone round-trips, H-2 API config, M-1…M-4 frontend fixes, CSRF guard bypass, settings refresh, image pixel limits, bounded cache, 5-photo race, recompute retry/recovery, symmetry swap."),
     ("Real-browser checks. ", "Chromium: guest home, admin login, POST /notifications/read-all → 200, analytics 5 charts + 5 data tables, dialog role/aria-modal/Escape/focus, logout, user login; no console errors beyond the expected guest 401 probe."),
+    ("Interactive API docs. ", "Generated OpenAPI 3.1 at /v3/api-docs and Swagger UI at /swagger-ui/index.html (94 operations, 76 paths, infrastructure routes hidden); API auth/CSRF unchanged."),
     ("Evidence in repo. ", "docs/testing/e2e/ (script, 72/72 report, output) · docs/testing/screenshots/final-2026-12-21/ (21 fresh screenshots) · TEST_REPORT.md with per-class counts and bug log."),
-], 0.65, 3.72, 12.0, 3.1, size=10.9, spacing=7.5)
+], 0.65, 3.72, 12.0, 3.1, size=10.2, spacing=6.5)
 add_notes(slide,
-    "[6:35–7:10] On 21 December we re-ran everything on the final tree. Backend: 113 tests, all passing — 71 integration tests across 13 Spring Boot test classes and 42 unit tests. "
+    "[6:35–7:10] On 21 December we re-ran everything on the final tree. Backend: 115 tests, all passing - 73 integration tests across 14 Spring Boot test classes and 42 unit tests, including the new OpenAPI/Swagger checks. "
     "Database: 19 static migration checks, plus live probes showing orphans are rejected by MySQL. Frontend: 45 Vitest tests, type-check and production build. End-to-end: all 72 "
     "scenarios passed against a freshly migrated, demo-seeded isolated database, including the new CSRF enforcement and asynchronous matching. We also drove the app in a real "
-    "Chromium browser and captured 21 fresh screenshots. The Test Report lists every class and the bug log; nothing in this deck is an unexecuted claim.")
+    "Chromium browser and captured 21 fresh screenshots. The API also exposes generated OpenAPI 3.1 docs at /v3/api-docs and Swagger UI at /swagger-ui/index.html, covered by two new integration tests. The Test Report lists every class and the bug log; nothing in this deck is an unexecuted claim.")
 
 # ---------------------------------------------------------------------------
 # 14. Deployment
@@ -695,7 +696,7 @@ add_text(slide, "WHERE WE ARE", 0.8, 0.7, 8, 0.3, 12, True, LIME)
 add_text(slide, "Delivered, verified —\nand honest about what is next.", 0.76, 1.1, 9.6, 1.6, 32, True, WHITE, DISPLAY)
 add_paragraphs(slide, [
     ("Delivered. ", "Full-stack lost & found desk: 94 API routes, 32-table schema, rules-v3 photo + text matching, claims/evidence, custody, handovers, notifications, analytics, audit, and a redesigned accessible SPA."),
-    ("Verified. ", "113 backend tests, 19 DB checks, 45 frontend tests, 72/72 E2E scenarios, real browser checks and 21 fresh screenshots — all on the 21 December tree."),
+    ("Verified. ", "115 backend tests, 19 DB checks, 45 frontend tests, 72/72 E2E scenarios, real browser checks and 21 fresh screenshots — all on the 21 December tree."),
     ("Prepared. ", "Reproducible tests, corrected SRS/design/API/test docs, rebuilt presentation, single-image Docker deployment with Caddy HTTPS and persistent volumes (verified locally)."),
     ("Next. ", "Public HTTPS deployment once provider credentials are available; Git remote alignment with explicit authorization; perceptual duplicate-image hashing; broader browser automation in CI; further matching heuristic tuning."),
 ], 0.8, 2.95, 7.6, 3.25, size=11.2, color=RGBColor(0xDD, 0xE2, 0xF2), spacing=8, bold_color=LIME)
@@ -703,7 +704,7 @@ add_text(slide, "Questions?", 0.8, 6.35, 6, 0.6, 28, True, LIME, DISPLAY)
 add_text(slide, "Report it  ·  Find it  ·  Claim it  ·  Get it back", 7.0, 6.55, 5.5, 0.35, 12.5, True, WHITE, align=PP_ALIGN.RIGHT)
 add_footer(slide, 16, dark=True)
 add_notes(slide,
-    "[8:25–9:00 + Q&A] To conclude: the system is complete end to end and verified on the current tree — 113 backend tests, 19 database checks, 45 frontend tests, 72 end-to-end "
+    "[8:25–9:00 + Q&A] To conclude: the system is complete end to end and verified on the current tree - 115 backend tests, 19 database checks, 45 frontend tests, 72 end-to-end "
     "scenarios and fresh browser evidence. The documentation set is accurate, the presentation is rebuilt, and a single-image Docker deployment is ready and locally verified. "
     "The one thing we are not claiming is a public cloud URL, because no provider credentials were available; that is the first next step. Thank you — we are happy to take questions "
     "on architecture, database keys, security, matching, testing, or team contributions.")

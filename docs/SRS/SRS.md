@@ -332,7 +332,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | NFR-11 | Auditability | Significant administrative/workflow actions append actor, action, resource, summary, and timestamp. |
 | NFR-12 | Portability | Local Docker Compose workflow and production Compose file; configuration through environment variables; no committed secrets. |
 | NFR-13 | Compatibility | MySQL 8.4/InnoDB; current evergreen browsers; Java 21; Vite 8 build. |
-| NFR-14 | Testability | Backend suite 113 tests (71 integration across 13 `@SpringBootTest` classes + 42 unit across 5 classes), database checks 19/19, frontend 45 Vitest tests in 9 files, `vue-tsc --noEmit`, Vite production build, and 72/72 API-level end-to-end scenarios. |
+| NFR-14 | Testability | Backend suite 115 tests (73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes), database checks 19/19, frontend 45 Vitest tests in 9 files, `vue-tsc --noEmit`, Vite production build, and 72/72 API-level end-to-end scenarios. |
 | NFR-15 | Image safety | Report image decoding checks 36,000,000 pixels and 12,000 px per side from the header before decoding; only `USER_UPLOAD` photos are read for matching; byte-identical uploads are capped at 0.50 similarity. |
 | NFR-16 | Deployability | Production serves the built SPA and API from one Spring Boot process on one origin; the SPA uses same-origin `/api` only (`withXSRFToken: true`, no `VITE_API_BASE_URL`); single image plus MySQL and optional Caddy HTTPS with persistent volumes. |
 
@@ -537,15 +537,16 @@ The release is acceptable for the course baseline when:
    migrations; all 19 database/migration checks pass; 7 orphan foreign-key probes are rejected with
    MySQL 1452; the schema has 32 application tables, 33 primary-key constraints, 55 foreign keys,
    113 indexes, 20 unique constraints, and 31 CHECK constraints.
-2. The full Maven suite passes 113/113 with 0 failures, errors, or skipped tests: 71 integration
-   tests across 13 `@SpringBootTest` classes (`AdminInsightsIntegrationTest` 3,
+2. The full Maven suite passes 115/115 with 0 failures, errors, or skipped tests: 73 integration
+   tests across 14 `@SpringBootTest` classes (`AdminInsightsIntegrationTest` 3,
    `AdminAccountIntegrationTest` 2, `AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5,
    `DatabaseFoundationTest` 9, `DemoSeedIntegrationTest` 1, `HandoverIntegrationTest` 5,
    `MatchingIntegrationTest` 17, `ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest`
-   4, `NotificationWebSocketIntegrationTest` 3, `ReportIntegrationTest` 8,
-   `SpaServingIntegrationTest` 3) plus 42 unit tests across 5 classes (`UserAccountServiceTest` 6,
+   4, `NotificationWebSocketIntegrationTest` 3, `OpenApiDocumentationIntegrationTest` 2,
+   `ReportIntegrationTest` 8, `SpaServingIntegrationTest` 3) plus 42 unit tests across 5 classes (`UserAccountServiceTest` 6,
    `ImageFeatureExtractorTest` 11, `ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4,
-   `RuleBasedMatchScorerTest` 16).
+   `RuleBasedMatchScorerTest` 16). A generated OpenAPI 3.1 document is served at `/v3/api-docs`
+   and an interactive Swagger UI at `/swagger-ui/index.html` (94 operations across 76 paths).
 3. Frontend verification passes: 45 Vitest tests in 9 files, `vue-tsc --noEmit`, and the Vite
    production build.
 4. API-level end-to-end verification passes 72/72 scenarios on a freshly migrated demo-seeded
@@ -557,8 +558,8 @@ The release is acceptable for the course baseline when:
    deployment is not performed and no public URL is claimed.
 6. No secret, `.env`, evidence file, `target/`, `node_modules/`, or `dist/` is committed.
 7. Known residual gaps are recorded honestly: public cloud deployment (no provider credentials),
-   archive/expiry automation, OpenAPI generation, private object storage integration, and
-   browser-driven automated end-to-end tests.
+   archive/expiry automation, private object storage integration, and browser-driven automated
+   end-to-end tests.
 
 ## 9. Glossary and assumptions
 

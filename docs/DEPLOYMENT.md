@@ -347,6 +347,11 @@ docker compose --env-file .env.production -f compose.prod.yaml up -d --build
   only public application ports.
 - Never load `demo_seed.sql`, the demonstration password (`DemoPass!2026`), or `@demo.lostfound.test`
   accounts into production.
+- The generated OpenAPI document (`/v3/api-docs`, `/v3/api-docs.yaml`) and Swagger UI
+  (`/swagger-ui/index.html`) are public `GET` routes and expose route/schema information only (no
+  data, no credentials). Keep them for demos, or disable them in a hardened production
+  environment with `SPRINGDOC_API_DOCS_ENABLED=false` and `SPRINGDOC_SWAGGER_UI_ENABLED=false`.
+  The API endpoints themselves keep their normal authentication and CSRF enforcement either way.
 - Clear `BOOTSTRAP_ADMIN_SECRET` after the first administrator exists; the endpoint is disabled
   (`503`) when the secret is blank and refuses a second provisioning attempt (`409`).
 - Use least privilege: `ADMIN` only for accounts, reference data, analytics, audit, matching

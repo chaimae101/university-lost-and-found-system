@@ -22,7 +22,7 @@ viewport screenshots captured 21 Dec 2026).
 | 10 | Admin Workspace, Notifications & Analytics | Moderation, review queues, WebSocket, Chart.js | 5:15–5:55 | 0:40 | 5:55 |
 | 11 | Security | JWT cookie, BCrypt, CSRF guard, RBAC, uploads, secrets | 5:55–6:40 | 0:45 | 6:40 |
 | 12 | Frontend Experience | 22 views / 24 routes, redesign, states, accessibility | 6:40–7:20 | 0:40 | 7:20 |
-| 13 | Testing & Verification | 113 backend, 19 DB, 45 Vitest, 72/72 E2E, 21 screenshots | 7:20–8:15 | 0:55 | 8:15 |
+| 13 | Testing & Verification | 115 backend, 19 DB, 45 Vitest, 72/72 E2E, 21 screenshots | 7:20–8:15 | 0:55 | 8:15 |
 | 14 | Deployment | Single image, Caddy HTTPS, volumes, health; local-only status | 8:15–8:45 | 0:30 | 8:45 |
 | 15 | Team Contributions & Challenges | 20/13/12/11 planning split, five real challenges & fixes | 8:45–9:30 | 0:45 | 9:30 |
 | 16 | Conclusion & Roadmap | Outcomes, limitations, next steps, Q&A | 9:30–10:00 | 0:30 | 10:00 |
@@ -417,13 +417,15 @@ press Escape to show focus behaviour.
 ## Slide 13 — Testing & Verification
 
 **Key points**
-- **Backend:** **113 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** on isolated
-  `lost_found_test` (MySQL 8.4, Maven/Java 21 in Docker): **71 integration across 13
+- **Backend:** **115 tests, 0 failures, 0 errors, 0 skipped - BUILD SUCCESS** on isolated
+  `lost_found_test` (MySQL 8.4, Maven/Java 21 in Docker): **73 integration across 14
   `@SpringBootTest` classes + 42 unit across 5 classes**.
 - **Database:** **19** migration/design checks; live structural verification — 32 tables, 33 PKs,
   55 FKs, 113 indexes, 20 unique, 31 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12;
   7 orphan-child inserts rejected (1452).
 - **Frontend:** **45 Vitest tests** in 9 files; `npm run typecheck` passes; `npm run build` passes.
+- **API docs:** generated OpenAPI 3.1 (`/v3/api-docs`, 94 operations across 76 paths) and Swagger UI
+  (`/swagger-ui/index.html`); `OpenApiDocumentationIntegrationTest` (2) verifies both and API security.
 - **Live E2E:** **72 passed, 0 failed** (21 Dec 2026) against a fresh isolated `lost_found_e2e`
   database (V1–V12 + demo seed) through the Vite proxy; refreshes CSRF from the rotated cookie and
   polls for async matching.
@@ -493,10 +495,11 @@ locally verified.
   Bouchra Ouakili **13** (requirements/SRS, architecture, database design/ERD, documentation);
   Ilyass Ougaaddi **12** (frontend, UI, API integration, dashboards, presentation assets);
   Ghita Sadek **11** (testing/QA, regression coverage, bug tracking, test documentation).
-- **Finalization commits:** 14 follow-up commits by Chaima Abouhas under the local `chaimae101`
+- **Finalization commits:** 17 follow-up commits by Chaima Abouhas under the local `chaimae101`
   identity (photo-similarity matching + provenance, reliability hardening, frontend fixes + Vitest,
-  CSRF guard, single-image deployment, E2E evidence, rebuilt presentation, documentation alignment
-  and final count/status commits; 70 commits on `main` at hand-off), documented transparently in
+  CSRF guard, single-image deployment, E2E evidence, rebuilt presentation, documentation alignment,
+  OpenAPI/Swagger UI feature, updated docs/evidence and final count/status commits; 73 commits on
+  `main` at hand-off), documented transparently in
   `docs/CONTRIBUTION_PLAN.md`; a 15 Dec author-metadata history rewrite is backed up locally, the
   final tree is pushed to `origin/final-submission`, and `origin/main` has not been force-pushed.
 - **Key challenges & solutions:**
@@ -536,7 +539,7 @@ authorization.
 - **Delivered:** full-stack Found Desk — 32-table MySQL schema (V1–V12), Spring Boot 4.2 API
   (80 REST routes + STOMP), Vue 3 SPA (22 views / 24 routes), explainable seven-factor matching
   with async reliability, private claims/custody/handover, notifications, analytics, audit,
-  single-image HTTPS deployment bundle, 113 backend + 19 DB + 45 frontend tests, 72/72 live E2E,
+  single-image HTTPS deployment bundle, 115 backend + 19 DB + 45 frontend tests, 72/72 live E2E,
   21 screenshots.
 - **Limitations (honest):** public cloud deployment pending; duplicate detection is byte-identical
   SHA-256 only; matching is a heuristic (edge false positives/negatives); frontend tests are
@@ -544,7 +547,7 @@ authorization.
   broker for a single API instance; Git remote not yet aligned/pushed.
 - **Next steps:** public hosted demo (once provider credentials exist), perceptual duplicate
   hashing for re-encoded photos, heuristic tuning from real usage, automated browser test suite,
-  object storage and broker relay for scale, archive/expiry automation, OpenAPI generation.
+  object storage and broker relay for scale, archive/expiry automation, and a browser-driver suite in CI.
 - **Thank you — Questions?** Tagline: "Report it. Find it. Get it back."
 
 **Suggested visual:** `15-user-desk-welcome.png` or a closing card with the tagline and QR/URL
@@ -578,8 +581,8 @@ Thank you — we are happy to take questions."
 | **Async recompute & reconciliation** | Post-commit work on a bounded worker in a fresh `READ_COMMITTED` transaction; max 3 attempts with 1.5 s delay; failures kept in a repair set retried every 5 minutes; queued work deduped; reading matches checks a settings signature and reconciles thresholds/weights before returning results. | `MatchingRecomputeSchedulerTest`, `MatchingIntegrationTest` threshold/weight tests, E2E polling |
 | **Uploads & limits** | Report photos PNG/JPEG/WebP by content, 5 files × 5 MiB; claim evidence PNG/JPEG/PDF 5 × 5 MiB; private evidence store with owner/admin-only `no-store` downloads; images over 36M pixels or 12,000 px/side rejected before decode; corrupt files skipped; LRU cache of 512 without caching failures. | `ReportIntegrationTest`, `ClaimAndSafekeepingIntegrationTest`, `ImageFeatureExtractorTest`, `ImageFeatureServiceTest` |
 | **Concurrency** | Report row lock for photo uploads, claim/handover row locks and generated unique keys for one active claim, one non-cancelled handover, one completed handover, one current match snapshot; concurrent publish tested for one suggestion and one notification per owner. | `ReportIntegrationTest.concurrentPhotoUploadsCannotExceedTheFivePhotoLimit`, `HandoverIntegrationTest`, `MatchingIntegrationTest` |
-| **Tests & evidence** | 113 backend (71 integration + 42 unit), 19 DB checks, 45 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
-| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 10 finalization commits by Chaima under local `chaimae101`; docs commits follow. `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
+| **Tests & evidence** | 115 backend (73 integration + 42 unit), 19 DB checks, 45 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
+| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 17 finalization commits by Chaima under local `chaimae101` (73 commits on `main` at hand-off; final tree pushed to `origin/final-submission`). `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
 | **Deployment status** | Single Docker image (SPA + API), `compose.prod.yaml` + Caddy HTTPS, named volumes, `/healthz`, env secrets; locally verified incl. restart persistence. Public cloud deployment not performed (no provider credentials); no public URL claimed. | Slide 14; §10 of `TEST_REPORT.md`; `Dockerfile`, `compose.prod.yaml` |
 
 ## Presenter honesty checklist
@@ -589,7 +592,7 @@ Thank you — we are happy to take questions."
   explicit authorization.
 - Say "heuristic" for matching, "byte-identical" for duplicate detection, and "API-level script +
   manual Chromium checks" for browser/E2E evidence (the npm suite is unit/component).
-- Quote the final numbers only: **113** backend tests (71 integration + 42 unit), **19** DB checks,
+- Quote the final numbers only: **115** backend tests (73 integration + 42 unit), **19** DB checks,
   **45** Vitest, **72/72** E2E (21 Dec), **21** fresh screenshots.
 - The final ZIP is being prepared per the instructor's naming convention; team size 4 vs the
   two-StudentID pattern is to confirm with the instructor.

@@ -7,7 +7,7 @@
 | Version | 1.3 (final verification) |
 | Date | 2026-12-21 |
 | Environment | Windows host; Docker Desktop; `maven:3.9.12-eclipse-temurin-21`; MySQL 8.4; Node 24 / Vite 8 / Vitest 5.1.2; Python 3 |
-| Backend suite | **113 passed, 0 failed, 0 errors, 0 skipped — BUILD SUCCESS** on the isolated test database `lost_found_test` (71 integration across 13 `@SpringBootTest` classes + 42 unit across 5 classes) |
+| Backend suite | **115 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** on the isolated test database `lost_found_test` (73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes) |
 | Migration/design checks | **19 passed** (`python -m unittest database.test_migrations`) |
 | Database structural verification | **32 application tables, 33 PK constraints, 55 FKs, 113 indexes, 20 unique constraints, 31 CHECK constraints**, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12 |
 | Frontend | **45 Vitest tests pass** across 9 test files; `npm run typecheck` passes; `npm run build` passes |
@@ -26,7 +26,7 @@ own evidence file, and no layer is presented as something it is not.
    settings, V9 affiliation/location/staff additions, V10 notification dedupe / current-pair
    uniqueness / characteristic factor, V11 visual and contextual matching, and V12 image-origin
    provenance (`USER_UPLOAD` vs `DEFAULT`).
-2. **Backend integration tests** (13 `@SpringBootTest` classes) run against a real MySQL 8.4 schema
+2. **Backend integration tests** (14 `@SpringBootTest` classes) run against a real MySQL 8.4 schema
    and exercise HTTP auth, CSRF (including the cookie-authenticated CSRF guard), roles, university
    verification, staff permissions, workflow transitions, concurrency, order-independent matching,
    privacy, report images, notifications/deduplication, WebSocket delivery, moderation/audit,
@@ -113,9 +113,9 @@ docker compose --env-file .env.production -f compose.prod.yaml up -d --build
 
 | Suite | Tests | Result |
 |---|---:|---|
-| Backend integration (`@SpringBootTest`, 13 classes) | 71 | Pass |
+| Backend integration (`@SpringBootTest`, 14 classes) | 73 | Pass |
 | Backend unit (5 classes) | 42 | Pass |
-| **Backend total (18 classes)** | **113** | **Pass — 0 failures, 0 errors, 0 skipped, BUILD SUCCESS** |
+| **Backend total (19 classes)** | **115** | **Pass — 0 failures, 0 errors, 0 skipped, BUILD SUCCESS** |
 | Database migration/design checks (`database.test_migrations`) | 19 | Pass |
 | Frontend Vitest (9 files) | 45 | Pass |
 | Frontend type check (`vue-tsc --noEmit`) | — | Pass |
@@ -142,12 +142,13 @@ Per-class results from the final full run on `lost_found_test`:
 | 11 | `NotificationWebSocketIntegrationTest` | Integration | 3 | Pass | Authenticated STOMP connection, after-commit push, unauthenticated handshake rejection, no duplicate push |
 | 12 | `ReportIntegrationTest` | Integration | 8 | Pass | Report CRUD/moderation/search, privacy, photos, concurrent photo limit, combined filters, pagination |
 | 13 | `SpaServingIntegrationTest` | Integration | 3 | Pass | Packaged SPA shell for client routes without auth, `/healthz`, API routes keep their security instead of falling back to the SPA |
-| 14 | `UserAccountServiceTest` | Unit | 6 | Pass | Registration/duplicate email, password hashing, login failures, role assignment, profile update, active-user rules |
-| 15 | `ImageFeatureExtractorTest` | Unit | 11 | Pass | Identical/similar photo features, JPEG/resolution/rotation/brightness variation, WebP, PNG on disk, corrupt/unreadable files skipped, pixel/side-length limits, invalid dimensions |
-| 16 | `ImageFeatureServiceTest` | Unit | 5 | Pass | Cache reuse, unreadable/corrupt files not cached, bounded LRU eviction, DEFAULT placeholders skipped, duplicate-upload cap |
-| 17 | `MatchingRecomputeSchedulerTest` | Unit | 4 | Pass | Retry then success, exhausted failures kept for periodic repair and recovered, dedupe of queued work, runs outside a transaction immediately |
-| 18 | `RuleBasedMatchScorerTest` | Unit | 16 | Pass | Full transparent seven-factor score, photo variation, category/location/date conflicts, synonyms, no-photo redistribution, no-description case, date bands, characteristics/word forms, containment name similarity, deterministic symmetry (swaps report order and kinds), invalid kinds/weights |
-| | **Total** | **13 integration + 5 unit** | **113** | **Pass** | 71 integration + 42 unit |
+| 14 | `OpenApiDocumentationIntegrationTest` | Integration | 2 | Pass | Generated OpenAPI 3.1 document at `/v3/api-docs` (76 paths / 94 operations, key API routes present, infrastructure routes hidden), Swagger UI at `/swagger-ui/index.html` and `/swagger-ui.html` redirect, API authentication unchanged (401) |
+| 15 | `UserAccountServiceTest` | Unit | 6 | Pass | Registration/duplicate email, password hashing, login failures, role assignment, profile update, active-user rules |
+| 16 | `ImageFeatureExtractorTest` | Unit | 11 | Pass | Identical/similar photo features, JPEG/resolution/rotation/brightness variation, WebP, PNG on disk, corrupt/unreadable files skipped, pixel/side-length limits, invalid dimensions |
+| 17 | `ImageFeatureServiceTest` | Unit | 5 | Pass | Cache reuse, unreadable/corrupt files not cached, bounded LRU eviction, DEFAULT placeholders skipped, duplicate-upload cap |
+| 18 | `MatchingRecomputeSchedulerTest` | Unit | 4 | Pass | Retry then success, exhausted failures kept for periodic repair and recovered, dedupe of queued work, runs outside a transaction immediately |
+| 19 | `RuleBasedMatchScorerTest` | Unit | 16 | Pass | Full transparent seven-factor score, photo variation, category/location/date conflicts, synonyms, no-photo redistribution, no-description case, date bands, characteristics/word forms, containment name similarity, deterministic symmetry (swaps report order and kinds), invalid kinds/weights |
+| | **Total** | **14 integration + 5 unit** | **115** | **Pass** | 73 integration + 42 unit |
 
 ### 5.1 Unit test coverage
 
@@ -454,7 +455,7 @@ behaviour`, or `Resolved operationally`.
 | BUG-02 | High | CSRF cookie scoped to `/api/v1` was unreadable by the SPA at `/register`, causing 403 on register/login | Scoped `XSRF-TOKEN` to `/` | `AuthIntegrationTest` CSRF tests; E2E 72/72 | Fixed / Verified |
 | BUG-03 | Medium | Handover completion rejected a future completion time | Expected validation; UI defaults to current time | `HandoverIntegrationTest` | Expected behaviour |
 | BUG-04 | Medium | First admin could not review a claim on a report they owned | Expected conflict-of-interest rule | `ClaimAndSafekeepingIntegrationTest` | Expected behaviour |
-| BUG-05 | Low | Test database pollution from manual UI fixtures broke clean-schema assumptions | Isolated test database (`lost_found_test`), auto-created by `test-db-init`, and isolated test storage | Final full Maven run on `lost_found_test` (113/113) | Resolved operationally |
+| BUG-05 | Low | Test database pollution from manual UI fixtures broke clean-schema assumptions | Isolated test database (`lost_found_test`), auto-created by `test-db-init`, and isolated test storage | Final full Maven run on `lost_found_test` (115/115) | Resolved operationally |
 | BUG-06 | Low | Deprecated icon package warning | Switched to `@lucide/vue` | `npm run build` | Fixed |
 | BUG-07 | Low | TypeScript 7 conflicted with vue-tsc/Volar peer range | Pinned TypeScript 6.0.3 | `npm run typecheck`, `npm run build` | Fixed |
 | BUG-08 | High | Demo seed confirmed suggestions pointed at recovered/returned reports and stale fingerprints; `GET /api/v1/matches` returned `409` for the whole Matches tab | V10 retires legacy snapshots and adds current-pair uniqueness; startup/admin reconciliation restores current snapshots; read validation no longer fails on legacy fingerprints; seed marks historical rows non-current and links notifications only to current eligible suggestions | `MatchingIntegrationTest`, `DemoSeedIntegrationTest`; E2E scenario 5 | Fixed / Verified |
@@ -495,8 +496,9 @@ behaviour`, or `Resolved operationally`.
   evidence comes from the API-level `live_e2e.py` script (through the Vite proxy) and manual Chromium
   verification on 21 Dec 2026.
 - **No load/performance or 5xx fault-injection suite.**
-- **Archive/expiry automation and generated OpenAPI remain unimplemented** (expiry visibility rules
-  exist; scheduled archival does not).
+- **Archive/expiry automation remains unimplemented** (expiry visibility rules exist; scheduled
+  archival does not). The generated OpenAPI 3.1 document and Swagger UI are available at
+  `/v3/api-docs` and `/swagger-ui/index.html`.
 - **Real-time delivery** uses the simple STOMP broker, which targets one API instance; horizontal
   scaling would need a broker relay/sticky sessions.
 - **File storage** for claim evidence and report photos is the local filesystem (Docker named

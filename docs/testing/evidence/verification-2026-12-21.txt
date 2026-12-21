@@ -1,4 +1,4 @@
-The Found Desk - final verification evidence (21 December 2026)
+The Found Desk - final verification evidence (21 December 2026, updated after adding OpenAPI/Swagger UI)
 ======================================================================
 
 BACKEND TESTS - isolated lost_found_test (MySQL 8.4), Maven in Docker
@@ -28,13 +28,19 @@ Command: python -m unittest database.test_migrations -v
   Ran 19 tests in 0.066s
   OK
 
-FRONTEND TESTS (Vitest 5.1.2, jsdom)
+FRONTEND TESTS (Vitest 5.1.2, jsdom) - frontend code unchanged since the last full run
   Test Files  9 passed (9)
   Tests  45 passed (45)
-  Duration  10.50s (environment 76%, import 12%, setup 7%, transform 3%, tests 3%)
+  Duration  9.00s (environment 77%, import 11%, setup 5%, transform 3%, tests 3%)
 
 FRONTEND TYPE-CHECK AND PRODUCTION BUILD
 Command: npx vue-tsc --noEmit  -> exit code 0
+
+LIVE API DOCUMENTATION (added 21 Dec 2026)
+  GET /v3/api-docs -> 200, OpenAPI 3.1.0, title 'The Found Desk - University Lost & Found API', 76 paths / 94 operations
+  GET /swagger-ui/index.html -> 200 (Swagger UI rendered in Chromium: 94 operations, 0 console errors); /swagger-ui.html redirects to the UI
+  /healthz and SPA-forwarding routes are hidden from the document; /api/v1/users/me remains 401 unauthenticated
+  Covered by OpenApiDocumentationIntegrationTest (2 tests) inside the 115-test backend run
 
 API-LEVEL END-TO-END (isolated freshly migrated + demo-seeded lost_found_e2e, via Vite proxy)
 Evidence: docs/testing/e2e/live_e2e_report.json, docs/testing/e2e/live_e2e_output.txt, docs/testing/e2e/live_e2e.py
@@ -50,5 +56,6 @@ REAL-BROWSER VERIFICATION (Chromium, 21 December 2026)
   Guest home, admin login, POST /api/v1/notifications/read-all -> 200 (Axios + CSRF guard)
   Admin analytics: 8 metric cards, 5 chart canvases, 5 data tables, 0 empty charts
   Match drawer: role=dialog, aria-modal=true, focus inside, Escape closes
+  Swagger UI at /swagger-ui/index.html rendered 94 operations with 0 console errors
   Logout, user login as E2E user, user desk pages; console errors: only expected guest 401 probes
   Screenshots: docs/testing/screenshots/final-2026-12-21/ (21 files)
