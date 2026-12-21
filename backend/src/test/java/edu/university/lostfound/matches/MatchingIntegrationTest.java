@@ -604,6 +604,12 @@ class MatchingIntegrationTest {
         JsonNode placeholderMatch = latestMatch(lostOwner, lostId, foundId);
         assertEquals(0.0, factor(placeholderMatch, "IMAGE").path("contributionPoints").asDouble(), 0.01);
         assertEquals("IMAGE_NOT_PROVIDED", factor(placeholderMatch, "IMAGE").path("explanationCode").asText());
+        // List responses must carry the human-readable explanation for every factor.
+        for (JsonNode matchFactor : placeholderMatch.path("factors")) {
+            assertFalse(
+                    matchFactor.path("explanation").asText().isBlank(),
+                    "Missing explanation for " + matchFactor.path("factorCode").asText());
+        }
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM item_images WHERE report_id IN (?, ?) AND image_origin = 'DEFAULT'",
                 Integer.class,

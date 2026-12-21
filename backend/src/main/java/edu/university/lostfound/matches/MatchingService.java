@@ -365,6 +365,16 @@ public class MatchingService {
             }
             MatchingReport own = lost.reporterId() == userId ? lost : found;
             MatchingReport other = lost.reporterId() == userId ? found : lost;
+            List<MatchFactorResponse> matchFactors = factors
+                    .getOrDefault(suggestion.suggestionId(), List.of())
+                    .stream()
+                    .map(factor -> new MatchFactorResponse(
+                            factor.factorCode(),
+                            factor.displayName(),
+                            factor.contributionPoints(),
+                            factor.explanationCode(),
+                            explanation(factor.explanationCode())))
+                    .toList();
             content.add(new UserMatchResponse(
                     suggestion.suggestionId(),
                     own.reportId(),
@@ -373,7 +383,7 @@ public class MatchingService {
                     strength(suggestion.score(), settings.strongScore()),
                     suggestion.reviewStatus(),
                     suggestion.createdAt(),
-                    factors.getOrDefault(suggestion.suggestionId(), List.of())));
+                    matchFactors));
         }
         return content;
     }
