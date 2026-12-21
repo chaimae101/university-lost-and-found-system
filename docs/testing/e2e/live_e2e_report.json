@@ -1,0 +1,1122 @@
+{
+  "scenarios": [
+    {
+      "name": "S1 identical photo, lost first",
+      "lost": {
+        "suggestionId": 7009,
+        "ownReportId": 8023,
+        "otherReportId": 8024,
+        "otherTitle": "Black analog wristwatch",
+        "score": 84.05,
+        "strength": "STRONG",
+        "reviewStatus": "PENDING",
+        "factors": {
+          "CATEGORY": {
+            "points": 15.0,
+            "code": "CATEGORY_SAME",
+            "text": "The reports use the same item category."
+          },
+          "CHARACTERISTICS": {
+            "points": 15.0,
+            "code": "CHARACTERISTICS_MATCH",
+            "text": "The reports share distinguishing details such as color, material, or condition."
+          },
+          "DATE": {
+            "points": 5.0,
+            "code": "DATE_WITHIN_24_HOURS",
+            "text": "The reported dates are within 24 hours."
+          },
+          "DESCRIPTION": {
+            "points": 14.05,
+            "code": "DESCRIPTION_SHARED_TERMS",
+            "text": "The public descriptions share several terms."
+          },
+          "IMAGE": {
+            "points": 15.0,
+            "code": "IMAGE_DUPLICATE_UPLOAD",
+            "text": "The same image file was uploaded to both reports, so visual similarity was given limited weight. The other details still count."
+          },
+          "LOCATION": {
+            "points": 5.0,
+            "code": "LOCATION_SAME",
+            "text": "The reports use the same campus location."
+          },
+          "NAME": {
+            "points": 15.0,
+            "code": "NAME_CLOSE",
+            "text": "The item names have strong keyword overlap."
+          }
+        }
+      },
+      "found_view_score": 84.05,
+      "L1": 8023,
+      "F1": 8024
+    },
+    {
+      "name": "S2 pre-existing matches for found-first report F2",
+      "beforeL2": [
+        [
+          7010,
+          8005,
+          62.56,
+          "POTENTIAL"
+        ],
+        [
+          7011,
+          8023,
+          48.18,
+          "POTENTIAL"
+        ]
+      ]
+    },
+    {
+      "name": "S2 angle/lighting + synonyms, found first",
+      "match": {
+        "suggestionId": 7013,
+        "ownReportId": 8026,
+        "otherReportId": 8025,
+        "otherTitle": "Silver smartphone",
+        "score": 89.27,
+        "strength": "STRONG",
+        "reviewStatus": "PENDING",
+        "factors": {
+          "CATEGORY": {
+            "points": 15.0,
+            "code": "CATEGORY_SAME",
+            "text": "The reports use the same item category."
+          },
+          "CHARACTERISTICS": {
+            "points": 10.71,
+            "code": "CHARACTERISTICS_MATCH",
+            "text": "The reports share distinguishing details such as color, material, or condition."
+          },
+          "DATE": {
+            "points": 5.0,
+            "code": "DATE_WITHIN_24_HOURS",
+            "text": "The reported dates are within 24 hours."
+          },
+          "DESCRIPTION": {
+            "points": 12.21,
+            "code": "DESCRIPTION_SHARED_TERMS",
+            "text": "The public descriptions share several terms."
+          },
+          "IMAGE": {
+            "points": 28.22,
+            "code": "IMAGE_VERY_SIMILAR",
+            "text": "The public photos look very similar in layout, shape, and color."
+          },
+          "LOCATION": {
+            "points": 5.0,
+            "code": "LOCATION_SAME",
+            "text": "The reports use the same campus location."
+          },
+          "NAME": {
+            "points": 13.13,
+            "code": "NAME_CLOSE",
+            "text": "The item names have strong keyword overlap."
+          }
+        }
+      },
+      "L2": 8026,
+      "F2": 8025
+    },
+    {
+      "name": "S3 text-only, no photos",
+      "match": {
+        "suggestionId": 7016,
+        "ownReportId": 8027,
+        "otherReportId": 8028,
+        "otherTitle": "Navy backpack",
+        "score": 83.46,
+        "strength": "STRONG",
+        "reviewStatus": "PENDING",
+        "factors": {
+          "CATEGORY": {
+            "points": 21.43,
+            "code": "CATEGORY_SAME",
+            "text": "The reports use the same item category."
+          },
+          "CHARACTERISTICS": {
+            "points": 10.71,
+            "code": "CHARACTERISTICS_MATCH",
+            "text": "The reports share distinguishing details such as color, material, or condition."
+          },
+          "DATE": {
+            "points": 7.14,
+            "code": "DATE_WITHIN_24_HOURS",
+            "text": "The reported dates are within 24 hours."
+          },
+          "DESCRIPTION": {
+            "points": 15.61,
+            "code": "DESCRIPTION_SHARED_TERMS",
+            "text": "The public descriptions share several terms."
+          },
+          "IMAGE": {
+            "points": 0.0,
+            "code": "IMAGE_NOT_PROVIDED",
+            "text": "One or both reports have no uploaded photo to compare, so the other details were weighted more."
+          },
+          "LOCATION": {
+            "points": 7.14,
+            "code": "LOCATION_SAME",
+            "text": "The reports use the same campus location."
+          },
+          "NAME": {
+            "points": 21.43,
+            "code": "NAME_CLOSE",
+            "text": "The item names have strong keyword overlap."
+          }
+        }
+      },
+      "L3": 8027,
+      "F3": 8028
+    },
+    {
+      "name": "S4a same name, different category",
+      "match": {
+        "suggestionId": 7021,
+        "ownReportId": 8029,
+        "otherReportId": 8030,
+        "otherTitle": "Blue backpack",
+        "score": 78.57,
+        "strength": "STRONG",
+        "reviewStatus": "PENDING",
+        "factors": {
+          "CATEGORY": {
+            "points": 0.0,
+            "code": "CATEGORY_DIFFERENT",
+            "text": "The reports use different item categories."
+          },
+          "CHARACTERISTICS": {
+            "points": 21.43,
+            "code": "CHARACTERISTICS_MATCH",
+            "text": "The reports share distinguishing details such as color, material, or condition."
+          },
+          "DATE": {
+            "points": 7.14,
+            "code": "DATE_WITHIN_24_HOURS",
+            "text": "The reported dates are within 24 hours."
+          },
+          "DESCRIPTION": {
+            "points": 21.43,
+            "code": "DESCRIPTION_SHARED_TERMS",
+            "text": "The public descriptions share several terms."
+          },
+          "IMAGE": {
+            "points": 0.0,
+            "code": "IMAGE_NOT_PROVIDED",
+            "text": "One or both reports have no uploaded photo to compare, so the other details were weighted more."
+          },
+          "LOCATION": {
+            "points": 7.14,
+            "code": "LOCATION_SAME",
+            "text": "The reports use the same campus location."
+          },
+          "NAME": {
+            "points": 21.43,
+            "code": "NAME_CLOSE",
+            "text": "The item names have strong keyword overlap."
+          }
+        }
+      },
+      "L4": 8029,
+      "F4": 8030
+    },
+    {
+      "name": "S4b different brands/colours",
+      "match": null,
+      "L5": 8031,
+      "F5": 8032,
+      "saved": 0
+    },
+    {
+      "name": "S4c same category, unrelated objects",
+      "match": null,
+      "L6": 8033,
+      "F6": 8034,
+      "saved": 0
+    },
+    {
+      "name": "S4d different location and date",
+      "match": {
+        "suggestionId": 7024,
+        "ownReportId": 8035,
+        "otherReportId": 8036,
+        "otherTitle": "Red folding umbrella",
+        "score": 78.58,
+        "strength": "STRONG",
+        "reviewStatus": "PENDING",
+        "factors": {
+          "CATEGORY": {
+            "points": 12.86,
+            "code": "CATEGORY_BROAD_MATCH",
+            "text": "The reports use a broad or related item category."
+          },
+          "CHARACTERISTICS": {
+            "points": 21.43,
+            "code": "CHARACTERISTICS_MATCH",
+            "text": "The reports share distinguishing details such as color, material, or condition."
+          },
+          "DATE": {
+            "points": 1.43,
+            "code": "DATE_WITHIN_30_DAYS",
+            "text": "The reported dates are within thirty days."
+          },
+          "DESCRIPTION": {
+            "points": 21.43,
+            "code": "DESCRIPTION_SHARED_TERMS",
+            "text": "The public descriptions share several terms."
+          },
+          "IMAGE": {
+            "points": 0.0,
+            "code": "IMAGE_NOT_PROVIDED",
+            "text": "One or both reports have no uploaded photo to compare, so the other details were weighted more."
+          },
+          "LOCATION": {
+            "points": 0.0,
+            "code": "LOCATION_NO_OVERLAP",
+            "text": "The reported locations do not share terms."
+          },
+          "NAME": {
+            "points": 21.43,
+            "code": "NAME_CLOSE",
+            "text": "The item names have strong keyword overlap."
+          }
+        }
+      },
+      "L7": 8035,
+      "F7": 8036
+    }
+  ],
+  "artifacts": {
+    "images": {
+      "watch_a": "C:\\Users\\chaim\\AppData\\Local\\Temp\\opencode\\e2e\\images\\watch_a.png",
+      "watch_b": "C:\\Users\\chaim\\AppData\\Local\\Temp\\opencode\\e2e\\images\\watch_b_angle_light.png",
+      "phone_a": "C:\\Users\\chaim\\AppData\\Local\\Temp\\opencode\\e2e\\images\\phone_a.png",
+      "phone_b": "C:\\Users\\chaim\\AppData\\Local\\Temp\\opencode\\e2e\\images\\phone_b_angle_light.png",
+      "mouse": "C:\\Users\\chaim\\AppData\\Local\\Temp\\opencode\\e2e\\images\\mouse.png",
+      "lamp": "C:\\Users\\chaim\\AppData\\Local\\Temp\\opencode\\e2e\\images\\lamp.png"
+    },
+    "users": {
+      "lost": "e2e.lost.155212@demo.lostfound.test",
+      "found": "e2e.found.155212@demo.lostfound.test",
+      "lostId": 9007,
+      "foundId": 9008
+    }
+  },
+  "reconcile": {
+    "status": 200,
+    "body": "{\"reportsRecomputed\":25,\"algorithmVersion\":\"rules-v3\"}"
+  },
+  "confirm": {
+    "suggestionId": 7013,
+    "score": 89.27,
+    "reviewStatus": "CONFIRMED",
+    "notifications": {
+      "lost": [
+        "Possible match confirmed"
+      ],
+      "found": [
+        "Possible match confirmed"
+      ]
+    }
+  },
+  "claim_flow": {
+    "claimId": 6007,
+    "handoverId": 5005,
+    "claimStatus": "APPROVED",
+    "foundItemStatus": "RETURNED",
+    "lostRecoveryStatus": "RECOVERED",
+    "handoverOutcome": "COMPLETED"
+  },
+  "notifications": {
+    "lost": [
+      [
+        3069,
+        "HANDOVER_COMPLETED",
+        "Item handed over",
+        8024,
+        null,
+        null
+      ],
+      [
+        3068,
+        "HANDOVER_SCHEDULED",
+        "Handover scheduled",
+        8024,
+        null,
+        null
+      ],
+      [
+        3067,
+        "CLAIM_STATUS_CHANGED",
+        "Claim approved",
+        null,
+        6007,
+        null
+      ],
+      [
+        3066,
+        "CLAIM_STATUS_CHANGED",
+        "Claim under review",
+        null,
+        6007,
+        null
+      ],
+      [
+        3064,
+        "CLAIM_SUBMITTED",
+        "Claim submitted",
+        null,
+        6007,
+        null
+      ],
+      [
+        3062,
+        "MATCH_CONFIRMED",
+        "Possible match confirmed",
+        null,
+        null,
+        7013
+      ],
+      [
+        3060,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7024
+      ],
+      [
+        3058,
+        "REPORT_MODERATED",
+        "Report published",
+        8035,
+        null,
+        null
+      ],
+      [
+        3056,
+        "REPORT_MODERATED",
+        "Report published",
+        8033,
+        null,
+        null
+      ],
+      [
+        3054,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7023
+      ],
+      [
+        3051,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7022
+      ],
+      [
+        3050,
+        "REPORT_MODERATED",
+        "Report published",
+        8031,
+        null,
+        null
+      ],
+      [
+        3048,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7021
+      ],
+      [
+        3046,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7020
+      ],
+      [
+        3041,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7018
+      ],
+      [
+        3039,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7017
+      ],
+      [
+        3038,
+        "REPORT_MODERATED",
+        "Report published",
+        8029,
+        null,
+        null
+      ],
+      [
+        3036,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7016
+      ],
+      [
+        3031,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7014
+      ],
+      [
+        3030,
+        "REPORT_MODERATED",
+        "Report published",
+        8027,
+        null,
+        null
+      ],
+      [
+        3028,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7013
+      ],
+      [
+        3026,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7012
+      ],
+      [
+        3025,
+        "REPORT_MODERATED",
+        "Report published",
+        8026,
+        null,
+        null
+      ],
+      [
+        3023,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7011
+      ],
+      [
+        3018,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7009
+      ],
+      [
+        3016,
+        "REPORT_MODERATED",
+        "Report published",
+        8023,
+        null,
+        null
+      ]
+    ],
+    "found": [
+      [
+        3063,
+        "MATCH_CONFIRMED",
+        "Possible match confirmed",
+        null,
+        null,
+        7013
+      ],
+      [
+        3061,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7024
+      ],
+      [
+        3059,
+        "REPORT_MODERATED",
+        "Report published",
+        8036,
+        null,
+        null
+      ],
+      [
+        3057,
+        "REPORT_MODERATED",
+        "Report published",
+        8034,
+        null,
+        null
+      ],
+      [
+        3055,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7023
+      ],
+      [
+        3053,
+        "REPORT_MODERATED",
+        "Report published",
+        8032,
+        null,
+        null
+      ],
+      [
+        3052,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7022
+      ],
+      [
+        3049,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7021
+      ],
+      [
+        3047,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7020
+      ],
+      [
+        3045,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7019
+      ],
+      [
+        3043,
+        "REPORT_MODERATED",
+        "Report published",
+        8030,
+        null,
+        null
+      ],
+      [
+        3042,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7018
+      ],
+      [
+        3037,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7016
+      ],
+      [
+        3035,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7015
+      ],
+      [
+        3033,
+        "REPORT_MODERATED",
+        "Report published",
+        8028,
+        null,
+        null
+      ],
+      [
+        3029,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7013
+      ],
+      [
+        3027,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7012
+      ],
+      [
+        3024,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7011
+      ],
+      [
+        3022,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7010
+      ],
+      [
+        3020,
+        "REPORT_MODERATED",
+        "Report published",
+        8025,
+        null,
+        null
+      ],
+      [
+        3019,
+        "MATCH_SUGGESTED",
+        "Possible match found",
+        null,
+        null,
+        7009
+      ],
+      [
+        3017,
+        "REPORT_MODERATED",
+        "Report published",
+        8024,
+        null,
+        null
+      ]
+    ],
+    "admin": [
+      [
+        3065,
+        "CLAIM_SUBMITTED_REVIEW",
+        "New claim needs review",
+        null,
+        6007,
+        null
+      ],
+      [
+        3009,
+        "CLAIM_SUBMITTED_REVIEW",
+        "New claim needs review",
+        null,
+        6001,
+        null
+      ]
+    ]
+  },
+  "reportIds": {
+    "L1": 8023,
+    "F1": 8024,
+    "L2": 8026,
+    "F2": 8025,
+    "L3": 8027,
+    "F3": 8028,
+    "L4": 8029,
+    "F4": 8030,
+    "L5": 8031,
+    "F5": 8032,
+    "L6": 8033,
+    "F6": 8034,
+    "L7": 8035,
+    "F7": 8036
+  },
+  "results": [
+    {
+      "name": "admin login through site proxy",
+      "status": "PASS",
+      "detail": "demo.admin@demo.lostfound.test"
+    },
+    {
+      "name": "two test accounts registered and logged in",
+      "status": "PASS",
+      "detail": "lost=9007 found=9008"
+    },
+    {
+      "name": "L1 uploaded photo and was published by admin",
+      "status": "PASS",
+      "detail": "reportId=8023"
+    },
+    {
+      "name": "no match exists before the counterpart report is published",
+      "status": "PASS",
+      "detail": "premature=[]"
+    },
+    {
+      "name": "saved match visible to lost reporter for L1<->F1",
+      "status": "PASS",
+      "detail": "[{'suggestionId': 7009, 'ownReportId': 8023, 'otherReportId': 8024, 'otherTitle': 'Black analog wristwatch', 'score': 84.05, 'strength': 'STRONG', 'reviewStatus': 'PENDING', 'factors': {'CATEGORY': {'points': 15.0, 'code': 'CATEGORY_SAME', 'text': 'The reports use the same item category.'}, 'CHARACTERISTICS': {'points': 15.0, 'code': 'CHARACTERISTICS_MATCH', 'text': 'The reports share distinguishing details such as color, material, or condition.'}, 'DATE': {'points': 5.0, 'code': 'DATE_WITHIN_24_HOURS', 'text': 'The reported dates are within 24 hours.'}, 'DESCRIPTION': {'points': 14.05, 'code': 'DESCRIPTION_SHARED_TERMS', 'text': 'The public descriptions share several terms.'}, 'IMAGE': {'points': 15.0, 'code': 'IMAGE_DUPLICATE_UPLOAD', 'text': 'The same image file was uploaded to both reports, so visual similarity was given limited weight. The other details still count.'}, 'LOCATION': {'points': 5.0, 'code': 'LOCATION_SAME', 'text': 'The reports use the same campus location.'}, 'NAME': {'points': 15.0, 'code': 'NAME_CLOSE', 'text': 'The item names have strong keyword overlap.'}}}]"
+    },
+    {
+      "name": "identical-photo match score stays strong with the duplicate cap (>=75)",
+      "status": "PASS",
+      "detail": "84.05"
+    },
+    {
+      "name": "identical-photo match strength is STRONG",
+      "status": "PASS",
+      "detail": "STRONG"
+    },
+    {
+      "name": "duplicate uploaded photo is capped at 15 of 30 image points",
+      "status": "PASS",
+      "detail": "points=15.0 code=IMAGE_DUPLICATE_UPLOAD text=The same image file was uploaded to both reports, so visual similarity was given limited weight. The other details still count."
+    },
+    {
+      "name": "duplicate-upload explanation tells both reporters the same file was used",
+      "status": "PASS",
+      "detail": "The same image file was uploaded to both reports, so visual similarity was given limited weight. The other details still count."
+    },
+    {
+      "name": "all seven factors persisted with explanations",
+      "status": "PASS",
+      "detail": "['CATEGORY', 'CHARACTERISTICS', 'DATE', 'DESCRIPTION', 'IMAGE', 'LOCATION', 'NAME']"
+    },
+    {
+      "name": "match detail endpoint returns the same saved match",
+      "status": "PASS",
+      "detail": "84.05"
+    },
+    {
+      "name": "saved match visible to finder for F1<->L1 (mirrored)",
+      "status": "PASS",
+      "detail": "[7009]"
+    },
+    {
+      "name": "both reporters see the same symmetric score",
+      "status": "PASS",
+      "detail": "lost=84.05 found=84.05"
+    },
+    {
+      "name": "lost reporter receives exactly one match-suggested notification",
+      "status": "PASS",
+      "detail": "[(3018, 'Possible match found', 'Your report \"Black analog wristwatch\" has a possible match. Take a look and check whether it is yours. A match is only a suggestion, not proof of ownership.')]"
+    },
+    {
+      "name": "finder receives exactly one match-suggested notification",
+      "status": "PASS",
+      "detail": "[(3019, 'Possible match found', 'Your report \"Black analog wristwatch\" has a possible match. Take a look and check whether it is yours. A match is only a suggestion, not proof of ownership.')]"
+    },
+    {
+      "name": "match notification links to the suggestion and report",
+      "status": "PASS",
+      "detail": "{'notificationId': 3018, 'eventType': 'MATCH_SUGGESTED', 'title': 'Possible match found', 'body': 'Your report \"Black analog wristwatch\" has a possible match. Take a look and check whether it is yours. A match is only a suggestion, not proof of ownership.', 'reportId': None, 'suggestionId': 7009}"
+    },
+    {
+      "name": "notification detail endpoint returns the same wording",
+      "status": "PASS",
+      "detail": "Possible match found"
+    },
+    {
+      "name": "admin sees exactly one saved suggestion for L1<->F1",
+      "status": "PASS",
+      "detail": "[(7009, None, 84.05, 'PENDING')]"
+    },
+    {
+      "name": "admin match details use algorithm rules-v3",
+      "status": "PASS",
+      "detail": "{'version': 'rules-v3', 'score': 84.05, 'code': 'IMAGE_DUPLICATE_UPLOAD'}"
+    },
+    {
+      "name": "found-first report is matched against existing lost reports before the counterpart arrives",
+      "status": "PASS",
+      "detail": "[(7010, 8005, 62.56, 'POTENTIAL'), (7011, 8023, 48.18, 'POTENTIAL')]"
+    },
+    {
+      "name": "Found->Lost match saved for L2<->F2 with synonym wording",
+      "status": "PASS",
+      "detail": "[{'suggestionId': 7013, 'ownReportId': 8026, 'otherReportId': 8025, 'otherTitle': 'Silver smartphone', 'score': 89.27, 'strength': 'STRONG', 'reviewStatus': 'PENDING', 'factors': {'CATEGORY': {'points': 15.0, 'code': 'CATEGORY_SAME', 'text': 'The reports use the same item category.'}, 'CHARACTERISTICS': {'points': 10.71, 'code': 'CHARACTERISTICS_MATCH', 'text': 'The reports share distinguishing details such as color, material, or condition.'}, 'DATE': {'points': 5.0, 'code': 'DATE_WITHIN_24_HOURS', 'text': 'The reported dates are within 24 hours.'}, 'DESCRIPTION': {'points': 12.21, 'code': 'DESCRIPTION_SHARED_TERMS', 'text': 'The public descriptions share several terms.'}, 'IMAGE': {'points': 28.22, 'code': 'IMAGE_VERY_SIMILAR', 'text': 'The public photos look very similar in layout, shape, and color.'}, 'LOCATION': {'points': 5.0, 'code': 'LOCATION_SAME', 'text': 'The reports use the same campus location.'}, 'NAME': {'points': 13.13, 'code': 'NAME_CLOSE', 'text': 'The item names have strong keyword overlap.'}}}]"
+    },
+    {
+      "name": "angle/lighting variation still produces visual points",
+      "status": "PASS",
+      "detail": "points=28.22 code=IMAGE_VERY_SIMILAR text=The public photos look very similar in layout, shape, and color."
+    },
+    {
+      "name": "synonym pair (Silver smartphone / Mobile phone) reaches the possible threshold",
+      "status": "PASS",
+      "detail": "89.27"
+    },
+    {
+      "name": "finder also sees the Found->Lost match",
+      "status": "PASS",
+      "detail": "[7013]"
+    },
+    {
+      "name": "both users get exactly one notification for the reverse-direction match",
+      "status": "PASS",
+      "detail": "{'lost': [3028], 'found': [3029]}"
+    },
+    {
+      "name": "text-only backpack pair still matches without photos",
+      "status": "PASS",
+      "detail": "[{'suggestionId': 7016, 'ownReportId': 8027, 'otherReportId': 8028, 'otherTitle': 'Navy backpack', 'score': 83.46, 'strength': 'STRONG', 'reviewStatus': 'PENDING', 'factors': {'CATEGORY': {'points': 21.43, 'code': 'CATEGORY_SAME', 'text': 'The reports use the same item category.'}, 'CHARACTERISTICS': {'points': 10.71, 'code': 'CHARACTERISTICS_MATCH', 'text': 'The reports share distinguishing details such as color, material, or condition.'}, 'DATE': {'points': 7.14, 'code': 'DATE_WITHIN_24_HOURS', 'text': 'The reported dates are within 24 hours.'}, 'DESCRIPTION': {'points': 15.61, 'code': 'DESCRIPTION_SHARED_TERMS', 'text': 'The public descriptions share several terms.'}, 'IMAGE': {'points': 0.0, 'code': 'IMAGE_NOT_PROVIDED', 'text': 'One or both reports have no uploaded photo to compare, so the other details were weighted more.'}, 'LOCATION': {'points': 7.14, 'code': 'LOCATION_SAME', 'text': 'The reports use the same campus location.'}, 'NAME': {'points': 21.43, 'code': 'NAME_CLOSE', 'text': 'The item names have strong keyword overlap.'}}}]"
+    },
+    {
+      "name": "missing photos recorded as IMAGE_NOT_PROVIDED with 0 points",
+      "status": "PASS",
+      "detail": "points=0.0 text=One or both reports have no uploaded photo to compare, so the other details were weighted more."
+    },
+    {
+      "name": "score redistributes the image weight across the other factors",
+      "status": "PASS",
+      "detail": "score=83.46 strength=STRONG"
+    },
+    {
+      "name": "backpack synonyms contribute to the NAME factor",
+      "status": "PASS",
+      "detail": "points=21.43 code=NAME_CLOSE"
+    },
+    {
+      "name": "same name in a different category is still a candidate when other signals agree",
+      "status": "PASS",
+      "detail": "[{'suggestionId': 7021, 'ownReportId': 8029, 'otherReportId': 8030, 'otherTitle': 'Blue backpack', 'score': 78.57, 'strength': 'STRONG', 'reviewStatus': 'PENDING', 'factors': {'CATEGORY': {'points': 0.0, 'code': 'CATEGORY_DIFFERENT', 'text': 'The reports use different item categories.'}, 'CHARACTERISTICS': {'points': 21.43, 'code': 'CHARACTERISTICS_MATCH', 'text': 'The reports share distinguishing details such as color, material, or condition.'}, 'DATE': {'points': 7.14, 'code': 'DATE_WITHIN_24_HOURS', 'text': 'The reported dates are within 24 hours.'}, 'DESCRIPTION': {'points': 21.43, 'code': 'DESCRIPTION_SHARED_TERMS', 'text': 'The public descriptions share several terms.'}, 'IMAGE': {'points': 0.0, 'code': 'IMAGE_NOT_PROVIDED', 'text': 'One or both reports have no uploaded photo to compare, so the other details were weighted more.'}, 'LOCATION': {'points': 7.14, 'code': 'LOCATION_SAME', 'text': 'The reports use the same campus location.'}, 'NAME': {'points': 21.43, 'code': 'NAME_CLOSE', 'text': 'The item names have strong keyword overlap.'}}}]"
+    },
+    {
+      "name": "category mismatch is explained with CATEGORY_DIFFERENT and 0 points",
+      "status": "PASS",
+      "detail": "points=0.0 text=The reports use different item categories."
+    },
+    {
+      "name": "category mismatch does not eliminate the strong candidate",
+      "status": "PASS",
+      "detail": "78.57"
+    },
+    {
+      "name": "different brands and colours do not create a saved match",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "unrelated objects in the same category do not create a saved match",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "different date and place still produce a candidate when other signals agree",
+      "status": "PASS",
+      "detail": "[{'suggestionId': 7024, 'ownReportId': 8035, 'otherReportId': 8036, 'otherTitle': 'Red folding umbrella', 'score': 78.58, 'strength': 'STRONG', 'reviewStatus': 'PENDING', 'factors': {'CATEGORY': {'points': 12.86, 'code': 'CATEGORY_BROAD_MATCH', 'text': 'The reports use a broad or related item category.'}, 'CHARACTERISTICS': {'points': 21.43, 'code': 'CHARACTERISTICS_MATCH', 'text': 'The reports share distinguishing details such as color, material, or condition.'}, 'DATE': {'points': 1.43, 'code': 'DATE_WITHIN_30_DAYS', 'text': 'The reported dates are within thirty days.'}, 'DESCRIPTION': {'points': 21.43, 'code': 'DESCRIPTION_SHARED_TERMS', 'text': 'The public descriptions share several terms.'}, 'IMAGE': {'points': 0.0, 'code': 'IMAGE_NOT_PROVIDED', 'text': 'One or both reports have no uploaded photo to compare, so the other details were weighted more.'}, 'LOCATION': {'points': 0.0, 'code': 'LOCATION_NO_OVERLAP', 'text': 'The reported locations do not share terms.'}, 'NAME': {'points': 21.43, 'code': 'NAME_CLOSE', 'text': 'The item names have strong keyword overlap.'}}}]"
+    },
+    {
+      "name": "DATE keeps only a small supporting share for a 20-day gap (within 30 days)",
+      "status": "PASS",
+      "detail": "points=1.43 code=DATE_WITHIN_30_DAYS text=The reported dates are within thirty days."
+    },
+    {
+      "name": "LOCATION has 0 points with a clear explanation",
+      "status": "PASS",
+      "detail": "code=LOCATION_NO_OVERLAP text=The reported locations do not share terms."
+    },
+    {
+      "name": "score stays above the possible threshold without date/location/image",
+      "status": "PASS",
+      "detail": "78.58"
+    },
+    {
+      "name": "admin reconcile endpoint responds",
+      "status": "PASS",
+      "detail": "{\"reportsRecomputed\":25,\"algorithmVersion\":\"rules-v3\"}"
+    },
+    {
+      "name": "reconcile keeps exactly one saved suggestion for L1<->F1 with the same id",
+      "status": "PASS",
+      "detail": "[7009]"
+    },
+    {
+      "name": "admin list still shows one suggestion for L1<->F1 after reconcile",
+      "status": "PASS",
+      "detail": "[7009]"
+    },
+    {
+      "name": "reconcile does not duplicate match notifications",
+      "status": "PASS",
+      "detail": "{'lost': 1, 'found': 1}"
+    },
+    {
+      "name": "admin confirmation saved with review status CONFIRMED",
+      "status": "PASS",
+      "detail": "{'status': 'CONFIRMED', 'history': 1}"
+    },
+    {
+      "name": "both reporters get exactly one match-confirmed notification",
+      "status": "PASS",
+      "detail": "{'lost': [(3062, 'Possible match confirmed')], 'found': [(3063, 'Possible match confirmed')]}"
+    },
+    {
+      "name": "confirmation does not transfer or reserve the found item",
+      "status": "PASS",
+      "detail": "itemStatus=AVAILABLE"
+    },
+    {
+      "name": "confirmed match stays visible to both reporters",
+      "status": "PASS",
+      "detail": "['CONFIRMED']"
+    },
+    {
+      "name": "claim submitted with PENDING status",
+      "status": "PASS",
+      "detail": "{'claimId': 6007, 'status': 'PENDING', 'reportTitle': 'Black analog wristwatch'}"
+    },
+    {
+      "name": "claimant receives a claim-submitted notification",
+      "status": "PASS",
+      "detail": "[(3064, 'Claim submitted', 'Your claim for \"Black analog wristwatch\" was submitted and is pending review.')]"
+    },
+    {
+      "name": "reviewers receive a new-claim notification with a related link",
+      "status": "PASS",
+      "detail": "[(3065, 'CLAIM_SUBMITTED_REVIEW', 'New claim needs review', 'Someone submitted a private claim for \"Black analog wristwatch\".')]"
+    },
+    {
+      "name": "claim appears in the admin pending review queue",
+      "status": "PASS",
+      "detail": "[(6007, 'E2E Lost Owner', 'Black analog wristwatch')]"
+    },
+    {
+      "name": "admin claim details include the private submission",
+      "status": "PASS",
+      "detail": "The watch has a small scratch inside the strap and the crown"
+    },
+    {
+      "name": "admin moves the claim to UNDER_REVIEW",
+      "status": "PASS",
+      "detail": "UNDER_REVIEW"
+    },
+    {
+      "name": "admin approves the claim with a reason",
+      "status": "PASS",
+      "detail": "{'status': 'APPROVED', 'history': 3}"
+    },
+    {
+      "name": "approved claim reserves the found item for collection",
+      "status": "PASS",
+      "detail": "foundItemStatus=RESERVED_FOR_COLLECTION"
+    },
+    {
+      "name": "claimant gets exactly one claim-approved notification",
+      "status": "PASS",
+      "detail": "[(3067, 'Claim approved', 'Your claim for \"Black analog wristwatch\" was approved. Reason: The claim details match the found wristwatch.'), (3066, 'Claim under review', 'Your claim for \"Black analog wristwatch\" is under review. Reason: Checking the claim details.')]"
+    },
+    {
+      "name": "handover scheduled for the approved claim",
+      "status": "PASS",
+      "detail": "{'handoverId': 5005, 'scheduledAt': '2026-12-21T08:22:42'}"
+    },
+    {
+      "name": "claimant sees the scheduled handover in their handover list",
+      "status": "PASS",
+      "detail": "[5005]"
+    },
+    {
+      "name": "claimant handover detail shows the collection instructions",
+      "status": "PASS",
+      "detail": "Bring your student ID to the Library property cabinet."
+    },
+    {
+      "name": "claimant receives exactly one handover-scheduled notification",
+      "status": "PASS",
+      "detail": "[(3068, 'Handover scheduled', 'Your handover appointment for \"Black analog wristwatch\" is scheduled for 2026-12-21 08:22 UTC.')]"
+    },
+    {
+      "name": "handover completed",
+      "status": "PASS",
+      "detail": "{'outcome': 'COMPLETED', 'history': 2}"
+    },
+    {
+      "name": "found item marked RETURNED after completion",
+      "status": "PASS",
+      "detail": "RETURNED"
+    },
+    {
+      "name": "lost owner can mark the lost report RECOVERED",
+      "status": "PASS",
+      "detail": "RECOVERED"
+    },
+    {
+      "name": "claimant receives exactly one handover-completed notification",
+      "status": "PASS",
+      "detail": "[(3069, 'Item handed over', 'Your handover for \"Black analog wristwatch\" is complete. The item is now marked as returned.')]"
+    },
+    {
+      "name": "resolved pair is no longer listed as an active match",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "claim detail shows APPROVED and the full history for the claimant",
+      "status": "PASS",
+      "detail": "['PENDING', 'UNDER_REVIEW', 'APPROVED']"
+    },
+    {
+      "name": "lost: no duplicate notifications for the same event and related item",
+      "status": "PASS",
+      "detail": "{}"
+    },
+    {
+      "name": "lost: every notification has a related report, claim, or match link",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "lost: notification wording looks like plain English",
+      "status": "PASS",
+      "detail": "26"
+    },
+    {
+      "name": "found: no duplicate notifications for the same event and related item",
+      "status": "PASS",
+      "detail": "{}"
+    },
+    {
+      "name": "found: every notification has a related report, claim, or match link",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "found: notification wording looks like plain English",
+      "status": "PASS",
+      "detail": "22"
+    },
+    {
+      "name": "admin: no duplicate notifications for the same event and related item",
+      "status": "PASS",
+      "detail": "{}"
+    }
+  ],
+  "summary": {
+    "passed": 72,
+    "failed": 0
+  }
+}
