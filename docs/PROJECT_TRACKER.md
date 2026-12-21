@@ -42,7 +42,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Demonstration data guide | `docs/DEMO_DATA.md`; `database/demo_seed.sql` | `DemoSeedIntegrationTest`; verified against seed/Compose |
 | Photo credits and third-party notices | `docs/PHOTO_CREDITS.md`; `docs/THIRD_PARTY_NOTICES.md` | Local photography sources/licences; software/library attributions |
 | Frontend redesign record | `docs/design/FRONTEND_REDESIGN.md` | Updated verification and known issues |
-| Contribution plan (mapping, authorship, finalization, rewrite status) | `docs/CONTRIBUTION_PLAN.md` | Matches `git shortlog` / `git log` at 66 commits (56 team-phase + 10 finalization) before final docs commits |
+| Contribution plan (mapping, authorship, finalization, rewrite status) | `docs/CONTRIBUTION_PLAN.md` | Matches `git shortlog` / `git log` at 69 commits (56 team-phase + 12 finalization, including docs/deck) |
 | Presentation (16 slides, 16:9) and presenter outline | `docs/presentation/The_Found_Desk_Presentation.pptx`; `docs/presentation/PRESENTATION_OUTLINE.md` | Deck rebuilt to match the 16-slide outline; 10-minute timings and Q&A hints included |
 | README and setup guide | `README.md`, `.env.example`, `database/README.md` | Compose profiles (`migration`, `demo`, `test`, `app`) documented; `test-db-init` auto-creates `lost_found_test` |
 | Deployment bundle + guide | `Dockerfile`, `compose.prod.yaml`, `deploy/Caddyfile`, `.env.production.example`, `docs/DEPLOYMENT.md` | Local production-bundle smoke on 21 Dec 2026 (see `TEST_REPORT.md` §10); public cloud deployment pending provider credentials |
@@ -69,15 +69,18 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
    provision a host with Docker (e.g. a VPS with a DNS name), fill `.env.production`, run
    `docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d --build`,
    bootstrap the first admin, verify HTTPS/cookies/CSRF/WebSocket, and record the URL.
-2. **Git remote alignment / push** — **pending explicit authorization**. Local `main` has 66 commits
-   at the start of final documentation (56 rewritten team-phase commits + 10 finalization commits)
-   plus the final documentation commits; `origin/main` is still the old 23-commit single-author
-   history at `9bf5ab9`. No push or force-push has been performed. Backup refs exist:
+2. **Git remote alignment / main push** - **pending explicit authorization**. Local `main` has 68
+   commits (56 rewritten team-phase commits + 12 finalization commits). The final tree was pushed
+   non-destructively to `origin/final-submission`; `origin/main` is still the old 23-commit
+   single-author history at `9bf5ab9`. Aligning `main` needs either a force-with-lease push (after
+   saving `9bf5ab9` as a remote backup ref) or a `merge -s ours origin/main` fast-forward, both
+   requiring explicit team authorization. No force-push has been performed. Backup refs exist:
    `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main` at `4385e62`.
-3. **Final ZIP submission package** — not built at the time of these documents; to be built after
-   the documentation pass. **Naming/team-size confirmation needed:** the course convention uses a
-   two-StudentID pattern (`StudentID1_StudentID2_<topic>.zip`), while this team has four members —
-   **to confirm with the instructor** (together with any remaining team-ID/topic details).
+3. **Final ZIP submission package** - built as `The_Found_Desk_University_Lost_and_Found_System_2026-12-25.zip`
+   (357 files, 15.4 MB, clean 68-commit tree). **Naming/team-size confirmation needed:** the course
+   convention uses a two-StudentID pattern (`StudentID1_StudentID2_<topic>.zip`), while this team
+   has four members - **to confirm with the instructor** (together with any remaining team-ID/topic
+   details); rename the ZIP once confirmed.
 
 ### Optional future enhancements
 

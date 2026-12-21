@@ -493,11 +493,12 @@ locally verified.
   Bouchra Ouakili **13** (requirements/SRS, architecture, database design/ERD, documentation);
   Ilyass Ougaaddi **12** (frontend, UI, API integration, dashboards, presentation assets);
   Ghita Sadek **11** (testing/QA, regression coverage, bug tracking, test documentation).
-- **Finalization commits:** 10 follow-up commits by Chaima Abouhas under the local `chaimae101`
+- **Finalization commits:** 12 follow-up commits by Chaima Abouhas under the local `chaimae101`
   identity (photo-similarity matching + provenance, reliability hardening, frontend fixes + Vitest,
-  CSRF guard, single-image deployment, E2E evidence), documented transparently in
-  `docs/CONTRIBUTION_PLAN.md`; a 15 Dec author-metadata history rewrite is backed up locally and the
-  remote has not been force-pushed.
+  CSRF guard, single-image deployment, E2E evidence, rebuilt presentation and documentation
+  alignment; 69 commits on `main` at hand-off), documented transparently in
+  `docs/CONTRIBUTION_PLAN.md`; a 15 Dec author-metadata history rewrite is backed up locally, the
+  final tree is pushed to `origin/final-submission`, and `origin/main` has not been force-pushed.
 - **Key challenges & solutions:**
   1. **Spring Security 7 CSRF exemption** for cookie-authenticated requests → custom
      `CookieCsrfGuardFilter` + regression test.
@@ -515,8 +516,8 @@ where several fixes landed); keep the challenge list as the main slide content.
 
 **Speaker notes (0:45):** "The team split followed four responsibility areas: Chaima led backend
 integration and security, Bouchra analysis and database design, Ilyass frontend, and Ghita testing —
-twenty, thirteen, twelve, and eleven team-phase commits. Chaima also made ten finalization commits
-after that, mostly matching, security, deployment, and frontend hardening, documented in our
+twenty, thirteen, twelve, and eleven team-phase commits. Chaima also made the finalization commits
+after that, mostly matching, security, deployment, frontend hardening and documentation, documented in our
 contribution plan along with a December fifteenth author-metadata rewrite whose backup stays local.
 Five challenges stood out: Spring Security 7 silently exempting cookie requests from CSRF — fixed
 with our own guard; a timezone bug in report editing; stale matching after threshold changes; async

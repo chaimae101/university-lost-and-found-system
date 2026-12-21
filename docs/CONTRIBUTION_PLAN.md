@@ -53,7 +53,8 @@ As **Team Leader**, Chaima provides both leadership and substantial technical de
   reconciliation, report lifecycle and moderation consistency, claims and recovery workflows,
   notification delivery/deduplication, and security controls — rather than limiting the role to
   coordination.
-- **Finalization pass:** after the 56-commit team phase, carried out the 10 finalization commits
+- **Finalization pass:** after the 56-commit team phase, carried out the 12 finalization commits
+  (10 before final documentation, plus the rebuilt presentation and documentation alignment)
   described below (photo-similarity matching and provenance, matching reliability and security
   hardening, frontend repairs and the Vitest suite, single-image deployment, live E2E evidence).
 
@@ -124,13 +125,14 @@ rewritten 56-commit history; each entry is authored by the member named in its s
 | `2eb9799` | `docs(qa): add reliability verification checklist and observed evidence` |
 | `5e305d9` | `docs(testing): update test report with 74-test reliability results and bug resolutions` |
 
-## Finalization commits (10, after the 56-commit team phase)
+## Finalization commits (12 after the 56-commit team phase; 69 commits on `main` on 21 December 2026)
 
 At the start of final documentation (21 Dec 2026) local `main` had **66 commits**: the 56 rewritten
 team-phase commits above plus **10 finalization commits** authored under the local
-`chaimae101 <chaimaabouhas@gmail.com>` identity. These 10 are by the same person (Chaima Abouhas)
-and were **not** part of the 15 Dec author-metadata rewrite; they are listed here transparently.
-Documentation commits made during the final documentation pass come on top of the 66.
+`chaimae101 <chaimaabouhas@gmail.com>` identity. The final documentation pass added two more
+commits (the rebuilt presentation and the aligned documentation), so local `main` ended at
+**69 commits**. All finalization commits are by the same person (Chaima Abouhas) and were **not**
+part of the 15 Dec author-metadata rewrite; they are listed here transparently.
 
 | Order | Hash | Author identity | Message | Area |
 |---:|---|---|---|---|
@@ -144,6 +146,8 @@ Documentation commits made during the final documentation pass come on top of th
 | 8 | `9232111` | `chaimae101` | `feat(deploy): add single-image production build and deployment templates` | Single `Dockerfile` (SPA + API), `compose.prod.yaml`, Caddy HTTPS, `.env.production.example`, SPA shell forwarding, `/healthz`, `SpaServingIntegrationTest` |
 | 9 | `d9f6779` | `chaimae101` | `fix(matching): fill factor explanations in batched user match lists` | Factor explanation text populated in list responses |
 | 10 | `87882c2` | `chaimae101` | `test(e2e): add current-tree E2E evidence and fresh browser screenshots` | `docs/testing/e2e/live_e2e.py` + report/output (72/72), 21 fresh screenshots in `final-2026-12-21/` |
+| 11 | `6afc7b7` | `chaimae101` | `docs(presentation): rebuild the 16-slide deck with real screenshots and speaker notes` | Rebuilt `The_Found_Desk_Presentation.pptx` (16 slides, 11 pictures, 16 note slides) and generator |
+| 12 | `4b7d760` | `chaimae101` | `docs: align all required documents with the final verified system` | SRS use-case diagram, 32-table ERDs, rules-v3/API/README/TEST_REPORT v1.3/outline/tracker, new `DEPLOYMENT.md` and `THIRD_PARTY_NOTICES.md`, verification evidence |
 
 ## Contribution-planning verification
 
@@ -165,13 +169,13 @@ Team-phase history (the rewritten 56 commits):
 | Ghita Sadek | `bouchrachra5@gmail.com` | **11** |
 | **Total** | | **56** |
 
-Finalization commits (10, on top of the 56, before the final documentation commits):
+Finalization commits (12 in total on top of the 56: 10 before final documentation, plus the rebuilt presentation and documentation alignment):
 
 | Git author | Email | Commits authored |
 |---|---|---:|
-| `chaimae101` (local identity of Chaima Abouhas) | `chaimaabouhas@gmail.com` | **10** |
+| `chaimae101` (local identity of Chaima Abouhas) | `chaimaabouhas@gmail.com` | **12** (10 before final docs + 2 docs/deck) |
 
-`git shortlog -sne HEAD` at 66 commits therefore shows 20 / 13 / 12 / 11 / 10. The rewrite updated
+`git shortlog -sn HEAD` at 69 commits therefore shows 20 / 13 / 12 / 11 / 12. The rewrite updated
 author name/email metadata only; the committer field and dates were preserved from the original
 history. The pre-rewrite history at `backup/pre-author-rewrite-20261215` had all 56 team-phase
 commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
@@ -196,11 +200,17 @@ commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
   201, photo 201, image 200, publish 204, restart persistence).
 - **Deployment:** public cloud deployment **not performed** (no provider account/credentials in the
   environment); no public URL is claimed.
-- **Git / remote:** local `main` = 66 commits at the start of final documentation, plus the final
-  documentation commits. `origin/main` remains untouched at `9bf5ab9` (old 23-commit single-author
-  history). Remote alignment / pushing the rewritten history requires explicit authorization and has
-  not been done. Local backup refs: `backup/pre-author-rewrite-20261215` and
-  `refs/original/refs/heads/main` (both `4385e62`).
-- **Submission:** final ZIP not built at the time of these documents; it is to be built after the
+- **Git / remote:** local `main` = **69 commits** (56 team-phase + 12 finalization). The final tree
+  is pushed to `origin/final-submission` (non-destructive, no history rewritten on the remote).
+  `origin/main` remains untouched at `9bf5ab9` (old 23-commit single-author history); aligning
+  `main` requires explicit authorization (force-with-lease with a remote backup ref, or a
+  `merge -s ours` fast-forward) and has not been done. Local backup refs:
+  `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main` (both `4385e62`).
+- **Submission:** final ZIP built from the clean 68-commit tree as
+  `The_Found_Desk_University_Lost_and_Found_System_2026-12-25.zip` (357 files, 15.4 MB) after these
+  documents; renaming to the instructor-confirmed `StudentID1_StudentID2_T-XX.zip` convention is
+  pending student IDs/topic/team-size confirmation. Fresh extraction verification: see the final
+  completion report / `docs/testing/evidence/`.
+- **Earlier note (at the time of these documents):** the final ZIP had not yet been built; it is to be built after the
   documentation pass, named per the instructor's convention (team size 4 vs the two-StudentID naming
   pattern needs instructor confirmation).
