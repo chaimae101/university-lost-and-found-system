@@ -1,0 +1,81 @@
+name: found-desk-prod
+
+# Production-style single-origin deployment for any Docker host or VPS.
+#
+#   cp .env.production.example .env.production   # then fill in real secrets
+#   docker compose --env-file .env.production -f compose.prod.yaml up -d --build
+#   # with a real DNS name pointing at the host and ports 80/443 open:
+#   docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d
+#
+# The `app` image contains the built Vue SPA and the Spring Boot API, so the
+# browser, cookies, CSRF token and WebSocket all share one origin. MySQL and
+# uploaded files live in named volumes. Never load demo_seed.sql here.
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-lost_found}
+      MYSQL_USER: ${MYSQL_USER:-lost_found_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.production}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password=$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
+      DB_USERNAME: ${MYSQL_USER:-lost_found_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.production}
+      JWT_ISSUER: ${JWT_ISSUER:-https://found-desk.example}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
+      BOOTSTRAP_ADMIN_SECRET: ${BOOTSTRAP_ADMIN_SECRET:?Set BOOTSTRAP_ADMIN_SECRET in .env.production}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-Strict}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Set FRONTEND_ORIGIN to the public HTTPS origin}
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      JAVA_OPTS: ${JAVA_OPTS:--Xms128m -Xmx512m}
+    volumes:
+      - report_images:/data/report-images
+      - private_evidence:/data/private-evidence
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      # Loopback-only direct port for health checks or a host reverse proxy.
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    profiles: ["https"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN to the public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  mysql_data:
+  report_images:
+  private_evidence:
+  caddy_data:
+  caddy_config:

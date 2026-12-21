@@ -1,0 +1,22 @@
+# Keep the production image build context small and free of secrets/local state.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+!.env.production.example
+docs
+frontend/node_modules
+frontend/dist
+frontend/vite.log
+frontend/src/test
+frontend/vitest.config.ts
+backend/target
+report-images
+private-evidence
+**/__pycache__
+**/*.log
+**/*.zip
+mysql-data
+secrets
+coverage

@@ -1,0 +1,7 @@
+# Automatic HTTPS reverse proxy for the single-origin Found Desk deployment.
+# Caddy obtains and renews the TLS certificate for APP_DOMAIN and proxies both
+# REST requests and the STOMP WebSocket (/api/v1/ws) to the app container.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}
