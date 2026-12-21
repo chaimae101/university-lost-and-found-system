@@ -3972,6 +3972,54 @@ img {
   height: 250px;
 }
 
+.chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  margin: 0;
+  padding: 1rem;
+  color: var(--ink-soft, #5b6478);
+  font-size: 0.85rem;
+  text-align: center;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+}
+
+.chart-data {
+  margin-top: 0.65rem;
+  font-size: 0.78rem;
+}
+
+.chart-data summary {
+  cursor: pointer;
+  color: var(--cobalt);
+  font-weight: 600;
+}
+
+.chart-data-scroll {
+  max-height: 220px;
+  margin-top: 0.5rem;
+  overflow: auto;
+}
+
+.chart-data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.chart-data-table th,
+.chart-data-table td {
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line, rgba(17, 25, 54, 0.12));
+}
+
+.chart-data-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+
 .data-table-wrap {
   overflow-x: auto;
   background: var(--paper);

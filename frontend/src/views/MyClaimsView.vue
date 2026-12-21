@@ -9,6 +9,7 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDateTime, humanize } from '../lib/format'
 import { useToastStore } from '../stores/toast'
@@ -19,6 +20,7 @@ const route = useRoute()
 const router = useRouter()
 const claims = ref<ClaimSummary[]>([])
 const selected = ref<ClaimDetails | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const detailLoading = ref(false)
 const error = ref('')
@@ -67,6 +69,8 @@ function closeSelected(): void {
   selected.value = null
   clearClaimQuery()
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, closeSelected)
 
 async function openClaim(claimId: number): Promise<void> {
   detailLoading.value = true
@@ -247,7 +251,7 @@ watch(
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchClaims()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
-      <aside class="detail-drawer" aria-label="Claim details">
+      <aside ref="drawerEl" class="detail-drawer" role="dialog" aria-modal="true" aria-label="Claim details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Claim no. {{ selected.claimId }}</p>

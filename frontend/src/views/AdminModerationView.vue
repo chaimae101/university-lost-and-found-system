@@ -8,6 +8,7 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDateTime } from '../lib/format'
 import { useToastStore } from '../stores/toast'
@@ -16,6 +17,7 @@ import type { OwnedReport, Page, PublicItem } from '../types/api'
 const toasts = useToastStore()
 const queue = ref<PublicItem[]>([])
 const selected = ref<OwnedReport | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const detailLoading = ref(false)
 const actionLoading = ref(false)
@@ -59,7 +61,9 @@ async function openReport(reportId: number): Promise<void> {
     selected.value = data
     moderationStatus.value = defaultModerationTarget(data.publicationStatus)
   } catch (caught) {
-    detailError.value = errorMessage(caught)
+    // The drawer is not open when loading fails, so surface the error on the page.
+    selected.value = null
+    error.value = `Could not open report #${reportId}: ${errorMessage(caught)}`
   } finally {
     detailLoading.value = false
   }
@@ -93,6 +97,10 @@ async function moderate(): Promise<void> {
     actionLoading.value = false
   }
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, () => {
+  selected.value = null
+})
 
 onMounted(fetchQueue)
 </script>
@@ -169,7 +177,7 @@ onMounted(fetchQueue)
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchQueue()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
-      <aside class="detail-drawer drawer-wide" aria-label="Moderation details">
+      <aside ref="drawerEl" class="detail-drawer drawer-wide" role="dialog" aria-modal="true" aria-label="Moderation details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Report no. {{ selected.reportId }}</p>

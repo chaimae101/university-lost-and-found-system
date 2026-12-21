@@ -68,7 +68,8 @@ async function toggleStatus(account: AdminAccount): Promise<void> {
 }
 
 async function verify(account: AdminAccount, status: string): Promise<void> {
-  const note = window.prompt(`Verification note for ${account.displayName} (optional):`) ?? ''
+  const note = window.prompt(`Verification note for ${account.displayName} (optional):`)
+  if (note === null) return
   try {
     await api.patch(`/api/v1/admin/accounts/${account.userId}/verification`, { status, note: note.trim() || null })
     toasts.push(`Affiliation ${status === 'VERIFIED' ? 'verified' : 'rejected'}.`, 'success')

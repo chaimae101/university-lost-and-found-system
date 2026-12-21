@@ -36,6 +36,8 @@ const activity = ref<ActivityPoint[]>([])
 const loading = ref(true)
 const error = ref('')
 const activityDays = ref(30)
+const activityLoading = ref(false)
+const activityError = ref('')
 
 const gridColor = 'rgba(17, 25, 54, 0.1)'
 const textColor = '#3d4664'
@@ -64,7 +66,7 @@ const chartOptions: ChartOptions = {
   },
 }
 
-const doughnutOptions: ChartOptions<any> = {
+const doughnutOptions: ChartOptions<'doughnut'> = {
   cutout: '62%',
   font: { family: "'DM Sans', sans-serif" },
   plugins: {
@@ -200,10 +202,18 @@ async function fetchAnalytics(): Promise<void> {
 }
 
 async function changeDays(): Promise<void> {
-  const response = await api.get<ActivityPoint[]>('/api/v1/admin/analytics/activity', {
-    params: { days: activityDays.value },
-  })
-  activity.value = response.data
+  activityLoading.value = true
+  activityError.value = ''
+  try {
+    const response = await api.get<ActivityPoint[]>('/api/v1/admin/analytics/activity', {
+      params: { days: activityDays.value },
+    })
+    activity.value = response.data
+  } catch (caught) {
+    activityError.value = errorMessage(caught)
+  } finally {
+    activityLoading.value = false
+  }
 }
 
 onMounted(fetchAnalytics)
@@ -219,7 +229,7 @@ onMounted(fetchAnalytics)
       <template #actions>
         <label class="compact-field">
           <span>Period</span>
-          <select v-model.number="activityDays" @change="changeDays">
+          <select v-model.number="activityDays" :disabled="activityLoading" @change="changeDays">
             <option :value="7">7 days</option>
             <option :value="30">30 days</option>
             <option :value="60">60 days</option>
@@ -293,11 +303,15 @@ onMounted(fetchAnalytics)
             </div>
             <PackageCheck :size="22" aria-hidden="true" />
           </div>
+          <ErrorNotice v-if="activityError" :message="activityError" />
+          <p v-if="activityLoading" class="chart-empty" role="status">Loading activity…</p>
           <ChartPanel
+            v-else
             type="line"
             :data="activityChart"
             :options="chartOptions"
             label="Daily reports, claims, and handovers"
+            :empty-message="`No reports, claims, or handovers in the last ${activityDays} days.`"
           />
         </section>
 

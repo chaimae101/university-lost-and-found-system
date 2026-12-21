@@ -8,6 +8,7 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDateTime, humanize, localInputToUtc } from '../lib/format'
 import { useToastStore } from '../stores/toast'
@@ -22,6 +23,7 @@ const toasts = useToastStore()
 const handovers = ref<HandoverSummary[]>([])
 const approvedClaims = ref<AdminClaimSummary[]>([])
 const selected = ref<HandoverDetails | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const detailLoading = ref(false)
 const actionLoading = ref(false)
@@ -90,7 +92,9 @@ async function openHandover(handoverId: number): Promise<void> {
     selected.value = data
     completeForm.completedAt = localNow()
   } catch (caught) {
-    detailError.value = errorMessage(caught)
+    // The drawer is not open when loading fails, so surface the error on the page.
+    selected.value = null
+    error.value = `Could not open handover #${handoverId}: ${errorMessage(caught)}`
   } finally {
     detailLoading.value = false
   }
@@ -172,6 +176,10 @@ async function completeHandover(): Promise<void> {
     actionLoading.value = false
   }
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, () => {
+  selected.value = null
+})
 
 onMounted(async () => {
   await Promise.all([fetchHandovers(), fetchApprovedClaims()])
@@ -292,7 +300,7 @@ onMounted(async () => {
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchHandovers()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
-      <aside class="detail-drawer drawer-wide" aria-label="Handover details">
+      <aside ref="drawerEl" class="detail-drawer drawer-wide" role="dialog" aria-modal="true" aria-label="Handover details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Handover no. {{ selected.handoverId }}</p>

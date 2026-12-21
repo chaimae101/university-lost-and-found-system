@@ -48,11 +48,13 @@ and photo credits/licensing are at [`../docs/PHOTO_CREDITS.md`](../docs/PHOTO_CR
 - Live notifications connect to `/api/v1/ws` over STOMP and subscribe to
   `/user/queue/notifications`. The handshake uses the existing JWT cookie; the SPA still polls the
   inbox as a fallback when the socket is unavailable.
-- Set `VITE_API_BASE_URL` only when the frontend is served from a different origin. For same-origin
-  deployment leave it empty and serve the built `dist/` behind the same reverse proxy as `/api`.
-  Cross-origin WebSocket and cookie deployment requires HTTPS with `COOKIE_SECURE=true` and an
-  appropriate SameSite policy.
-- Production must enable `COOKIE_SECURE=true`, HTTPS, and a verified TLS certificate.
+- The SPA is **single-origin by design**: it always calls `/api` on the page's own origin. In
+  development the Vite proxy forwards `/api` (including WebSocket upgrades) to `localhost:8080`; in
+  production serve the built `dist/` behind a reverse proxy that does the same. There is no
+  `VITE_API_BASE_URL` setting because a cross-origin API cannot share the host-only `XSRF-TOKEN`
+  cookie the SPA must read to send `X-XSRF-TOKEN`.
+- Production must enable `COOKIE_SECURE=true`, HTTPS, and a verified TLS certificate. The
+  `FRONTEND_ORIGIN` variable on the backend must match the public HTTPS origin.
 
 ## Pages
 

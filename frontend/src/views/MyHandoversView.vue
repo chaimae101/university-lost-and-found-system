@@ -8,12 +8,14 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDateTime, humanize } from '../lib/format'
 import type { HandoverDetails, HandoverSummary, Page } from '../types/api'
 
 const handovers = ref<HandoverSummary[]>([])
 const selected = ref<HandoverDetails | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const error = ref('')
 const outcome = ref('')
@@ -46,6 +48,10 @@ async function openHandover(handoverId: number): Promise<void> {
     error.value = errorMessage(caught)
   }
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, () => {
+  selected.value = null
+})
 
 onMounted(fetchHandovers)
 </script>
@@ -112,7 +118,7 @@ onMounted(fetchHandovers)
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchHandovers()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
-      <aside class="detail-drawer" aria-label="Handover details">
+      <aside ref="drawerEl" class="detail-drawer" role="dialog" aria-modal="true" aria-label="Handover details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Handover no. {{ selected.handoverId }}</p>

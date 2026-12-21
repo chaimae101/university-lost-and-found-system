@@ -2,12 +2,8 @@ import { Client } from '@stomp/stompjs'
 import type { NotificationItem } from '../types/api'
 
 function brokerUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL
-  if (configured) {
-    const base = new URL(configured, window.location.origin)
-    base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
-    return `${base.origin}/api/v1/ws`
-  }
+  // The WebSocket shares the page origin, just like the REST API. In
+  // production the reverse proxy forwards /api/v1/ws with upgrade headers.
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${protocol}//${window.location.host}/api/v1/ws`
 }

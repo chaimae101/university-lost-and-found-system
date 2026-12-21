@@ -9,8 +9,10 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, humanize } from '../lib/format'
+import { formatScore, topFactors } from '../lib/matches'
 import { useToastStore } from '../stores/toast'
 import type { Page, UserMatch } from '../types/api'
 
@@ -22,6 +24,7 @@ const loading = ref(true)
 const error = ref('')
 const strength = ref('')
 const selected = ref<UserMatch | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const page = ref(0)
 const totalPages = ref(0)
 const totalItems = ref(0)
@@ -72,6 +75,8 @@ function closeSelected(): void {
   selected.value = null
   clearSuggestionQuery()
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, closeSelected)
 
 async function openMatch(suggestionId: number): Promise<void> {
   detailLoading.value = true
@@ -152,7 +157,7 @@ watch(
       <div v-if="matches.length" class="match-list">
         <article v-for="match in matches" :key="match.suggestionId" class="match-card">
           <div class="match-score">
-            <span>{{ Number(match.score).toFixed(0) }}</span>
+            <span>{{ formatScore(match.score) }}</span>
             <small>match score</small>
           </div>
           <div class="match-main">
@@ -168,8 +173,8 @@ watch(
             </p>
             <p class="ledger-excerpt">{{ match.otherReport.publicDescription }}</p>
             <div class="factor-row">
-              <span v-for="factor in match.factors.slice(0, 3)" :key="factor.factorCode" class="factor-chip">
-                {{ factor.displayName }} +{{ Number(factor.contributionPoints).toFixed(0) }}
+              <span v-for="factor in topFactors(match.factors)" :key="factor.factorCode" class="factor-chip">
+                {{ factor.displayName }} +{{ formatScore(factor.contributionPoints) }}
               </span>
             </div>
           </div>
@@ -195,7 +200,7 @@ watch(
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchMatches()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
-      <aside class="detail-drawer" aria-label="Possible match details">
+      <aside ref="drawerEl" class="detail-drawer" role="dialog" aria-modal="true" aria-label="Possible match details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Possible match no. {{ selected.suggestionId }}</p>
@@ -206,7 +211,7 @@ watch(
         <LoadingBlock v-if="detailLoading" />
         <template v-else>
           <div class="score-hero">
-            <strong>{{ Number(selected.score).toFixed(0) }}</strong>
+            <strong>{{ formatScore(selected.score) }}</strong>
             <span>{{ humanize(selected.strength) }} · {{ humanize(selected.reviewStatus) }}</span>
           </div>
           <p class="muted">{{ selected.otherReport.publicDescription }}</p>
@@ -228,7 +233,7 @@ watch(
           <ul class="factor-list">
             <li v-for="factor in selected.factors" :key="factor.factorCode">
               <span>{{ factor.displayName }}</span>
-              <strong>+{{ Number(factor.contributionPoints).toFixed(0) }}</strong>
+              <strong>+{{ formatScore(factor.contributionPoints) }}</strong>
               <p>{{ factor.explanation }}</p>
             </li>
           </ul>

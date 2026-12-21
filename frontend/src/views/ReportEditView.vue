@@ -6,7 +6,7 @@ import ErrorNotice from '../components/ErrorNotice.vue'
 import LoadingBlock from '../components/LoadingBlock.vue'
 import ReportImageManager from '../components/ReportImageManager.vue'
 import { api, errorMessage } from '../lib/api'
-import { localInputToUtc, toUtcLocalInput } from '../lib/format'
+import { localInputToUtc, utcToLocalInput } from '../lib/format'
 import { useReferenceStore } from '../stores/reference'
 import { useToastStore } from '../stores/toast'
 import type { OwnedReport, ReportImage, ReportImageOrigin } from '../types/api'
@@ -19,6 +19,10 @@ const report = ref<OwnedReport | null>(null)
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+// Keep the exact value returned by the API so saving without touching the
+// date/time field preserves the original instant, including sub-second digits.
+const originalOccurredAt = ref<string | null>(null)
+const originalOccurredAtInput = ref('')
 const form = reactive({
   title: '',
   publicDescription: '',
@@ -46,7 +50,9 @@ function fill(data: OwnedReport): void {
   form.categoryId = String(data.categoryId)
   form.eventLocationId = data.eventLocationId ? String(data.eventLocationId) : ''
   form.eventLocationDescription = data.eventLocationDescription
-  form.occurredAt = toUtcLocalInput(data.occurredAt)
+  form.occurredAt = utcToLocalInput(data.occurredAt)
+  originalOccurredAt.value = data.occurredAt ?? null
+  originalOccurredAtInput.value = form.occurredAt
   form.privateIdentifiers = data.privateIdentifiers ?? ''
   form.storageArrangementCode = data.storageArrangementCode ?? ''
   form.storageLocationId = ''
@@ -92,7 +98,10 @@ async function save(): Promise<void> {
       categoryId: Number(form.categoryId),
       eventLocationId: form.eventLocationId ? Number(form.eventLocationId) : null,
       eventLocationDescription: form.eventLocationDescription.trim(),
-      occurredAt: localInputToUtc(form.occurredAt),
+      occurredAt:
+        form.occurredAt === originalOccurredAtInput.value && originalOccurredAt.value
+          ? originalOccurredAt.value
+          : localInputToUtc(form.occurredAt),
       privateIdentifiers: form.privateIdentifiers.trim() || null,
       storageArrangementCode:
         report.value.reportKind === 'FOUND' ? form.storageArrangementCode : null,
@@ -159,7 +168,7 @@ onMounted(async () => {
                   </option>
                 </select>
               </label>
-              <label><span>Date &amp; time</span><input v-model="form.occurredAt" type="datetime-local" required /></label>
+              <label><span>Date &amp; time</span><input v-model="form.occurredAt" type="datetime-local" step="1" required /></label>
             </div>
             <div class="form-grid two">
               <label>

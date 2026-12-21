@@ -61,24 +61,36 @@ async function upload(event: Event): Promise<void> {
   }
   uploading.value = true
   error.value = ''
+  const updated = [...uploads.value]
+  const failures: string[] = []
+  let uploaded = 0
   try {
-    const updated = [...uploads.value]
     for (const file of files) {
-      validateFile(file)
-      const form = new FormData()
-      form.append('file', file)
-      const { data } = await api.post<ReportImage>(
-        `/api/v1/reports/${props.reportId}/images`,
-        form,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
-      )
-      updated.push(data)
+      try {
+        validateFile(file)
+        const form = new FormData()
+        form.append('file', file)
+        const { data } = await api.post<ReportImage>(
+          `/api/v1/reports/${props.reportId}/images`,
+          form,
+          { headers: { 'Content-Type': 'multipart/form-data' } },
+        )
+        updated.push(data)
+        uploaded += 1
+        // Emit after every success so earlier photos stay in the UI even when
+        // a later file in the same batch fails.
+        emitUpdated([...updated])
+      } catch (caught) {
+        failures.push(`${file.name}: ${errorMessage(caught)}`)
+      }
     }
-    emitUpdated(updated)
-    toasts.push(`${files.length} photo${files.length === 1 ? '' : 's'} uploaded.`, 'success')
-  } catch (caught) {
-    error.value = errorMessage(caught)
-    toasts.push(error.value, 'error')
+    if (uploaded > 0) {
+      toasts.push(`${uploaded} photo${uploaded === 1 ? '' : 's'} uploaded.`, 'success')
+    }
+    if (failures.length) {
+      error.value = `Could not upload ${failures.length === 1 ? '1 photo' : `${failures.length} photos`} — ${failures.join('; ')}`
+      toasts.push(error.value, 'error')
+    }
   } finally {
     uploading.value = false
     element.value = ''

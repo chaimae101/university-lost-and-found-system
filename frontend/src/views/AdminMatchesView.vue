@@ -8,14 +8,17 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDateTime, humanize } from '../lib/format'
+import { formatScore } from '../lib/matches'
 import { useToastStore } from '../stores/toast'
 import type { AdminMatchDetails, AdminMatchSummary, Page } from '../types/api'
 
 const toasts = useToastStore()
 const matches = ref<AdminMatchSummary[]>([])
 const selected = ref<AdminMatchDetails | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const detailLoading = ref(false)
 const actionLoading = ref(false)
@@ -59,7 +62,9 @@ async function openMatch(suggestionId: number): Promise<void> {
     selected.value = data
     decision.value = 'CONFIRMED'
   } catch (caught) {
-    detailError.value = errorMessage(caught)
+    // The drawer is not open when loading fails, so surface the error on the page.
+    selected.value = null
+    error.value = `Could not open suggestion #${suggestionId}: ${errorMessage(caught)}`
   } finally {
     detailLoading.value = false
   }
@@ -88,6 +93,10 @@ async function review(): Promise<void> {
     actionLoading.value = false
   }
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, () => {
+  selected.value = null
+})
 
 onMounted(fetchMatches)
 </script>
@@ -146,7 +155,7 @@ onMounted(fetchMatches)
           </thead>
           <tbody>
             <tr v-for="match in matches" :key="match.suggestionId">
-              <td class="score-cell">{{ Number(match.score).toFixed(0) }}</td>
+              <td class="score-cell">{{ formatScore(match.score) }}</td>
               <td>{{ match.lostTitle }}</td>
               <td>{{ match.foundTitle }}</td>
               <td><StatusBadge :status="match.strength" /></td>
@@ -170,7 +179,7 @@ onMounted(fetchMatches)
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchMatches()" />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
-      <aside class="detail-drawer drawer-wide" aria-label="Match review details">
+      <aside ref="drawerEl" class="detail-drawer drawer-wide" role="dialog" aria-modal="true" aria-label="Match review details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Suggestion no. {{ selected.suggestionId }}</p>
@@ -182,7 +191,7 @@ onMounted(fetchMatches)
         <template v-else>
           <div class="match-summary-strip">
             <div>
-              <strong>{{ Number(selected.score).toFixed(0) }}</strong>
+              <strong>{{ formatScore(selected.score) }}</strong>
               <span>match score</span>
             </div>
             <StatusBadge :status="selected.strength" />
@@ -215,7 +224,7 @@ onMounted(fetchMatches)
           <ul class="factor-list">
             <li v-for="factor in selected.factors" :key="factor.factorCode">
               <span>{{ factor.displayName }}</span>
-              <strong>+{{ Number(factor.contributionPoints).toFixed(0) }}</strong>
+              <strong>+{{ formatScore(factor.contributionPoints) }}</strong>
               <p>{{ factor.explanation }}</p>
             </li>
           </ul>

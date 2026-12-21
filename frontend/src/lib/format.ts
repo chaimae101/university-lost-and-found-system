@@ -34,13 +34,29 @@ export function formatDateTime(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : dateTimeFormatter.format(date)
 }
 
-export function toUtcLocalInput(value: string | null | undefined): string {
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+/**
+ * Convert a UTC API timestamp (for example `2026-12-15T12:34:56`) into the
+ * browser-local wall-clock value expected by an `<input type="datetime-local">`.
+ * The inverse conversion is `localInputToUtc`, so an untouched value keeps the
+ * same instant in every timezone.
+ */
+export function utcToLocalInput(value: string | null | undefined): string {
   if (!value) return ''
   const date = asDate(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toISOString().slice(0, 16)
+  const minutes = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  if (date.getSeconds() === 0) return minutes
+  return `${minutes}:${pad(date.getSeconds())}`
 }
 
+/**
+ * Parse a browser-local `datetime-local` value and return the UTC instant in
+ * the offset-free `LocalDateTime` format the API expects.
+ */
 export function localInputToUtc(value: string): string {
   if (!value) return ''
   const date = new Date(value)

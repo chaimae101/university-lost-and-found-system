@@ -22,6 +22,7 @@ import LoadingBlock from '../components/LoadingBlock.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import ReportImageManager from '../components/ReportImageManager.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
 import { formatDate, humanize } from '../lib/format'
 import {
@@ -42,6 +43,7 @@ const route = useRoute()
 const router = useRouter()
 const reports = ref<OwnedReport[]>([])
 const selected = ref<OwnedReport | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const detailLoading = ref(false)
 const error = ref('')
@@ -136,6 +138,8 @@ function closeSelected(): void {
   selected.value = null
   clearReportQuery()
 }
+
+useDrawerFocus(drawerEl, () => selected.value !== null, closeSelected)
 
 async function openDetails(reportId: number): Promise<void> {
   detailLoading.value = true
@@ -386,7 +390,7 @@ watch(
     />
 
     <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
-      <aside class="detail-drawer" aria-label="Report details">
+      <aside ref="drawerEl" class="detail-drawer" role="dialog" aria-modal="true" aria-label="Report details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Report no. {{ selected.reportId }}</p>

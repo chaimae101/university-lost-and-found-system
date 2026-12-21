@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { AuthUser } from '../types/api'
-import { api, ensureCsrf } from '../lib/api'
+import { ApiError, api, ensureCsrf } from '../lib/api'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<AuthUser | null>(null)
@@ -14,6 +14,12 @@ export const useAuthStore = defineStore('auth', () => {
   const isStaffOrAdmin = computed(() => isAdmin.value || isStaff.value)
   const displayName = computed(() => user.value?.displayName ?? 'Guest')
 
+  /** Drop any cached identity, e.g. after the session expires or logout. */
+  function clearSession(): void {
+    user.value = null
+    ready.value = true
+  }
+
   async function bootstrap(): Promise<void> {
     if (ready.value) return
     if (bootstrapPromise) return bootstrapPromise
@@ -22,10 +28,15 @@ export const useAuthStore = defineStore('auth', () => {
         await ensureCsrf()
         const { data } = await api.get<AuthUser>('/api/v1/users/me')
         user.value = data
-      } catch {
-        user.value = null
-      } finally {
         ready.value = true
+      } catch (caught) {
+        user.value = null
+        // A 401 is a definitive "not signed in" answer. Network or server
+        // failures leave `ready` false so the next navigation can retry.
+        if (caught instanceof ApiError && caught.status === 401) {
+          ready.value = true
+        }
+      } finally {
         bootstrapPromise = null
       }
     })()
@@ -39,6 +50,7 @@ export const useAuthStore = defineStore('auth', () => {
       password,
     })
     user.value = data
+    ready.value = true
   }
 
   async function register(
@@ -77,13 +89,14 @@ export const useAuthStore = defineStore('auth', () => {
       await ensureCsrf()
       await api.post('/api/v1/auth/logout')
     } finally {
-      user.value = null
+      clearSession()
     }
   }
 
   async function refresh(): Promise<void> {
     const { data } = await api.get<AuthUser>('/api/v1/users/me')
     user.value = data
+    ready.value = true
   }
 
   return {
@@ -94,6 +107,7 @@ export const useAuthStore = defineStore('auth', () => {
     isStaff,
     isStaffOrAdmin,
     displayName,
+    clearSession,
     bootstrap,
     login,
     register,
