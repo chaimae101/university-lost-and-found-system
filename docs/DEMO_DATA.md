@@ -66,12 +66,14 @@ demonstration environment.
   rejected report (`8011`) remain for demonstration.
 - Lost recovery history, report status history, found-item state history, and
   append-only custody events.
-- Six `rules-v2` match suggestions with all six factor explanations: two current
-  eligible suggestions (confirmed backpack `7001` and pending wallet `7002`) plus
-  historical snapshots for already recovered/returned items and a dismissed weak
-  pair. Notifications that reference suggestions always point at a current
-  eligible suggestion, and every seeded notification has a unique per-recipient
-  dedupe key.
+- Six `rules-v3` match suggestions with all seven factor explanations (including
+  photo similarity): two current eligible suggestions (confirmed backpack `7001`
+  and pending wallet `7002`) plus historical snapshots for already
+  recovered/returned items and a dismissed weak pair. The seed marks `rules-v3`
+  as already reconciled so startup does not replace these curated snapshots.
+  Notifications that reference suggestions always point at a current eligible
+  suggestion, and every seeded notification has a unique per-recipient dedupe
+  key.
 - Pending, approved, and rejected claims with private submission text and
   claim status history. No claim evidence files or report photos are seeded
   because binary files are not stored in MySQL.

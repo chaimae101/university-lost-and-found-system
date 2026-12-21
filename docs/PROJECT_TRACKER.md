@@ -448,9 +448,15 @@ application now includes the following reliability work:
   build passes, and browser checks confirmed homepage search/imagery and exact notification deep
   links. See `docs/testing/TEST_REPORT.md` and `docs/testing/RELIABILITY_QA.md`.
 - **Contribution tracking:** all commits so far, including the new work, are authored under
-  `chaimae101 <chaimaabouhas@gmail.com>`. The agreed responsibility split and contribution-planning
-  counts are recorded in `docs/CONTRIBUTION_PLAN.md`; other members' Git identities are not to be
-  used until explicitly authorized by the user.
+  `chaimae101 <chaimaabouhas@gmail.com>`. The revised contribution-planning distribution is recorded
+  in `docs/CONTRIBUTION_PLAN.md`: Chaima Abouhas (Team Leader, backend integration, matching engine,
+  report lifecycle, claims, recovery workflows, notifications, security, and reliability
+  improvements) 20; Bouchra Ouakili (requirements, SRS, architecture, database design, ERD, and
+  technical documentation) 13; Ilyass Ougaaddi (frontend development, UI, navigation, API
+  integration, dashboards, and presentation) 12; Ghita Sadek (testing, QA, regression testing, bug
+  tracking, and test documentation) 11; total 56. These are planning counts only, kept separate from
+  actual Git authorship; other members' Git identities are not to be used until explicitly
+  authorized by the user.
 - **Push status:** local only; the two earlier unpushed commits (`0a24e7b`, `69a463a`) and the new
   commits have not been pushed yet. GitHub connectivity must be rechecked and approval obtained
   before any push.

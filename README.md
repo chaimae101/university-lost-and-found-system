@@ -131,9 +131,29 @@ Custody updates are append-only events; the current arrangement, custodian, and 
 
 ## Implemented matching suggestions
 
-The rule-based matcher uses public report data only: category, title terms, public-description terms, distinguishing item characteristics (such as colour, material, condition, and handwritten notes), plus event time and reported location as supporting signals. It normalizes case, accents, plurals, common synonyms, and word forms, and reads configurable factor weights from `system_settings` (defaults: category 30, name 20, description 20, characteristics 20, date 5, location 5). Administrators configure the minimum potential score and strong score (`45` and `75` by default). Dates and locations can never create a match on their own, and a generic `OTHER` category is only partial evidence. Only suggestions at or above the potential threshold are persisted and notified; weaker pairs remain absent instead of becoming hidden noise or phantom notifications. Strength (`POTENTIAL` or `STRONG`) is separate from administrator review (`PENDING`, `CONFIRMED`, `DISMISSED`); `DISMISSED` is the administrative rejection of a suggestion.
+The rule-based matcher compares public report data only across seven weighted
+factors: photo similarity (0–30), category (15), report title terms (15), public
+description terms (15), distinguishing item characteristics such as color,
+material, condition, and notes (15), plus event time (5) and reported location
+(5) as supporting evidence. Photos are compared by actual image content
+(grayscale layout, edge structure, color/brightness histograms, difference
+hashes, and edge-orientation gradients) rather than URLs or file hashes; when a
+report has no usable photo, the photo weight is spread proportionally across
+the remaining factors and the factor is explained as not provided. Text
+normalizes case, accents, plurals, common synonyms, and word forms, and
+administrators configure thresholds and weights in `system_settings`
+(minimum/possible 45 and strong 75 by default).
 
-Suggestions are refreshed after eligible report changes commit, in a fresh `READ_COMMITTED` transaction, so two reports published concurrently cannot permanently miss each other. Only one current snapshot may exist per lost/found pair and algorithm version, while older snapshots remain stored for history. Legacy snapshots are retired by V10 and reconciled once at startup or on demand via admin-only `POST /api/v1/admin/matching/settings/reconcile`. Stale rows are ignored when listing matches instead of turning the whole Matches tab into a conflict error. Users see only suggestions involving their own reports and only public fields for the other report. A match or its confirmation never approves a claim, reserves an item, or records a return.
+Dates and locations can never create a match on their own, a generic `OTHER`
+category is only partial evidence, and strong date or color/title conflicts
+lower the score. Only suggestions at or above the possible-match threshold are
+persisted and notified; weaker pairs remain absent instead of becoming hidden
+noise or phantom notifications. Strength (`POTENTIAL` or `STRONG`) is separate
+from administrator review (`PENDING`, `CONFIRMED`, `DISMISSED`); `DISMISSED` is
+the administrative rejection of a suggestion, and a match is always a proposal
+rather than proof of ownership.
+
+Suggestions are refreshed after eligible report changes commit, in a fresh `READ_COMMITTED` transaction, so two reports published concurrently cannot permanently miss each other. Only one current snapshot may exist per lost/found pair and algorithm version, while older snapshots remain stored for history. Legacy snapshots are retired by V11 and reconciled once at startup or on demand via admin-only `POST /api/v1/admin/matching/settings/reconcile`. Stale rows are ignored when listing matches instead of turning the whole Matches tab into a conflict error. Users see only suggestions involving their own reports and only public fields for the other report. A match or its confirmation never approves a claim, reserves an item, or records a return.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -149,7 +169,7 @@ Suggestions are refreshed after eligible report changes commit, in a fresh `READ
 
 ## Implemented physical handover and collection
 
-Only an approved claim whose found item remains published and `RESERVED_FOR_COLLECTION` can be scheduled. One non-cancelled handover per item is enforced in MySQL. Cancelling an appointment preserves the approved claim's reservation and allows rescheduling. Completion must be confirmed by an administrator other than the claimant or report owner. It transactionally completes the handover, sets the item to `RETURNED`, records item-state history, and appends a `COLLECTED` custody event.
+Only an approved claim whose found item remains published and `RESERVED_FOR_COLLECTION` can be scheduled. One non-canceled handover per item is enforced in MySQL. Canceling an appointment preserves the approved claim's reservation and allows rescheduling. Completion must be confirmed by an administrator other than the claimant or report owner. It transactionally completes the handover, sets the item to `RETURNED`, records item-state history, and appends a `COLLECTED` custody event.
 
 | Method | Path | Purpose |
 |---|---|---|

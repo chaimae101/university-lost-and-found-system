@@ -2,41 +2,81 @@
 
 Date: 2026-12-15
 
-## Attribution status (important)
+## Attribution and history rewrite status
 
-The user confirmed the agreed team responsibilities and member identities, but instructed that **all
-commits for now must use `chaimae101 <chaimaabouhas@gmail.com>`** and that no commits may be
-attributed to the other members yet. Accordingly:
+The four-member attribution was explicitly approved by Chaima Abouhas (Team Leader) and the team.
+Local Git history was rewritten on 2026-12-15 to update **author names and emails only** according to
+the approved 56-commit mapping:
 
-- Every commit in this repository is currently authored by `chaimae101 <chaimaabouhas@gmail.com>`.
-- The counts below are a **contribution-planning view by responsibility area**, not Git authorship.
-- Any later reassignment or co-authorship requires explicit per-member authorization/attestation;
-  no commits are currently awaiting re-authoring automatically, but the non-Chaima planning counts
-  remain unconfirmed authorship until the user authorizes identity use.
+- Commit trees/contents, messages, ordering, parent relationships, author dates, and committer dates
+  were preserved; only author name/email metadata changed.
+- The total remains **56 commits**.
+- The previous history is recoverable locally at backup branch
+  `backup/pre-author-rewrite-20261215` (old HEAD `4385e62`) and the filter-branch backup ref
+  `refs/original/refs/heads/main`.
+- `origin/main` was not modified and nothing was pushed.
+- Contribution-planning counts remain a **separate planning view by responsibility area**, not Git
+  commit counts; actual Git authorship after the approved rewrite is shown below.
+
+## Revised contribution-planning distribution
+
+| Member | Contribution planning count | Responsibilities |
+|---|---:|---|
+| **Chaima Abouhas** | **20** | **Team Leader.** Leads team coordination, planning, integration, technical decision-making, and overall system reliability, while delivering substantial hands-on backend implementation across the matching engine, report lifecycle, claims, recovery workflows, notifications, and security. |
+| **Bouchra Ouakili** | **13** | Leads requirements analysis, SRS authoring, system architecture, database design, ERD, and technical documentation, keeping design decisions and data contracts clear, traceable, and consistent. |
+| **Ilyass Ougaaddi** | **12** | Leads frontend development, UI, responsive navigation, API integration, dashboards, and presentation assets, with a strong focus on usability and coherent end-to-end user journeys. |
+| **Ghita Sadek** | **11** | Leads software testing and QA, functional/API/integration/regression coverage, defect investigation and tracking, and test documentation that protects release quality. |
+| **Total** | **56** | |
+
+**Planning check:** `20 + 13 + 12 + 11 = 56`; Chaima's planning count (20) is the highest among the
+four members.
+
+## Team Leader responsibilities (Chaima Abouhas)
+
+As **Team Leader**, Chaima provides both leadership and substantial technical delivery:
+
+- **Coordination and planning:** organises the work split, aligns milestones across analysis, database,
+  backend, frontend, and QA, and keeps the team focused on reviewable deliverables.
+- **Backend integration:** connects domain modules and services into a coherent Spring Boot API,
+  coordinates cross-cutting changes, and resolves integration issues between reports, matching,
+  claims, notifications, custody, and handovers.
+- **Technical decisions:** guides architecture and implementation choices such as explainable
+  rule-based matching, snapshot consistency, notification idempotency, moderation/auth safeguards,
+  and transaction boundaries.
+- **Overall system reliability:** owns reliability improvements including characteristic-aware
+  scoring, threshold-only match persistence, post-commit recomputation, legacy snapshot
+  reconciliation, duplicate-notification prevention, stale-safe listings, and state-consistency
+  locks.
+- **Hands-on implementation:** directly implements core backend areas — matching engine and
+  reconciliation, report lifecycle and moderation consistency, claims and recovery workflows,
+  notification delivery/deduplication, and security controls — rather than limiting the role to
+  coordination.
 
 ## Agreed responsibilities and file mapping
 
 | Member | Agreed responsibilities | Primary files/directories |
 |---|---|---|
-| Chaima Abouhas | Team leader; Lost & Found management, item lifecycle, matching, ownership claims and recovery workflows | `backend/src/main/java/edu/university/lostfound/{matches,reports,claims,handovers,safekeeping,notifications,auth,security}/**`, backend integration wiring, `database/migrations/V10__*` coordination |
-| Bouchra Ouakili | System analysis, requirements, SRS, architecture, database design, ERD, technical documentation | `database/migrations/**`, `database/schema.sql`, `database/seed.sql`, `database/demo_seed.sql`, `database/test_migrations.py` design contract, `docs/SRS/**`, `docs/system-design/**`, `docs/api/**`, `docs/DEMO_DATA.md`, `database/README.md`, `README.md` |
-| Ilyass Ougaaddi | Frontend development, UI, dashboards, navigation, forms, API integration, presentation | `frontend/src/**`, `frontend/src/views/**`, `frontend/src/lib/photos.ts`, `frontend/src/assets/photos/**`, `docs/design/**`, `docs/PHOTO_CREDITS.md`, `docs/presentation/**` |
-| Ghita Sadek | Software testing, QA, functional/API/integration/regression tests, bug tracking, test documentation | `backend/src/test/**`, `database/test_migrations.py`, `docs/testing/**`, `docs/testing/screenshots/**`, QA regression evidence |
+| **Chaima Abouhas** | Team leadership; backend integration; matching engine; report lifecycle; claims; recovery workflows; notifications; security; overall reliability | `backend/src/main/java/edu/university/lostfound/{matches,reports,claims,handovers,safekeeping,notifications,auth,security}/**`, backend integration wiring, `database/migrations/V10__*` coordination |
+| **Bouchra Ouakili** | Requirements analysis, SRS, system architecture, database design, ERD, and technical documentation | `database/migrations/**`, `database/schema.sql`, `database/seed.sql`, `database/demo_seed.sql`, `database/test_migrations.py` design contract, `docs/SRS/**`, `docs/system-design/**`, `docs/api/**`, `docs/DEMO_DATA.md`, `database/README.md`, `README.md` |
+| **Ilyass Ougaaddi** | Frontend development, UI, navigation, API integration, dashboards, and presentation | `frontend/src/**`, `frontend/src/views/**`, `frontend/src/lib/photos.ts`, `frontend/src/assets/photos/**`, `docs/design/**`, `docs/PHOTO_CREDITS.md`, `docs/presentation/**` |
+| **Ghita Sadek** | Testing, QA, regression testing, bug tracking, and test documentation | `backend/src/test/**`, `database/test_migrations.py`, `docs/testing/**`, `docs/testing/screenshots/**`, QA regression evidence |
 
-## Reliability follow-up commit index (new work since `69a463a`)
+## New-work commit traceability index (31 reliability commits since `69a463a`)
 
-All entries are authored by `chaimae101 <chaimaabouhas@gmail.com>`. Planning area is shown by the
-section heading; it is not a Git-author attribution.
+This section indexes the 31 reliability follow-up commits already in Git history by technical area
+for traceability only. The counts in these subsection headings are **new-work commit index counts**
+(3 / 11 / 8 / 9), not the revised contribution-planning distribution above. Under the approved
+history rewrite, each entry is authored by the member named in its section heading.
 
-### Chaima — matching/lifecycle backend and team integration (3)
+### Chaima — matching/lifecycle backend and team integration (3 new-work commits indexed)
 
 | Hash | Message |
 |---|---|
 | `18528ad` | `feat(matching): score item characteristics and word-form overlaps` |
 | `8517936` | `fix(backend): make matching, notifications, search, and moderation reliable` |
-| (this document) | `docs(contribution): record agreed responsibility mapping and planning counts` |
+| `4385e62` | `docs(contribution): record agreed responsibility mapping and planning counts` |
 
-### Bouchra — database design, analysis, requirements, architecture and docs (11)
+### Bouchra — database design, analysis, requirements, architecture and docs (11 new-work commits indexed)
 
 | Hash | Message |
 |---|---|
@@ -52,7 +92,7 @@ section heading; it is not a Git-author attribution.
 | `bac8420` | `docs(design): document V10 reliability, scoring, and notification design` |
 | `b79c4b8` | `docs(tracker): record final reliability hardening results and verification counts` |
 
-### Ilyass — frontend navigation, imagery and frontend documentation (8)
+### Ilyass — frontend navigation, imagery and frontend documentation (8 new-work commits indexed)
 
 | Hash | Message |
 |---|---|
@@ -65,7 +105,7 @@ section heading; it is not a Git-author attribution.
 | `7aafd69` | `docs(photos): credit updated local item photography` |
 | `107c930` | `docs(frontend): record deep-link navigation and updated item photography` |
 
-### Ghita — tests, QA regression evidence and test documentation (9)
+### Ghita — tests, QA regression evidence and test documentation (9 new-work commits indexed)
 
 | Hash | Message |
 |---|---|
@@ -79,32 +119,27 @@ section heading; it is not a Git-author attribution.
 | `e4ad707` | `docs(qa): add reliability verification checklist and observed evidence` |
 | `ead7399` | `docs(testing): update test report with 74-test reliability results and bug resolutions` |
 
-## Contribution-planning counts across the whole repository (56 commits after this commit)
+## Contribution-planning verification
 
-This table maps earlier and new commits to the agreed responsibility areas as a planning view. The
-actual Git author for every commit is `chaimae101 <chaimaabouhas@gmail.com>`.
+- **Total planning count:** 20 + 13 + 12 + 11 = **56**.
+- **Highest planned contributor:** **Chaima Abouhas (20)**, reflecting the Team Leader role and
+  substantial backend implementation responsibilities.
+- **Separation from authorship:** planning counts describe intended responsibility contributions and
+  do not alter, replace, or claim ownership of any Git commit.
 
-| Planning area / member | Prior commits (through `69a463a`) | New reliability commits | Total planning count | Target |
-|---|---:|---:|---:|---:|
-| Chaima Abouhas | 10 | 3 | **13** | >=10 |
-| Bouchra Ouakili | 11 | 11 | **22** | >=10 |
-| Ilyass Ougaaddi | 3 | 8 | **11** | >=10 |
-| Ghita Sadek | 1 | 9 | **10** | >=10 |
-| **Total** | **25** | **31** | **56** | **>=40** |
+## Actual Git authorship table (current rewritten history)
 
-Earlier commit mapping examples: database/design foundations (`b7a9c2c`, tracker docs, `3301b5f`)
-map to Bouchra; auth/report/matching/claims/notification/analytics backend foundations map to Chaima;
-`c030c33`, `f5f80e0`, `69a463a` map to Ilyass; browser verification screenshots `9bf5ab9` and all new
-test commits map to Ghita.
+| Git author | Email | Commits authored |
+|---|---|---:|
+| Chaima Abouhas (Team Leader) | `chaimaabouhas@gmail.com` | **20** |
+| Bouchra Ouakili | `ouakilibouchra@gmail.com` | **13** |
+| Ilyass Ougaaddi | `ilyassougaaddi@gmail.com` | **12** |
+| Ghita Sadek | `bouchrachra5@gmail.com` | **11** |
+| **Total** | | **56** |
 
-## Actual Git authorship table (as of this commit)
-
-| Git author | Commits authored | Note |
-|---|---:|---|
-| `chaimae101 <chaimaabouhas@gmail.com>` | 56 | All commits, per explicit user instruction |
-| Bouchra Ouakili | 0 | Identity not authorized for Git use yet |
-| Ilyass Ougaaddi | 0 | Identity not authorized for Git use yet |
-| Ghita Sadek | 0 | Identity not authorized for Git use yet |
+The rewrite updated author name/email metadata only; the committer field and dates were preserved
+from the original history. The pre-rewrite history at `backup/pre-author-rewrite-20261215` had all 56
+commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 
 ## Verification snapshot
 
@@ -114,4 +149,5 @@ test commits map to Ghita.
   `docs/testing/RELIABILITY_QA.md`.
 - Demo seed: applied with Compose; API verified for demo students (matches 200, no stale 409) and
   public search/private-data separation.
-- Push: not performed; local branch remains ahead of `origin/main` pending final review/approval.
+- Push: not performed; `origin/main` remains untouched at `9bf5ab9`. Local `main` contains the
+  rewritten 56-commit history and has not been pushed.

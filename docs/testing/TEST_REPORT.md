@@ -226,8 +226,8 @@ Verified against the real API on `http://localhost:5173`:
 - Staff storage-location assignments are modelled in `staff_storage_locations` but enforcement is not
   location-scoped yet; staff currently receive general operational workflow access.
 - Git author identity for new commits remains `chaimae101 <chaimaabouhas@gmail.com>` pending explicit
-  per-member authorization; the contribution plan is a responsibility mapping, not authorship
-  reassignment.
+  per-member authorization; the contribution-planning distribution in `docs/CONTRIBUTION_PLAN.md` is
+  a planning view kept separate from actual Git authorship, not an authorship reassignment.
 
 ## 10. Evidence index
 
