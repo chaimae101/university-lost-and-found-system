@@ -50,6 +50,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -81,6 +82,9 @@ class MatchingIntegrationTest {
 
     @Autowired
     private ReportImageStorage imageStorage;
+
+    @Autowired
+    private MatchingRecomputeScheduler matchingRecompute;
 
     private String emailPrefix;
     private final List<String> testEmails = new ArrayList<>();
@@ -130,10 +134,13 @@ class MatchingIntegrationTest {
 
     @AfterEach
     void cleanupMatchingFixtures() {
+        matchingRecompute.awaitIdle(10_000);
         jdbc.update(
                 "UPDATE system_settings SET setting_value = '45', updated_by = NULL WHERE setting_key = 'matching.minimum_score'");
         jdbc.update(
                 "UPDATE system_settings SET setting_value = '75', updated_by = NULL WHERE setting_key = 'matching.strong_score'");
+        jdbc.update(
+                "UPDATE system_settings SET setting_value = '30', updated_by = NULL WHERE setting_key = 'matching.weight.image'");
         for (Long reportId : reportIds) {
             List<Long> suggestionIds = jdbc.queryForList(
                     """
@@ -324,6 +331,7 @@ class MatchingIntegrationTest {
                         null),
                 null);
         assertEquals(200, updated.statusCode(), updated.body());
+        awaitMatching();
 
         long currentSuggestion = firstSuggestion(lostOwner);
         assertTrue(currentSuggestion != originalSuggestion);
@@ -448,8 +456,170 @@ class MatchingIntegrationTest {
                 fetchCsrf(otherUser),
                 new edu.university.lostfound.reports.RecoveryRequest("Owner found the item."),
                 null).statusCode());
+        awaitMatching();
         assertEquals(0, objectMapper.readTree(get(otherUser, "/api/v1/matches").body())
                 .path("totalItems").asInt());
+    }
+
+    @Test
+    void loweringTheThresholdCreatesNewlyEligibleMatchesAndRaisingItHidesThem() throws Exception {
+        assertEquals(200, putJson(
+                administrator,
+                "/api/v1/admin/matching/settings",
+                fetchCsrf(administrator),
+                new MatchingSettingsRequest(new java.math.BigDecimal("75"), new java.math.BigDecimal("90")),
+                adminBearer).statusCode());
+        try {
+            long lostId = createLost(
+                    lostOwner,
+                    bagsCategoryId,
+                    "Blue leather wallet",
+                    "Blue leather wallet with silver clasp.");
+            long foundId = createFound(
+                    foundOwner,
+                    keysCategoryId,
+                    "Blue leather wallet",
+                    "Blue leather wallet with a metal clasp and a small tear.",
+                    "private-fact");
+            publish(lostId);
+            publish(foundId);
+
+            assertEquals(0, objectMapper.readTree(get(lostOwner, "/api/v1/matches").body())
+                    .path("totalItems").asInt());
+            assertEquals(0, currentSuggestionCount(lostId, foundId));
+
+            // The pair scores below 75 but above 55, so lowering the minimum
+            // threshold must create and show the suggestion without editing reports.
+            assertEquals(200, putJson(
+                    administrator,
+                    "/api/v1/admin/matching/settings",
+                    fetchCsrf(administrator),
+                    new MatchingSettingsRequest(new java.math.BigDecimal("55"), new java.math.BigDecimal("90")),
+                    adminBearer).statusCode());
+
+            JsonNode afterLowering = objectMapper.readTree(get(lostOwner, "/api/v1/matches").body());
+            assertEquals(1, afterLowering.path("totalItems").asInt(), afterLowering.toString());
+            assertEquals(59.78, afterLowering.path("content").get(0).path("score").asDouble(), 0.05);
+            assertEquals(1, currentSuggestionCount(lostId, foundId));
+            long suggestionId = afterLowering.path("content").get(0).path("suggestionId").asLong();
+            assertMatchNotifications(suggestionId, lostOwnerId, 1);
+            assertMatchNotifications(suggestionId, foundOwnerId, 1);
+
+            assertEquals(200, putJson(
+                    administrator,
+                    "/api/v1/admin/matching/settings",
+                    fetchCsrf(administrator),
+                    new MatchingSettingsRequest(new java.math.BigDecimal("75"), new java.math.BigDecimal("90")),
+                    adminBearer).statusCode());
+            assertEquals(0, objectMapper.readTree(get(lostOwner, "/api/v1/matches").body())
+                    .path("totalItems").asInt());
+            assertEquals(0, currentSuggestionCount(lostId, foundId));
+        } finally {
+            jdbc.update(
+                    "UPDATE system_settings SET setting_value = '45', updated_by = NULL WHERE setting_key = 'matching.minimum_score'");
+            jdbc.update(
+                    "UPDATE system_settings SET setting_value = '75', updated_by = NULL WHERE setting_key = 'matching.strong_score'");
+        }
+    }
+
+    @Test
+    void changingFactorWeightsRefreshesStaleScoresBeforeListingMatches() throws Exception {
+        long lostId = createLost(
+                lostOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.");
+        long foundId = createFound(
+                foundOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.",
+                "private-fact");
+        byte[] watch = pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false));
+        uploadPhoto(lostOwner, lostId, watch);
+        uploadPhoto(foundOwner, foundId, watch);
+        publish(lostId);
+        publish(foundId);
+
+        JsonNode before = latestMatch(lostOwner, lostId, foundId);
+        long originalSuggestion = before.path("suggestionId").asLong();
+        assertEquals(85.0, before.path("score").asDouble(), 0.01);
+        assertEquals(15.0, factor(before, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+
+        try {
+            jdbc.update(
+                    "UPDATE system_settings SET setting_value = '10', updated_by = NULL WHERE setting_key = 'matching.weight.image'");
+
+            // No explicit reconcile call: the next read notices the weight
+            // signature changed and recomputes before returning results.
+            JsonNode after = latestMatch(lostOwner, lostId, foundId);
+            long updatedSuggestion = after.path("suggestionId").asLong();
+            double updatedScore = after.path("score").asDouble();
+            double updatedImagePoints = factor(after, "IMAGE").path("contributionPoints").asDouble();
+
+            assertTrue(updatedSuggestion != originalSuggestion, "A weight change should create a fresh snapshot.");
+            assertTrue(
+                    Math.abs(updatedScore - 85.0) > 0.5,
+                    "Score should reflect the new image weight: " + updatedScore);
+            // 10 image points * 0.5 duplicate cap / 80 total weight * 100 = 6.25
+            assertEquals(6.25, updatedImagePoints, 0.01);
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM match_suggestions WHERE suggestion_id = ? AND current_snapshot = TRUE",
+                    Integer.class,
+                    originalSuggestion));
+            assertEquals(1, currentSuggestionCount(lostId, foundId));
+        } finally {
+            jdbc.update(
+                    "UPDATE system_settings SET setting_value = '30', updated_by = NULL WHERE setting_key = 'matching.weight.image'");
+        }
+    }
+
+    @Test
+    void defaultPlaceholderImagesNeverEarnPhotoPointsWhileUploadsDo() throws Exception {
+        long lostId = createLost(
+                lostOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.");
+        long foundId = createFound(
+                foundOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.",
+                "private-fact");
+
+        byte[] watch = pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false));
+        // Two identical photos stored as DEFAULT placeholders. If they were
+        // treated as uploads, visual matching would award about 30 points.
+        ReportImageStorage.StoredFile lostPlaceholder = imageStorage.store(
+                new MockMultipartFile("file", "lost-default.png", "image/png", watch));
+        ReportImageStorage.StoredFile foundPlaceholder = imageStorage.store(
+                new MockMultipartFile("file", "found-default.png", "image/png", watch));
+        insertDefaultImage(lostId, lostOwnerId, lostPlaceholder);
+        insertDefaultImage(foundId, foundOwnerId, foundPlaceholder);
+
+        publish(lostId);
+        publish(foundId);
+
+        JsonNode placeholderMatch = latestMatch(lostOwner, lostId, foundId);
+        assertEquals(0.0, factor(placeholderMatch, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_NOT_PROVIDED", factor(placeholderMatch, "IMAGE").path("explanationCode").asText());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM item_images WHERE report_id IN (?, ?) AND image_origin = 'DEFAULT'",
+                Integer.class,
+                lostId,
+                foundId));
+
+        // Genuine user uploads of the same item from another angle do count.
+        uploadPhoto(lostOwner, lostId, watch);
+        byte[] secondWatch = pngBytes(watchPhoto(320, 240, 14.0, 0.72, new Color(104, 78, 58), false));
+        uploadPhoto(foundOwner, foundId, secondWatch);
+
+        JsonNode uploadedMatch = latestMatch(lostOwner, lostId, foundId);
+        double imagePoints = factor(uploadedMatch, "IMAGE").path("contributionPoints").asDouble();
+        assertTrue(imagePoints > 0.0, "A genuine user upload should earn photo points: " + uploadedMatch);
+        String imageExplanation = factor(uploadedMatch, "IMAGE").path("explanationCode").asText();
+        assertFalse("IMAGE_NOT_PROVIDED".equals(imageExplanation), imageExplanation);
     }
 
     @Test
@@ -636,6 +806,7 @@ class MatchingIntegrationTest {
         } finally {
             workers.shutdownNow();
         }
+        awaitMatching();
 
         assertEquals(1, jdbc.queryForObject(
                 """
@@ -977,6 +1148,28 @@ class MatchingIntegrationTest {
         return reportId;
     }
 
+    private void awaitMatching() {
+        assertTrue(
+                matchingRecompute.awaitIdle(15_000),
+                "Matching recomputation did not finish in time.");
+    }
+
+    private void insertDefaultImage(long reportId, long uploadedBy, ReportImageStorage.StoredFile file) {
+        jdbc.update(
+                """
+                INSERT INTO item_images
+                    (report_id, uploaded_by, image_origin, object_key, media_type,
+                     size_bytes, sha256_hex, alt_text)
+                VALUES (?, ?, 'DEFAULT', ?, ?, ?, ?, NULL)
+                """,
+                reportId,
+                uploadedBy,
+                file.objectKey(),
+                file.mediaType(),
+                file.sizeBytes(),
+                file.sha256Hex());
+    }
+
     private void publish(long reportId) throws Exception {
         HttpResponse<String> response = patchJson(
                 administrator,
@@ -985,6 +1178,7 @@ class MatchingIntegrationTest {
                 new ModerationRequest("PUBLISHED", "Synthetic matching integration fixture."),
                 adminBearer);
         assertEquals(204, response.statusCode(), response.body());
+        awaitMatching();
     }
 
     private long firstSuggestion(BrowserSession owner) throws Exception {
@@ -1009,6 +1203,7 @@ class MatchingIntegrationTest {
                 "image/png",
                 "photo-" + UUID.randomUUID() + ".png");
         assertEquals(201, response.statusCode(), response.body());
+        awaitMatching();
         return objectMapper.readTree(response.body()).path("imageId").asLong();
     }
 
@@ -1021,6 +1216,7 @@ class MatchingIntegrationTest {
                 null,
                 null);
         assertEquals(204, response.statusCode(), response.body());
+        awaitMatching();
     }
 
     private HttpResponse<String> postMultipart(

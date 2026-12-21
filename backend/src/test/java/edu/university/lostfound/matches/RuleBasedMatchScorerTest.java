@@ -384,19 +384,30 @@ class RuleBasedMatchScorerTest {
 
     @Test
     void scoringIsDeterministicAndSymmetricAcrossReportOrder() {
-        MatchingReport first = report(
+        MatchingReport lost = report(
                 1, "LOST", "BAGS", "Bags",
                 "Blue leather wallet", "Blue leather wallet with silver clasp",
                 9L, "Main Library", BASE_TIME);
-        MatchingReport second = report(
+        MatchingReport found = report(
                 2, "FOUND", "DOCUMENTS", "Documents and cards",
                 "Blue leather wallet with a silver clasp",
                 "Blue leather wallet with silver clasp and a small tear",
                 11L, "North Library", BASE_TIME.plusDays(2));
+        // Swapped report order and kinds: the second report of the first call
+        // becomes the lost side and the first becomes the found side.
+        MatchingReport swappedLost = report(
+                2, "LOST", "DOCUMENTS", "Documents and cards",
+                "Blue leather wallet with a silver clasp",
+                "Blue leather wallet with silver clasp and a small tear",
+                11L, "North Library", BASE_TIME.plusDays(2));
+        MatchingReport swappedFound = report(
+                1, "FOUND", "BAGS", "Bags",
+                "Blue leather wallet", "Blue leather wallet with silver clasp",
+                9L, "Main Library", BASE_TIME);
 
         VisualComparison visual = VisualComparison.of(0.64, 2);
-        RuleBasedMatchScorer.ScoreResult forward = scorer.score(first, second, defaultWeights(), visual);
-        RuleBasedMatchScorer.ScoreResult backward = scorer.score(first, second, defaultWeights(), visual);
+        RuleBasedMatchScorer.ScoreResult forward = scorer.score(lost, found, defaultWeights(), visual);
+        RuleBasedMatchScorer.ScoreResult backward = scorer.score(swappedLost, swappedFound, defaultWeights(), visual);
 
         assertEquals(forward.score(), backward.score());
         assertEquals(

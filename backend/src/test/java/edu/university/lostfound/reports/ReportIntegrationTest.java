@@ -19,6 +19,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import edu.university.lostfound.auth.AuthUser;
 import edu.university.lostfound.auth.AuthUserResponse;
@@ -721,6 +727,72 @@ class ReportIntegrationTest {
                 fetchCsrf(reporter)).statusCode());
         HttpResponse<String> afterDelete = get(newBrowser(), "/api/v1/items/" + report.reportId());
         assertEquals(4, objectMapper.readTree(afterDelete.body()).path("images").size());
+    }
+
+    @Test
+    void concurrentPhotoUploadsCannotExceedTheFivePhotoLimit() throws Exception {
+        FoundReportRequest request = new FoundReportRequest(
+                "Silver bicycle lock",
+                "Silver combination bicycle lock with a scratched dial.",
+                categoryOther,
+                campusLocationId,
+                "North Library reading room",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(2),
+                "FINDER_HELD",
+                null,
+                "PRIVATE CONCURRENT IMAGE DETAIL",
+                false);
+        HttpResponse<String> created = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                request,
+                null);
+        assertEquals(201, created.statusCode(), created.body());
+        long reportId = objectMapper.readTree(created.body()).path("reportId").asLong();
+
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=");
+        String csrf = fetchCsrf(reporter);
+        for (int index = 0; index < 4; index++) {
+            assertEquals(201, postMultipart(
+                    reporter,
+                    "/api/v1/reports/" + reportId + "/images",
+                    csrf,
+                    png,
+                    "image/png",
+                    "pre-race-" + index + ".png").statusCode());
+        }
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> upload = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return postMultipart(
+                                reporter,
+                                "/api/v1/reports/" + reportId + "/images",
+                                csrf,
+                                png,
+                                "image/png",
+                                "race-" + UUID.randomUUID() + ".png")
+                        .statusCode();
+            };
+            Future<Integer> first = pool.submit(upload);
+            Future<Integer> second = pool.submit(upload);
+            List<Integer> statuses = new ArrayList<>(List.of(
+                    first.get(20, TimeUnit.SECONDS),
+                    second.get(20, TimeUnit.SECONDS)));
+            statuses.sort(Integer::compareTo);
+            assertEquals(List.of(201, 409), statuses);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertEquals(5, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM item_images WHERE report_id = ?",
+                Integer.class,
+                reportId));
     }
 
     @Test

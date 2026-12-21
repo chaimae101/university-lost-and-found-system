@@ -1,5 +1,6 @@
 package edu.university.lostfound.matches;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -165,6 +166,44 @@ class ImageFeatureExtractorTest {
         assertTrue(extractor.extract(notAnImage).isEmpty());
         assertTrue(extractor.extract(corruptPhoto).isEmpty());
         assertTrue(extractor.extract(directory.resolve("missing.jpg")).isEmpty());
+    }
+
+    @Test
+    void imagesAboveThePixelLimitAreRejectedBeforeDecoding(@TempDir Path directory) throws IOException {
+        BufferedImage photo = watchPhoto(300, 200, 0.0, 1.0, new Color(236, 231, 222));
+        Path png = directory.resolve("large-dimensions.png");
+        assertTrue(ImageIO.write(photo, "png", png.toFile()));
+
+        ImageFeatureExtractor limited = new ImageFeatureExtractor(50_000L, 12_000);
+        assertTrue(
+                limited.extract(png).isEmpty(),
+                "60,000 pixels must be rejected when the pixel limit is 50,000.");
+
+        ImageFeatureExtractor allowed = new ImageFeatureExtractor(60_000L, 12_000);
+        assertTrue(
+                allowed.extract(png).isPresent(),
+                "An image at the pixel limit should still be processed.");
+    }
+
+    @Test
+    void imagesWithAnExtremeSideLengthAreRejected(@TempDir Path directory) throws IOException {
+        BufferedImage photo = watchPhoto(320, 120, 0.0, 1.0, new Color(236, 231, 222));
+        Path png = directory.resolve("wide.png");
+        assertTrue(ImageIO.write(photo, "png", png.toFile()));
+
+        assertTrue(new ImageFeatureExtractor(Long.MAX_VALUE, 300).extract(png).isEmpty());
+        assertTrue(new ImageFeatureExtractor(Long.MAX_VALUE, 320).extract(png).isPresent());
+    }
+
+    @Test
+    void decodeLimitsRejectInvalidDimensionsAndAllowLargePhonePhotos() {
+        ImageFeatureExtractor defaults = new ImageFeatureExtractor();
+        assertTrue(defaults.withinDecodeLimits(4000, 3000));
+        assertTrue(defaults.withinDecodeLimits(6000, 6000));
+        assertFalse(defaults.withinDecodeLimits(6001, 6000));
+        assertFalse(defaults.withinDecodeLimits(12001, 1));
+        assertFalse(defaults.withinDecodeLimits(0, 100));
+        assertFalse(defaults.withinDecodeLimits(100, -1));
     }
 
     private BufferedImage copy(BufferedImage source) {

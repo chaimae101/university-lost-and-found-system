@@ -37,7 +37,9 @@ public class ReportImageService {
             long userId,
             MultipartFile upload,
             String altText) {
-        ReportRepository.ReportState state = requireEditableOwner(reportId, userId);
+        // Lock the report row so concurrent uploads for the same report are
+        // serialized and cannot both pass the five-photo limit check.
+        requireEditableOwner(reportId, userId, true);
         if (reports.imageCount(reportId) >= MAX_IMAGES_PER_REPORT) {
             throw new AuthApiException(HttpStatus.CONFLICT, "IMAGE_LIMIT_REACHED",
                     "A report can have up to 5 photos.");
@@ -136,7 +138,13 @@ public class ReportImageService {
     }
 
     private ReportRepository.ReportState requireEditableOwner(long reportId, long userId) {
-        ReportRepository.ReportState state = reports.findState(reportId)
+        return requireEditableOwner(reportId, userId, false);
+    }
+
+    private ReportRepository.ReportState requireEditableOwner(long reportId, long userId, boolean lockForUpdate) {
+        ReportRepository.ReportState state = (lockForUpdate
+                        ? reports.findStateForUpdate(reportId)
+                        : reports.findState(reportId))
                 .orElseThrow(this::notFound);
         if (state.reporterId() != userId) {
             throw notFound();

@@ -6,9 +6,12 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Iterator;
 import java.util.Optional;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,17 +64,66 @@ public class ImageFeatureExtractor {
     private static final double EDGE_WEIGHT = 0.20;
     private static final double HASH_WEIGHT = 0.05;
 
+    /** Header dimensions above these limits are skipped before decoding. */
+    static final long MAX_IMAGE_PIXELS = 36_000_000L;
+    static final int MAX_IMAGE_DIMENSION = 12_000;
+
+    private final long maxPixels;
+    private final int maxDimension;
+
+    public ImageFeatureExtractor() {
+        this(MAX_IMAGE_PIXELS, MAX_IMAGE_DIMENSION);
+    }
+
+    ImageFeatureExtractor(long maxPixels, int maxDimension) {
+        this.maxPixels = maxPixels;
+        this.maxDimension = maxDimension;
+    }
+
+    /**
+     * Reads only the image header first and refuses images whose pixel count
+     * or side length is too large. This prevents a small compressed upload
+     * (for example a decompression bomb) from allocating a huge raster during
+     * matching.
+     */
     public Optional<VisualFeature> extract(Path file) {
         if (file == null) {
             return Optional.empty();
         }
-        try {
-            BufferedImage source = ImageIO.read(file.toFile());
-            if (source == null || source.getWidth() < 1 || source.getHeight() < 1) {
-                LOGGER.warn("Report image {} could not be decoded for visual matching.", file.getFileName());
+        try (ImageInputStream input = ImageIO.createImageInputStream(file.toFile())) {
+            if (input == null) {
+                LOGGER.warn("Report image {} could not be opened for visual matching.", file.getFileName());
                 return Optional.empty();
             }
-            return Optional.of(extract(source));
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                LOGGER.warn("Report image {} has no readable image decoder for visual matching.", file.getFileName());
+                return Optional.empty();
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, false, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (!withinDecodeLimits(width, height)) {
+                    LOGGER.warn(
+                            "Report image {} is {}x{}, above the visual matching decode limit ({} pixels, {} px per side); skipped.",
+                            file.getFileName(),
+                            width,
+                            height,
+                            maxPixels,
+                            maxDimension);
+                    return Optional.empty();
+                }
+                BufferedImage source = reader.read(0);
+                if (source == null || source.getWidth() < 1 || source.getHeight() < 1) {
+                    LOGGER.warn("Report image {} could not be decoded for visual matching.", file.getFileName());
+                    return Optional.empty();
+                }
+                return Optional.of(extract(source));
+            } finally {
+                reader.dispose();
+            }
         } catch (IOException | RuntimeException exception) {
             LOGGER.warn(
                     "Report image {} could not be decoded for visual matching: {}",
@@ -79,6 +131,14 @@ public class ImageFeatureExtractor {
                     exception.getMessage());
             return Optional.empty();
         }
+    }
+
+    boolean withinDecodeLimits(int width, int height) {
+        return width > 0
+                && height > 0
+                && width <= maxDimension
+                && height <= maxDimension
+                && (long) width * (long) height <= maxPixels;
     }
 
     VisualFeature extract(BufferedImage source) {

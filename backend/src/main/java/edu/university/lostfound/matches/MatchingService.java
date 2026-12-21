@@ -6,7 +6,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MatchingService {
 
     private static final Set<String> REVIEW_STATUSES = Set.of("PENDING", "CONFIRMED", "DISMISSED");
+    private static final String APPLIED_CONFIGURATION_KEY = "matching.applied_configuration";
     private final MatchingRepository matches;
     private final RuleBasedMatchScorer scorer;
     private final ImageFeatureService imageFeatures;
@@ -64,7 +67,7 @@ public class MatchingService {
                     lost,
                     found,
                     settings.algorithmVersion(),
-                    sourceFingerprint(lost, found),
+                    sourceFingerprint(lost, found, settings),
                     score);
             if (activation.created()) {
                 notifications.matchSuggested(lost.reporterId(), activation.suggestionId(), lost.title());
@@ -83,11 +86,31 @@ public class MatchingService {
     public boolean reconcileIfNeeded() {
         MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
         String reconciledVersion = matches.findSetting("matching.reconciled_version").orElse("");
-        if (settings.algorithmVersion().equals(reconciledVersion)) {
+        String appliedConfiguration = matches.findSetting(APPLIED_CONFIGURATION_KEY).orElse("");
+        if (settings.algorithmVersion().equals(reconciledVersion)
+                && configurationSignature(settings).equals(appliedConfiguration)) {
             return false;
         }
         reconcile(settings);
         return true;
+    }
+
+    /**
+     * Reconciles all eligible reports when the stored algorithm version,
+     * thresholds, or factor weights differ from what current snapshots were
+     * computed with. This keeps scores and visibility in step with settings.
+     */
+    private void ensureConfigurationApplied(MatchingRepository.MatchingSettingsRow settings) {
+        String appliedConfiguration = matches.findSetting(APPLIED_CONFIGURATION_KEY).orElse("");
+        if (!configurationSignature(settings).equals(appliedConfiguration)) {
+            reconcile(settings);
+        }
+    }
+
+    private MatchingRepository.MatchingSettingsRow currentSettings() {
+        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
+        ensureConfigurationApplied(settings);
+        return settings;
     }
 
     private int reconcile(MatchingRepository.MatchingSettingsRow settings) {
@@ -96,38 +119,79 @@ public class MatchingService {
             recomputeForReport(reportId);
         }
         matches.updateSetting("matching.reconciled_version", settings.algorithmVersion());
+        matches.updateSetting(APPLIED_CONFIGURATION_KEY, configurationSignature(settings));
         return reportIds.size();
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Signature of everything that changes match visibility or scores:
+     * algorithm version, thresholds, and factor weights.
+     */
+    private String configurationSignature(MatchingRepository.MatchingSettingsRow settings) {
+        return sha256(String.join(
+                "|",
+                scoringSignature(settings),
+                plain(settings.minimumScore()),
+                plain(settings.strongScore())));
+    }
+
+    /**
+     * Signature of what changes computed scores and explanations. It is part
+     * of the source fingerprint, so a weight change produces a fresh snapshot
+     * instead of reusing an old score; threshold-only changes keep the same
+     * snapshot because the score itself did not change.
+     */
+    private String scoringSignature(MatchingRepository.MatchingSettingsRow settings) {
+        return sha256(String.join(
+                "|",
+                settings.algorithmVersion(),
+                plain(settings.imageWeight()),
+                plain(settings.categoryWeight()),
+                plain(settings.nameWeight()),
+                plain(settings.descriptionWeight()),
+                plain(settings.characteristicsWeight()),
+                plain(settings.dateWeight()),
+                plain(settings.locationWeight())));
+    }
+
+    private String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is required by the Java runtime.", exception);
+        }
+    }
+
+    private String plain(java.math.BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
+    }
+
+    @Transactional
     public ReportPage<UserMatchResponse> listForUser(long userId, String strength, int page, int size) {
         validatePage(page, size);
         String normalizedStrength = normalizeStrength(strength);
-        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
+        MatchingRepository.MatchingSettingsRow settings = currentSettings();
         long total = matches.countForUser(
                 userId,
                 settings.algorithmVersion(),
                 settings.minimumScore(),
                 settings.strongScore(),
                 normalizedStrength);
-        List<UserMatchResponse> content = matches.listForUser(
-                        userId,
-                        settings.algorithmVersion(),
-                        settings.minimumScore(),
-                        settings.strongScore(),
-                        normalizedStrength,
-                        size,
-                        (long) page * size)
-                .stream()
-                .map(candidate -> userMatch(candidate, userId, settings))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        return page(content, page, size, total);
+        List<MatchingRepository.UserMatchCandidate> candidates = matches.listForUser(
+                userId,
+                settings.algorithmVersion(),
+                settings.minimumScore(),
+                settings.strongScore(),
+                normalizedStrength,
+                size,
+                (long) page * size);
+        return page(userMatches(candidates, userId, settings), page, size, total);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public UserMatchResponse getForUser(long suggestionId, long userId) {
-        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
+        MatchingRepository.MatchingSettingsRow settings = currentSettings();
         MatchingRepository.MatchSuggestionRow suggestion =
                 matches.findSuggestion(suggestionId, false).orElseThrow(this::notFound);
         return userMatch(
@@ -142,11 +206,11 @@ public class MatchingService {
 
     @Transactional
     public MatchDismissResponse dismissForUser(long suggestionId, long userId) {
+        MatchingRepository.MatchingSettingsRow settings = currentSettings();
         MatchingRepository.MatchSuggestionRow suggestion =
                 matches.findSuggestion(suggestionId, true).orElseThrow(this::notFound);
         MatchingReport lost = matches.findReport(suggestion.lostReportId()).orElseThrow(this::notFound);
         MatchingReport found = matches.findReport(suggestion.foundReportId()).orElseThrow(this::notFound);
-        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
         ensureCurrentEligible(suggestion, lost, found, settings.minimumScore());
         if (lost.reporterId() != userId && found.reporterId() != userId) {
             throw notFound();
@@ -158,7 +222,7 @@ public class MatchingService {
         return new MatchDismissResponse(suggestionId, true);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ReportPage<AdminMatchSummaryResponse> listForAdmin(
             String reviewStatus,
             String strength,
@@ -167,7 +231,7 @@ public class MatchingService {
         validatePage(page, size);
         String status = normalizeReviewStatus(reviewStatus);
         String normalizedStrength = normalizeStrength(strength);
-        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
+        MatchingRepository.MatchingSettingsRow settings = currentSettings();
         long total = matches.countForAdmin(
                 status,
                 settings.algorithmVersion(),
@@ -188,8 +252,9 @@ public class MatchingService {
         return page(content, page, size, total);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AdminMatchDetailsResponse getForAdmin(long suggestionId) {
+        currentSettings();
         MatchingRepository.MatchSuggestionRow suggestion =
                 matches.findSuggestion(suggestionId, false).orElseThrow(this::notFound);
         return adminDetails(suggestion);
@@ -200,11 +265,11 @@ public class MatchingService {
             long suggestionId,
             long reviewerId,
             MatchReviewRequest request) {
+        MatchingRepository.MatchingSettingsRow settings = currentSettings();
         MatchingRepository.MatchSuggestionRow suggestion =
                 matches.findSuggestion(suggestionId, true).orElseThrow(this::notFound);
         MatchingReport lost = matches.findReport(suggestion.lostReportId()).orElseThrow(this::notFound);
         MatchingReport found = matches.findReport(suggestion.foundReportId()).orElseThrow(this::notFound);
-        MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
         ensureCurrentEligible(suggestion, lost, found, settings.minimumScore());
         if (!"PENDING".equals(suggestion.reviewStatus())) {
             throw conflict("MATCH_ALREADY_REVIEWED", "This possible match has already been reviewed.");
@@ -249,7 +314,68 @@ public class MatchingService {
                 actorId,
                 "Matching thresholds updated: potential " + request.minimumScore()
                         + ", strong " + request.strongScore());
-        return settingsResponse(matches.matchingSettings());
+        // Apply the new thresholds right away so newly eligible pairs appear
+        // and pairs below the new minimum stop being presented as current.
+        MatchingRepository.MatchingSettingsRow updated = matches.matchingSettings();
+        reconcile(updated);
+        return settingsResponse(updated);
+    }
+
+    /**
+     * Builds a page of user matches with four batch queries instead of several
+     * per row (suggestions, reports, factors, and user dismissals).
+     */
+    private List<UserMatchResponse> userMatches(
+            List<MatchingRepository.UserMatchCandidate> candidates,
+            long userId,
+            MatchingRepository.MatchingSettingsRow settings) {
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        List<Long> suggestionIds = candidates.stream()
+                .map(MatchingRepository.UserMatchCandidate::suggestionId)
+                .toList();
+        Map<Long, MatchingRepository.MatchSuggestionRow> suggestions = matches.findSuggestions(suggestionIds);
+        Set<Long> reportIds = new HashSet<>();
+        for (MatchingRepository.MatchSuggestionRow suggestion : suggestions.values()) {
+            reportIds.add(suggestion.lostReportId());
+            reportIds.add(suggestion.foundReportId());
+        }
+        Map<Long, MatchingReport> reports = matches.findReports(reportIds);
+        Map<Long, List<MatchFactorResponse>> factors = matches.factorsBySuggestion(suggestionIds);
+        Set<Long> dismissed = matches.dismissedSuggestionIds(userId, suggestionIds);
+        List<UserMatchResponse> content = new ArrayList<>();
+        for (MatchingRepository.UserMatchCandidate candidate : candidates) {
+            MatchingRepository.MatchSuggestionRow suggestion = suggestions.get(candidate.suggestionId());
+            if (suggestion == null
+                    || dismissed.contains(suggestion.suggestionId())
+                    || "DISMISSED".equals(suggestion.reviewStatus())) {
+                continue;
+            }
+            MatchingReport lost = reports.get(suggestion.lostReportId());
+            MatchingReport found = reports.get(suggestion.foundReportId());
+            if (lost == null
+                    || found == null
+                    || !eligible(lost)
+                    || !eligible(found)
+                    || !suggestion.currentSnapshot()
+                    || suggestion.score().compareTo(settings.minimumScore()) < 0
+                    || (lost.reporterId() != userId && found.reporterId() != userId)) {
+                continue;
+            }
+            MatchingReport own = lost.reporterId() == userId ? lost : found;
+            MatchingReport other = lost.reporterId() == userId ? found : lost;
+            content.add(new UserMatchResponse(
+                    suggestion.suggestionId(),
+                    own.reportId(),
+                    preview(other),
+                    suggestion.score(),
+                    strength(suggestion.score(), settings.strongScore()),
+                    suggestion.reviewStatus(),
+                    suggestion.createdAt(),
+                    factors.getOrDefault(suggestion.suggestionId(), List.of())));
+        }
+        return content;
     }
 
     private UserMatchResponse userMatch(
@@ -297,14 +423,12 @@ public class MatchingService {
     private AdminMatchSummaryResponse adminSummary(
             MatchingRepository.AdminMatchCandidate candidate,
             MatchingRepository.MatchingSettingsRow settings) {
-        MatchingReport lost = matches.findReport(candidate.lostReportId()).orElseThrow(this::notFound);
-        MatchingReport found = matches.findReport(candidate.foundReportId()).orElseThrow(this::notFound);
         return new AdminMatchSummaryResponse(
                 candidate.suggestionId(),
-                lost.reportId(),
-                lost.title(),
-                found.reportId(),
-                found.title(),
+                candidate.lostReportId(),
+                candidate.lostTitle(),
+                candidate.foundReportId(),
+                candidate.foundTitle(),
                 candidate.score(),
                 strength(candidate.score(), settings.strongScore()),
                 candidate.reviewStatus(),
@@ -471,9 +595,13 @@ public class MatchingService {
                 : "FOUND".equals(report.reportKind()) && "AVAILABLE".equals(report.foundItemStatus());
     }
 
-    private String sourceFingerprint(MatchingReport lost, MatchingReport found) {
+    private String sourceFingerprint(
+            MatchingReport lost,
+            MatchingReport found,
+            MatchingRepository.MatchingSettingsRow settings) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            addFingerprintField(digest, scoringSignature(settings));
             addFingerprintField(digest, lost.reportId());
             addFingerprintField(digest, lost.reporterId());
             addFingerprintField(digest, lost.categoryCode());

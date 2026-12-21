@@ -32,6 +32,7 @@ import edu.university.lostfound.handovers.CompleteHandoverRequest;
 import edu.university.lostfound.handovers.CreateHandoverRequest;
 import edu.university.lostfound.matches.MatchReviewRequest;
 import edu.university.lostfound.matches.MatchReviewStatus;
+import edu.university.lostfound.matches.MatchingRecomputeScheduler;
 import edu.university.lostfound.reports.FoundReportRequest;
 import edu.university.lostfound.reports.LostReportRequest;
 import edu.university.lostfound.reports.ModerationRequest;
@@ -74,6 +75,9 @@ class NotificationIntegrationTest {
     @Autowired
     private NotificationService notifications;
 
+    @Autowired
+    private MatchingRecomputeScheduler matchingRecompute;
+
     private String emailPrefix;
     private final List<String> testEmails = new ArrayList<>();
     private final List<Long> reportIds = new ArrayList<>();
@@ -110,6 +114,7 @@ class NotificationIntegrationTest {
 
     @AfterEach
     void cleanNotificationFixtures() {
+        matchingRecompute.awaitIdle(10_000);
         for (Long reportId : reportIds) {
             List<Long> handoverIds = jdbc.queryForList(
                     "SELECT handover_id FROM handover_records WHERE found_report_id = ?",
@@ -569,6 +574,9 @@ class NotificationIntegrationTest {
                 new ModerationRequest("PUBLISHED", "Synthetic notification test report."),
                 adminBearer);
         assertEquals(204, response.statusCode(), response.body());
+        assertTrue(
+                matchingRecompute.awaitIdle(15_000),
+                "Matching recomputation did not finish in time.");
     }
 
     private long submitClaim(BrowserSession claimantBrowser, long reportId, String privateSubmission)

@@ -6,9 +6,13 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import edu.university.lostfound.reports.ReportImageOrigin;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -122,51 +126,73 @@ public class MatchingRepository {
             return new Activation(existing.get(), false);
         }
 
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        try {
-            jdbc.update(connection -> {
-                PreparedStatement statement = connection.prepareStatement(
-                        """
-                        INSERT INTO match_suggestions
-                            (lost_report_id, found_report_id, algorithm_version,
-                             source_fingerprint, score_snapshot, current_snapshot, review_status)
-                        VALUES (?, ?, ?, ?, ?, TRUE, 'PENDING')
-                        """,
-                        Statement.RETURN_GENERATED_KEYS);
-                statement.setLong(1, lost.reportId());
-                statement.setLong(2, found.reportId());
-                statement.setString(3, algorithmVersion);
-                statement.setString(4, sourceFingerprint);
-                statement.setBigDecimal(5, score.score());
-                return statement;
-            }, keyHolder);
-        } catch (org.springframework.dao.DuplicateKeyException concurrentInsert) {
-            Optional<Long> winner = findSuggestionId(
-                    lost.reportId(),
-                    found.reportId(),
-                    algorithmVersion,
-                    sourceFingerprint);
-            if (winner.isPresent()) {
-                activateExisting(winner.get(), lost, found, algorithmVersion);
-                return new Activation(winner.get(), false);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                long suggestionId = insertSuggestion(
+                        lost, found, algorithmVersion, sourceFingerprint, score);
+                return new Activation(suggestionId, true);
+            } catch (org.springframework.dao.DuplicateKeyException concurrentInsert) {
+                Optional<Long> winner = findSuggestionId(
+                        lost.reportId(),
+                        found.reportId(),
+                        algorithmVersion,
+                        sourceFingerprint);
+                if (winner.isPresent()) {
+                    activateExisting(winner.get(), lost, found, algorithmVersion);
+                    return new Activation(winner.get(), false);
+                }
+                Optional<Long> currentWinner = findCurrentSuggestionId(
+                        lost.reportId(),
+                        found.reportId(),
+                        algorithmVersion);
+                if (attempt == 0) {
+                    // A concurrent transaction committed a different snapshot for this
+                    // pair. Retire that stale current row and store this newer
+                    // evaluation instead of presenting the older score as current.
+                    currentWinner.ifPresent(suggestionId -> jdbc.update(
+                            "UPDATE match_suggestions SET current_snapshot = FALSE WHERE suggestion_id = ?",
+                            suggestionId));
+                    continue;
+                }
+                if (currentWinner.isPresent()) {
+                    return new Activation(currentWinner.get(), false);
+                }
+                throw concurrentInsert;
             }
-            Optional<Long> currentWinner = findCurrentSuggestionId(
-                    lost.reportId(),
-                    found.reportId(),
-                    algorithmVersion);
-            if (currentWinner.isPresent()) {
-                return new Activation(currentWinner.get(), false);
-            }
-            throw concurrentInsert;
         }
+        throw new IllegalStateException("Could not store the match suggestion after a concurrent update.");
+    }
 
+    private long insertSuggestion(
+            MatchingReport lost,
+            MatchingReport found,
+            String algorithmVersion,
+            String sourceFingerprint,
+            RuleBasedMatchScorer.ScoreResult score) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    """
+                    INSERT INTO match_suggestions
+                        (lost_report_id, found_report_id, algorithm_version,
+                         source_fingerprint, score_snapshot, current_snapshot, review_status)
+                    VALUES (?, ?, ?, ?, ?, TRUE, 'PENDING')
+                    """,
+                    Statement.RETURN_GENERATED_KEYS);
+            statement.setLong(1, lost.reportId());
+            statement.setLong(2, found.reportId());
+            statement.setString(3, algorithmVersion);
+            statement.setString(4, sourceFingerprint);
+            statement.setBigDecimal(5, score.score());
+            return statement;
+        }, keyHolder);
         Number key = keyHolder.getKey();
         if (key == null) {
             throw new IllegalStateException("The database did not return a match suggestion identifier.");
         }
         long suggestionId = key.longValue();
         insertFactors(suggestionId, score.factors());
-        return new Activation(suggestionId, true);
+        return suggestionId;
     }
 
     private void activateExisting(
@@ -259,21 +285,109 @@ public class MatchingRepository {
                 """ + (forUpdate ? "FOR UPDATE" : "");
         return jdbc.query(
                         sql,
-                        (resultSet, rowNumber) -> new MatchSuggestionRow(
-                                resultSet.getLong("suggestion_id"),
-                                resultSet.getLong("lost_report_id"),
-                                resultSet.getLong("found_report_id"),
-                                resultSet.getString("algorithm_version"),
-                                resultSet.getString("source_fingerprint"),
-                                resultSet.getBoolean("current_snapshot"),
-                                resultSet.getBigDecimal("score_snapshot"),
-                                resultSet.getString("review_status"),
-                                nullableLong(resultSet, "reviewed_by"),
-                                localDateTime(resultSet.getTimestamp("reviewed_at")),
-                                localDateTime(resultSet.getTimestamp("created_at"))),
+                        (resultSet, rowNumber) -> mapSuggestion(resultSet),
                         suggestionId)
                 .stream()
                 .findFirst();
+    }
+
+    /** Batch lookup used by match lists to avoid one query per row. */
+    public Map<Long, MatchSuggestionRow> findSuggestions(Collection<Long> suggestionIds) {
+        if (suggestionIds == null || suggestionIds.isEmpty()) {
+            return Map.of();
+        }
+        String sql = """
+                SELECT suggestion_id, lost_report_id, found_report_id, algorithm_version,
+                       source_fingerprint, current_snapshot, score_snapshot, review_status,
+                       reviewed_by, reviewed_at, created_at
+                FROM match_suggestions
+                WHERE suggestion_id IN (%s)
+                """.formatted(placeholders(suggestionIds.size()));
+        return jdbc.query(sql, resultSet -> {
+            Map<Long, MatchSuggestionRow> rows = new HashMap<>();
+            while (resultSet.next()) {
+                MatchSuggestionRow row = mapSuggestion(resultSet);
+                rows.put(row.suggestionId(), row);
+            }
+            return rows;
+        }, suggestionIds.toArray());
+    }
+
+    /** Batch lookup of matching reports, including their uploaded-photo metadata. */
+    public Map<Long, MatchingReport> findReports(Collection<Long> reportIds) {
+        if (reportIds == null || reportIds.isEmpty()) {
+            return Map.of();
+        }
+        String sql = matchingReportSelect()
+                + "WHERE r.report_id IN (" + placeholders(reportIds.size()) + ")";
+        return jdbc.query(sql, resultSet -> {
+            Map<Long, MatchingReport> rows = new HashMap<>();
+            while (resultSet.next()) {
+                MatchingReport report = mapReport(resultSet);
+                rows.put(report.reportId(), report);
+            }
+            return rows;
+        }, reportIds.toArray());
+    }
+
+    /** Batch lookup of factor rows grouped by suggestion id. */
+    public Map<Long, List<MatchFactorResponse>> factorsBySuggestion(Collection<Long> suggestionIds) {
+        if (suggestionIds == null || suggestionIds.isEmpty()) {
+            return Map.of();
+        }
+        String sql = """
+                SELECT mf.suggestion_id, mf.factor_code, ft.display_name,
+                       mf.contribution_points, mf.explanation_code
+                FROM match_factors mf
+                JOIN match_factor_types ft ON ft.factor_code = mf.factor_code
+                WHERE mf.suggestion_id IN (%s)
+                ORDER BY mf.suggestion_id, mf.factor_code
+                """.formatted(placeholders(suggestionIds.size()));
+        return jdbc.query(sql, resultSet -> {
+            Map<Long, List<MatchFactorResponse>> rows = new HashMap<>();
+            while (resultSet.next()) {
+                rows.computeIfAbsent(resultSet.getLong("suggestion_id"), id -> new ArrayList<>())
+                        .add(new MatchFactorResponse(
+                                resultSet.getString("factor_code"),
+                                resultSet.getString("display_name"),
+                                resultSet.getBigDecimal("contribution_points"),
+                                resultSet.getString("explanation_code"),
+                                null));
+            }
+            return rows;
+        }, suggestionIds.toArray());
+    }
+
+    /** Suggestions hidden by this user, in one query for a whole page. */
+    public Set<Long> dismissedSuggestionIds(long userId, Collection<Long> suggestionIds) {
+        if (suggestionIds == null || suggestionIds.isEmpty()) {
+            return Set.of();
+        }
+        List<Object> args = new ArrayList<>();
+        args.add(userId);
+        args.addAll(suggestionIds);
+        String sql = "SELECT suggestion_id FROM match_dismissals WHERE user_id = ? AND suggestion_id IN ("
+                + placeholders(suggestionIds.size()) + ")";
+        return Set.copyOf(jdbc.queryForList(sql, Long.class, args.toArray()));
+    }
+
+    private String placeholders(int count) {
+        return String.join(",", Collections.nCopies(count, "?"));
+    }
+
+    private MatchSuggestionRow mapSuggestion(java.sql.ResultSet resultSet) throws java.sql.SQLException {
+        return new MatchSuggestionRow(
+                resultSet.getLong("suggestion_id"),
+                resultSet.getLong("lost_report_id"),
+                resultSet.getLong("found_report_id"),
+                resultSet.getString("algorithm_version"),
+                resultSet.getString("source_fingerprint"),
+                resultSet.getBoolean("current_snapshot"),
+                resultSet.getBigDecimal("score_snapshot"),
+                resultSet.getString("review_status"),
+                nullableLong(resultSet, "reviewed_by"),
+                localDateTime(resultSet.getTimestamp("reviewed_at")),
+                localDateTime(resultSet.getTimestamp("created_at")));
     }
 
     public List<MatchFactorResponse> factors(long suggestionId) {
@@ -366,7 +480,9 @@ public class MatchingRepository {
                 (resultSet, rowNumber) -> new AdminMatchCandidate(
                         resultSet.getLong("suggestion_id"),
                         resultSet.getLong("lost_report_id"),
+                        resultSet.getString("lost_title"),
                         resultSet.getLong("found_report_id"),
+                        resultSet.getString("found_title"),
                         resultSet.getBigDecimal("score_snapshot"),
                         resultSet.getString("review_status"),
                         localDateTime(resultSet.getTimestamp("created_at"))),
@@ -554,7 +670,8 @@ public class MatchingRepository {
         StringBuilder sql = new StringBuilder(count
                 ? "SELECT COUNT(*) "
                 : """
-                  SELECT ms.suggestion_id, ms.lost_report_id, ms.found_report_id,
+                  SELECT ms.suggestion_id, ms.lost_report_id, lost.title AS lost_title,
+                         ms.found_report_id, found.title AS found_title,
                          ms.score_snapshot, ms.review_status, ms.created_at
                   """);
         sql.append("""
@@ -734,7 +851,9 @@ public class MatchingRepository {
     public record AdminMatchCandidate(
             long suggestionId,
             long lostReportId,
+            String lostTitle,
             long foundReportId,
+            String foundTitle,
             java.math.BigDecimal score,
             String reviewStatus,
             LocalDateTime createdAt) {

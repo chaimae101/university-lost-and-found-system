@@ -1,14 +1,16 @@
 package edu.university.lostfound.matches;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import edu.university.lostfound.reports.ReportImageStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,20 +20,35 @@ import org.springframework.stereotype.Service;
  * <p>System default placeholders are never loaded. If the exact same uploaded
  * file appears on both reports, its visual similarity is capped and flagged as
  * a duplicate upload instead of being treated as independent photo evidence.
+ *
+ * <p>The feature cache is a small access-ordered LRU map. Files that cannot be
+ * read or decoded are not cached, so a transient disk or decoder failure is
+ * retried on the next comparison instead of disabling that photo forever.
  */
 @Service
 public class ImageFeatureService {
 
     public static final double DUPLICATE_UPLOAD_SIMILARITY_CAP = 0.50;
+    static final int DEFAULT_MAX_CACHE_ENTRIES = 512;
     private static final Logger LOGGER = LoggerFactory.getLogger(ImageFeatureService.class);
 
     private final ReportImageStorage storage;
     private final ImageFeatureExtractor extractor;
-    private final Map<String, Optional<ImageFeatureExtractor.VisualFeature>> cache = new ConcurrentHashMap<>();
+    private final Map<String, ImageFeatureExtractor.VisualFeature> cache;
 
-    public ImageFeatureService(ReportImageStorage storage, ImageFeatureExtractor extractor) {
+    public ImageFeatureService(
+            ReportImageStorage storage,
+            ImageFeatureExtractor extractor,
+            @Value("${app.matching.image-cache-size:512}") int maxCacheEntries) {
         this.storage = storage;
         this.extractor = extractor;
+        final int capacity = Math.max(1, maxCacheEntries);
+        this.cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, ImageFeatureExtractor.VisualFeature> eldest) {
+                return size() > capacity;
+            }
+        });
     }
 
     public VisualComparison compare(MatchingReport lost, MatchingReport found) {
@@ -66,6 +83,10 @@ public class ImageFeatureService {
         return VisualComparison.of(best, pairs, bestDuplicate);
     }
 
+    int cachedFeatureCount() {
+        return cache.size();
+    }
+
     private boolean sameUploadedFile(String leftSha256, String rightSha256) {
         return leftSha256 != null
                 && !leftSha256.isBlank()
@@ -83,18 +104,36 @@ public class ImageFeatureService {
             if (image == null || !image.isUserUpload() || image.objectKey() == null || image.objectKey().isBlank()) {
                 continue;
             }
-            String objectKey = image.objectKey();
-            Optional<ImageFeatureExtractor.VisualFeature> feature = cache.computeIfAbsent(objectKey, key -> {
-                try {
-                    return extractor.extract(storage.existingFile(key));
-                } catch (RuntimeException exception) {
-                    LOGGER.warn("Stored photo {} could not be loaded for visual matching: {}", key, exception.getMessage());
-                    return Optional.empty();
-                }
-            });
-            feature.ifPresent(value -> result.add(new LoadedImage(value, image.sha256Hex())));
+            ImageFeatureExtractor.VisualFeature feature = cachedFeature(image.objectKey());
+            if (feature != null) {
+                result.add(new LoadedImage(feature, image.sha256Hex()));
+            }
         }
         return result;
+    }
+
+    private ImageFeatureExtractor.VisualFeature cachedFeature(String objectKey) {
+        ImageFeatureExtractor.VisualFeature feature = cache.get(objectKey);
+        if (feature != null) {
+            return feature;
+        }
+        Optional<ImageFeatureExtractor.VisualFeature> extracted = extractSafely(objectKey);
+        if (extracted.isEmpty()) {
+            // Do not cache failures: the file may be temporarily unavailable.
+            return null;
+        }
+        ImageFeatureExtractor.VisualFeature value = extracted.get();
+        cache.put(objectKey, value);
+        return value;
+    }
+
+    private Optional<ImageFeatureExtractor.VisualFeature> extractSafely(String objectKey) {
+        try {
+            return extractor.extract(storage.existingFile(objectKey));
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Stored photo {} could not be loaded for visual matching: {}", objectKey, exception.getMessage());
+            return Optional.empty();
+        }
     }
 
     private record LoadedImage(ImageFeatureExtractor.VisualFeature feature, String sha256Hex) {

@@ -141,7 +141,12 @@ class DatabaseFoundationTest {
         assertEquals(6, countRows("categories"));
         assertEquals(3, countRows("storage_arrangements"));
         assertEquals(7, countRows("match_factor_types"));
-        assertEquals(15, countRows("system_settings"));
+        // 15 seeded settings plus the runtime configuration signature written by
+        // the startup matching reconciliation.
+        assertEquals(16, countRows("system_settings"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM system_settings WHERE setting_key = 'matching.applied_configuration'",
+                Integer.class));
         assertEquals("45", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.minimum_score'",
                 String.class));
