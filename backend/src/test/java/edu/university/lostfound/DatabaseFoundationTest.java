@@ -77,7 +77,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(10, applied);
+        assertEquals(12, applied);
     }
 
     @Test
@@ -131,6 +131,8 @@ class DatabaseFoundationTest {
         assertColumnExists("found_report_details", "is_valuable");
         assertIndexExists("users", "uq_users_university_id", "BTREE");
         assertIndexExists("staff_storage_locations", "ix_staff_storage_location", "BTREE");
+        assertColumnExists("item_images", "image_origin");
+        assertIndexExists("item_images", "ix_item_images_report_origin", "BTREE");
     }
 
     @Test
@@ -138,18 +140,21 @@ class DatabaseFoundationTest {
         assertEquals(3, countRows("roles"));
         assertEquals(6, countRows("categories"));
         assertEquals(3, countRows("storage_arrangements"));
-        assertEquals(6, countRows("match_factor_types"));
-        assertEquals(14, countRows("system_settings"));
+        assertEquals(7, countRows("match_factor_types"));
+        assertEquals(15, countRows("system_settings"));
         assertEquals("45", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.minimum_score'",
                 String.class));
         assertEquals("75", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.strong_score'",
                 String.class));
-        assertEquals("rules-v2", jdbc.queryForObject(
+        assertEquals("rules-v3", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.algorithm_version'",
                 String.class));
-        assertEquals("20", jdbc.queryForObject(
+        assertEquals("30", jdbc.queryForObject(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.weight.image'",
+                String.class));
+        assertEquals("15", jdbc.queryForObject(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.weight.characteristics'",
                 String.class));
         assertEquals(1, countRows("admin_bootstrap_state"));

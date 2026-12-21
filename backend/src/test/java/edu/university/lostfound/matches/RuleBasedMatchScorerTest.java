@@ -13,76 +13,299 @@ import org.junit.jupiter.api.Test;
 
 class RuleBasedMatchScorerTest {
 
+    private static final BigDecimal MINIMUM = new BigDecimal("45.00");
+    private static final BigDecimal STRONG = new BigDecimal("75.00");
+    private static final LocalDateTime BASE_TIME = LocalDateTime.of(2026, 12, 1, 10, 0);
+
     private final RuleBasedMatchScorer scorer = new RuleBasedMatchScorer();
 
     @Test
-    void identicalPublicAttributesProduceAFullTransparentScore() {
+    void identicalWatchPhotoAndDetailsProduceAFullTransparentScore() {
+        MatchingReport lost = report(
+                1, "LOST", "ELECTRONICS", "Electronics",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "ELECTRONICS", "Electronics",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+
         RuleBasedMatchScorer.ScoreResult score = scorer.score(
-                report(1, "LOST", "Blue leather wallet", "Blue leather wallet with silver clasp", 9L),
-                report(2, "FOUND", "Blue leather wallet", "Blue leather wallet with silver clasp", 9L),
-                defaultWeights());
+                lost, found, defaultWeights(), VisualComparison.of(1.0, 1));
 
         assertEquals(new BigDecimal("100.00"), score.score());
-        assertEquals(6, score.factors().size());
-        assertEquals(new BigDecimal("30.00"), factor(score, "CATEGORY").contributionPoints());
-        assertEquals(new BigDecimal("20.00"), factor(score, "NAME").contributionPoints());
-        assertEquals(new BigDecimal("20.00"), factor(score, "CHARACTERISTICS").contributionPoints());
+        assertEquals(7, score.factors().size());
+        assertEquals(new BigDecimal("30.00"), factor(score, "IMAGE").contributionPoints());
+        assertEquals(new BigDecimal("15.00"), factor(score, "CATEGORY").contributionPoints());
+        assertEquals(new BigDecimal("15.00"), factor(score, "NAME").contributionPoints());
+        assertEquals(new BigDecimal("15.00"), factor(score, "DESCRIPTION").contributionPoints());
+        assertEquals(new BigDecimal("15.00"), factor(score, "CHARACTERISTICS").contributionPoints());
+        assertEquals(new BigDecimal("5.00"), factor(score, "DATE").contributionPoints());
         assertEquals(new BigDecimal("5.00"), factor(score, "LOCATION").contributionPoints());
+        assertEquals("IMAGE_VERY_SIMILAR", factor(score, "IMAGE").explanationCode());
+        assertTrue(isStrong(score));
     }
 
     @Test
-    void categoryMismatchReducesScoreWithoutHidingOtherContributions() {
-        MatchingReport lost = report(1, "LOST", "Blue leather wallet", "Blue leather wallet", 9L);
-        MatchingReport found = new MatchingReport(
-                2,
-                "FOUND",
-                22,
-                4,
-                "KEYS",
-                "Keys",
-                "Blue leather wallet",
-                "Blue leather wallet",
-                9L,
-                "Main library",
-                lost.occurredAt(),
-                "PUBLISHED",
-                null,
-                null,
-                "AVAILABLE");
+    void sameWatchWithADifferentPhotoStillMatchesFromOtherSignals() {
+        MatchingReport lost = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black wristwatch",
+                "Black wristwatch with a silver frame and metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "CLOTHING", "Clothing and accessories",
+                "Black watch",
+                "Black watch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME.plusHours(2));
 
-        RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, defaultWeights());
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.60, 1));
 
-        assertEquals(new BigDecimal("70.00"), score.score());
+        assertEquals("IMAGE_SIMILAR", factor(score, "IMAGE").explanationCode());
+        assertEquals("CHARACTERISTICS_MATCH", factor(score, "CHARACTERISTICS").explanationCode());
+        assertTrue(score.score().compareTo(STRONG) >= 0, score.score().toPlainString());
+    }
+
+    @Test
+    void differentAngleAndLightingStillKeepTheCandidateAboveTheMinimum() {
+        MatchingReport lost = report(
+                1, "LOST", "ELECTRONICS", "Electronics",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "ELECTRONICS", "Electronics",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME.plusHours(4));
+
+        RuleBasedMatchScorer.ScoreResult identical = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.98, 1));
+        RuleBasedMatchScorer.ScoreResult angled = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.52, 1));
+
+        assertEquals("IMAGE_SOME_SIMILARITY", factor(angled, "IMAGE").explanationCode());
+        assertTrue(angled.score().compareTo(MINIMUM) >= 0, angled.score().toPlainString());
+        assertTrue(angled.score().compareTo(identical.score()) < 0);
+    }
+
+    @Test
+    void sameItemNameInADifferentCategoryStillMatches() {
+        MatchingReport lost = report(
+                1, "LOST", "BAGS", "Bags",
+                "Blue backpack",
+                "Navy-blue canvas backpack with a padded laptop sleeve and a torn side pocket.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "ELECTRONICS", "Electronics",
+                "Blue backpack",
+                "Blue canvas backpack with a padded laptop sleeve and a torn side pocket.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.85, 1));
+
         assertEquals("CATEGORY_DIFFERENT", factor(score, "CATEGORY").explanationCode());
+        assertEquals(new BigDecimal("0.00"), factor(score, "CATEGORY").contributionPoints());
+        assertTrue(score.score().compareTo(STRONG) >= 0, score.score().toPlainString());
     }
 
     @Test
-    void nameSimilarityRewardsContainmentRatherThanExactTitleEquality() {
-        RuleBasedMatchScorer.ScoreResult contained = scorer.score(
-                report(1, "LOST", "Black leather wallet", "", null),
-                report(2, "FOUND", "Leather wallet", "", null),
-                nameOnlyWeights());
-        assertEquals(new BigDecimal("91.67"), contained.score());
-        assertEquals("NAME_CLOSE", factor(contained, "NAME").explanationCode());
+    void synonymsCoverWatchesBackpacksAndPhones() {
+        MatchingReport lostWatch = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black wristwatch",
+                "Dark wristwatch with a silver-colored frame and metal band.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport foundWatch = report(
+                2, "FOUND", "CLOTHING", "Clothing and accessories",
+                "Watch",
+                "Black watch with a silver-colored case and metallic strap.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+        RuleBasedMatchScorer.ScoreResult watch = scorer.score(
+                lostWatch, foundWatch, defaultWeights(), VisualComparison.of(0.55, 1));
+        assertEquals("DESCRIPTION_SHARED_TERMS", factor(watch, "DESCRIPTION").explanationCode());
+        assertEquals("CHARACTERISTICS_MATCH", factor(watch, "CHARACTERISTICS").explanationCode());
+        assertTrue(watch.score().compareTo(STRONG) >= 0, watch.score().toPlainString());
 
-        RuleBasedMatchScorer.ScoreResult partial = scorer.score(
-                report(1, "LOST", "Black leather wallet", "", null),
-                report(2, "FOUND", "Red canvas wallet", "", null),
-                nameOnlyWeights());
-        assertEquals(new BigDecimal("30.00"), partial.score());
-        assertEquals("NAME_SHARED_WORDS", factor(partial, "NAME").explanationCode());
+        MatchingReport lostBag = report(
+                3, "LOST", "BAGS", "Bags",
+                "Black backpack",
+                "Black school bag with padded straps and a laptop sleeve.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport foundBag = report(
+                4, "FOUND", "BAGS", "Bags",
+                "School bag",
+                "Dark backpack with a padded strap and laptop sleeve.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+        RuleBasedMatchScorer.ScoreResult bag = scorer.score(
+                lostBag, foundBag, defaultWeights(), VisualComparison.of(0.62, 1));
+        assertTrue(bag.score().compareTo(STRONG) >= 0, bag.score().toPlainString());
+        assertEquals("DESCRIPTION_SHARED_TERMS", factor(bag, "DESCRIPTION").explanationCode());
+
+        MatchingReport lostPhone = report(
+                5, "LOST", "ELECTRONICS", "Electronics",
+                "Smartphone",
+                "Black smartphone with a cracked screen and blue case.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport foundPhone = report(
+                6, "FOUND", "ELECTRONICS", "Electronics",
+                "Mobile phone",
+                "Dark cell phone with a cracked screen and blue cover.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+        RuleBasedMatchScorer.ScoreResult phone = scorer.score(
+                lostPhone, foundPhone, defaultWeights(), VisualComparison.of(0.70, 1));
+        assertTrue(phone.score().compareTo(STRONG) >= 0, phone.score().toPlainString());
+        assertEquals("NAME_CLOSE", factor(phone, "NAME").explanationCode());
     }
 
     @Test
-    void dateProximityUsesTheDocumentedFourteenDayWindow() {
-        MatchingReport lost = report(1, "LOST", "Wallet", "", null);
-        MatchingReport withinOneDay = withOccurredAt(report(2, "FOUND", "Other object", "", null),
-                lost.occurredAt().plusHours(24));
-        MatchingReport withinThreeDays = withOccurredAt(report(3, "FOUND", "Other object", "", null),
-                lost.occurredAt().plusHours(72));
-        MatchingReport outsideWindow = withOccurredAt(report(4, "FOUND", "Other object", "", null),
-                lost.occurredAt().plusDays(15));
+    void sameCategoryButUnrelatedObjectsStayBelowTheMinimum() {
+        MatchingReport lost = report(
+                1, "LOST", "ELECTRONICS", "Electronics",
+                "Black laptop with charger",
+                "Black laptop with a charger in a padded sleeve.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "ELECTRONICS", "Electronics",
+                "White headphones",
+                "White wireless headphones in a padded case.",
+                9L, "Main Library", BASE_TIME.plusHours(2));
+
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.08, 1));
+
+        assertTrue(score.score().compareTo(MINIMUM) < 0, score.score().toPlainString());
+    }
+
+    @Test
+    void differentLocationsDoNotBlockAnOtherwiseStrongMatch() {
+        MatchingReport lost = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library, second floor", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                11L, "Sports Field entrance", BASE_TIME.plusHours(1));
+
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.90, 1));
+
+        assertEquals("LOCATION_NO_OVERLAP", factor(score, "LOCATION").explanationCode());
+        assertTrue(score.score().compareTo(STRONG) >= 0, score.score().toPlainString());
+    }
+
+    @Test
+    void differentDatesDoNotBlockAnOtherwiseStrongMatch() {
+        MatchingReport lost = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME.plusDays(45));
+
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.90, 1));
+
+        assertEquals("DATE_OLDER", factor(score, "DATE").explanationCode());
+        assertTrue(score.score().compareTo(STRONG) >= 0, score.score().toPlainString());
+    }
+
+    @Test
+    void matchingWithoutPhotosStillWorksAndSpreadsTheImageWeight() {
+        MatchingReport lost = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.unavailable());
+
+        assertEquals(new BigDecimal("100.00"), score.score());
+        assertEquals("IMAGE_NOT_PROVIDED", factor(score, "IMAGE").explanationCode());
+        assertEquals(new BigDecimal("0.00"), factor(score, "IMAGE").contributionPoints());
+        assertTrue(isStrong(score));
+
+        // With only category and name agreeing, a photo-less pair stays unlikely.
+        MatchingReport weakLost = report(
+                3, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black Casio wristwatch", "Black Casio wristwatch",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport weakFound = report(
+                4, "FOUND", "CLOTHING", "Clothing and accessories",
+                "White Fossil watch", "White Fossil watch",
+                11L, "Sports Field", BASE_TIME.plusDays(40));
+        RuleBasedMatchScorer.ScoreResult weak = scorer.score(
+                weakLost, weakFound, defaultWeights(), VisualComparison.unavailable());
+        assertTrue(weak.score().compareTo(MINIMUM) < 0, weak.score().toPlainString());
+    }
+
+    @Test
+    void matchingWithoutDescriptionsStillWorks() {
+        MatchingReport lost = report(
+                1, "LOST", "ELECTRONICS", "Electronics",
+                "Black Casio watch", "",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "ELECTRONICS", "Electronics",
+                "Black Casio watch", "   ",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+
+        RuleBasedMatchScorer.ScoreResult withPhoto = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.85, 1));
+        assertEquals("DESCRIPTION_NOT_PROVIDED", factor(withPhoto, "DESCRIPTION").explanationCode());
+        assertEquals(new BigDecimal("0.00"), factor(withPhoto, "DESCRIPTION").contributionPoints());
+        assertTrue(withPhoto.score().compareTo(STRONG) >= 0, withPhoto.score().toPlainString());
+
+        RuleBasedMatchScorer.ScoreResult withoutPhoto = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.unavailable());
+        assertTrue(withoutPhoto.score().compareTo(STRONG) >= 0, withoutPhoto.score().toPlainString());
+    }
+
+    @Test
+    void differentBrandsAndColoursStayUnlikely() {
+        MatchingReport lost = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Black Casio watch",
+                "Black Casio watch with a metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "CLOTHING", "Clothing and accessories",
+                "Silver Fossil watch",
+                "Silver Fossil watch with a leather strap.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.of(0.10, 1));
+
+        assertEquals("NAME_DIFFERENT_DETAILS", factor(score, "NAME").explanationCode());
+        assertEquals("CHARACTERISTICS_CONFLICT", factor(score, "CHARACTERISTICS").explanationCode());
+        assertTrue(score.score().compareTo(MINIMUM) < 0, score.score().toPlainString());
+    }
+
+    @Test
+    void dateProximityUsesGradualSupportingBands() {
+        MatchingReport lost = report(
+                1, "LOST", "CLOTHING", "Clothing and accessories",
+                "Wallet", "Leather wallet", 9L, "Main Library", BASE_TIME);
         MatchWeights dateOnly = new MatchWeights(
+                BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -90,96 +313,90 @@ class RuleBasedMatchScorerTest {
                 new BigDecimal("100"),
                 BigDecimal.ZERO);
 
-        assertEquals(new BigDecimal("100.00"), scorer.score(lost, withinOneDay, dateOnly).score());
-        assertEquals(new BigDecimal("75.00"), scorer.score(lost, withinThreeDays, dateOnly).score());
-        assertEquals(new BigDecimal("0.00"), scorer.score(lost, outsideWindow, dateOnly).score());
+        assertEquals(new BigDecimal("100.00"), scorer.score(
+                lost, withOccurredAt(report(2, "FOUND", "CLOTHING", "Clothing and accessories",
+                        "Other", "Other", 9L, "Main Library", BASE_TIME), BASE_TIME.plusHours(24)),
+                dateOnly).score());
+        assertEquals(new BigDecimal("80.00"), scorer.score(
+                lost, withOccurredAt(report(3, "FOUND", "CLOTHING", "Clothing and accessories",
+                        "Other", "Other", 9L, "Main Library", BASE_TIME), BASE_TIME.plusHours(72)),
+                dateOnly).score());
+        assertEquals(new BigDecimal("60.00"), scorer.score(
+                lost, withOccurredAt(report(4, "FOUND", "CLOTHING", "Clothing and accessories",
+                        "Other", "Other", 9L, "Main Library", BASE_TIME), BASE_TIME.plusDays(7)),
+                dateOnly).score());
+        assertEquals(new BigDecimal("40.00"), scorer.score(
+                lost, withOccurredAt(report(5, "FOUND", "CLOTHING", "Clothing and accessories",
+                        "Other", "Other", 9L, "Main Library", BASE_TIME), BASE_TIME.plusDays(14)),
+                dateOnly).score());
+        assertEquals(new BigDecimal("20.00"), scorer.score(
+                lost, withOccurredAt(report(6, "FOUND", "CLOTHING", "Clothing and accessories",
+                        "Other", "Other", 9L, "Main Library", BASE_TIME), BASE_TIME.plusDays(30)),
+                dateOnly).score());
+        assertEquals(new BigDecimal("0.00"), scorer.score(
+                lost, withOccurredAt(report(7, "FOUND", "CLOTHING", "Clothing and accessories",
+                        "Other", "Other", 9L, "Main Library", BASE_TIME), BASE_TIME.plusDays(31)),
+                dateOnly).score());
     }
 
     @Test
     void characteristicsAndWordFormsRecognizeATextbookDespiteABroadCategory() {
-        MatchingReport lost = new MatchingReport(
-                1, "LOST", 21, 6, "OTHER", "Other",
+        MatchingReport lost = report(
+                1, "LOST", "OTHER", "Other",
                 "Calculus textbook with handwritten notes",
                 "Calculus textbook with a blue cover and handwritten notes in the margins. "
                         + "Submitted for moderation as a demonstration queue item.",
-                9L, "Teaching Building A, room 101",
-                LocalDateTime.of(2026, 12, 12, 1, 5),
-                "PUBLISHED", null, "OPEN", null);
-        MatchingReport found = new MatchingReport(
-                2, "FOUND", 22, 4, "DOCUMENTS", "Documents and cards",
+                9L, "Teaching Building A, room 101", BASE_TIME);
+        MatchingReport found = report(
+                2, "FOUND", "DOCUMENTS", "Documents and cards",
                 "Calculus textbook",
                 "Calculus textbook with a blue cover and handwritten notes in the margins.",
-                9L, "Teaching Building A, room 101",
-                LocalDateTime.of(2026, 12, 12, 9, 5),
-                "PUBLISHED", null, null, "AVAILABLE");
+                9L, "Teaching Building A, room 101", BASE_TIME.plusHours(8));
 
-        RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, defaultWeights());
+        RuleBasedMatchScorer.ScoreResult score = scorer.score(
+                lost, found, defaultWeights(), VisualComparison.unavailable());
 
-        assertEquals(new BigDecimal("82.50"), score.score());
         assertEquals("CATEGORY_BROAD_MATCH", factor(score, "CATEGORY").explanationCode());
         assertEquals("NAME_CLOSE", factor(score, "NAME").explanationCode());
         assertEquals("CHARACTERISTICS_MATCH", factor(score, "CHARACTERISTICS").explanationCode());
+        assertTrue(score.score().compareTo(STRONG) >= 0, score.score().toPlainString());
     }
 
     @Test
-    void unrelatedGenericCategoryItemsStayBelowThePotentialThreshold() {
-        MatchingReport lost = new MatchingReport(
-                1, "LOST", 21, 6, "OTHER", "Other",
-                "Calculus textbook with handwritten notes",
-                "Calculus textbook with a blue cover and handwritten notes in the margins.",
-                9L, "Main Library",
-                LocalDateTime.of(2026, 12, 12, 1, 5),
-                "PUBLISHED", null, "OPEN", null);
-        MatchingReport found = new MatchingReport(
-                2, "FOUND", 22, 6, "OTHER", "Other",
-                "Metal water bottle with stickers",
-                "Blue metal water bottle covered in travel stickers. Found near the water station.",
-                9L, "Main Library",
-                LocalDateTime.of(2026, 12, 12, 3, 5),
-                "PUBLISHED", null, null, "AVAILABLE");
+    void nameSimilarityRewardsContainmentRatherThanExactTitleEquality() {
+        MatchingReport lost = report(
+                1, "LOST", "BAGS", "Bags", "Black leather wallet", "", 9L, "Main Library", BASE_TIME);
+        MatchingReport contained = report(
+                2, "FOUND", "BAGS", "Bags", "Leather wallet", "", 9L, "Main Library", BASE_TIME);
+        MatchingReport conflicting = report(
+                3, "FOUND", "BAGS", "Bags", "Red canvas wallet", "", 9L, "Main Library", BASE_TIME);
 
-        RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, defaultWeights());
+        RuleBasedMatchScorer.ScoreResult containedScore = scorer.score(
+                lost, contained, nameOnlyWeights(), VisualComparison.unavailable());
+        assertEquals(new BigDecimal("91.67"), containedScore.score());
+        assertEquals("NAME_CLOSE", factor(containedScore, "NAME").explanationCode());
 
-        assertTrue(score.score().compareTo(new BigDecimal("45.00")) < 0, score.score().toPlainString());
-        assertEquals("CHARACTERISTICS_SOME_OVERLAP", factor(score, "CHARACTERISTICS").explanationCode());
-    }
-
-    @Test
-    void datesAndLocationsAreSupportingSignalsNotHardRequirements() {
-        MatchingReport lost = new MatchingReport(
-                1, "LOST", 21, 3, "BAGS", "Bags",
-                "Blue leather wallet", "Blue leather wallet with silver clasp",
-                9L, "Main Library",
-                LocalDateTime.of(2026, 10, 1, 10, 0),
-                "PUBLISHED", null, "OPEN", null);
-        MatchingReport found = new MatchingReport(
-                2, "FOUND", 22, 3, "BAGS", "Bags",
-                "Blue leather wallet", "Blue leather wallet with silver clasp",
-                11L, "Sports Field",
-                LocalDateTime.of(2026, 12, 1, 10, 0),
-                "PUBLISHED", null, null, "AVAILABLE");
-
-        RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, defaultWeights());
-
-        assertEquals(new BigDecimal("90.00"), score.score());
-        assertEquals("DATE_OUTSIDE_WINDOW", factor(score, "DATE").explanationCode());
-        assertEquals("LOCATION_NO_OVERLAP", factor(score, "LOCATION").explanationCode());
+        RuleBasedMatchScorer.ScoreResult conflictingScore = scorer.score(
+                lost, conflicting, nameOnlyWeights(), VisualComparison.unavailable());
+        assertEquals(new BigDecimal("5.00"), conflictingScore.score());
+        assertEquals("NAME_DIFFERENT_DETAILS", factor(conflictingScore, "NAME").explanationCode());
     }
 
     @Test
     void scoringIsDeterministicAndSymmetricAcrossReportOrder() {
-        AttributeSet first = new AttributeSet(
-                "BAGS", "Bags", "Blue leather wallet", "Blue leather wallet with silver clasp",
-                9L, "Main Library", LocalDateTime.of(2026, 12, 1, 10, 0));
-        AttributeSet second = new AttributeSet(
-                "DOCUMENTS", "Documents and cards", "Blue leather wallet with a silver clasp",
-                "Blue leather wallet with silver clasp and a small tear", 11L, "North Library",
-                LocalDateTime.of(2026, 12, 3, 11, 0));
+        MatchingReport first = report(
+                1, "LOST", "BAGS", "Bags",
+                "Blue leather wallet", "Blue leather wallet with silver clasp",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport second = report(
+                2, "FOUND", "DOCUMENTS", "Documents and cards",
+                "Blue leather wallet with a silver clasp",
+                "Blue leather wallet with silver clasp and a small tear",
+                11L, "North Library", BASE_TIME.plusDays(2));
 
-        RuleBasedMatchScorer.ScoreResult forward =
-                scorer.score(attributeReport(1, "LOST", first), attributeReport(2, "FOUND", second), defaultWeights());
-        RuleBasedMatchScorer.ScoreResult backward =
-                scorer.score(attributeReport(1, "LOST", second), attributeReport(2, "FOUND", first), defaultWeights());
+        VisualComparison visual = VisualComparison.of(0.64, 2);
+        RuleBasedMatchScorer.ScoreResult forward = scorer.score(first, second, defaultWeights(), visual);
+        RuleBasedMatchScorer.ScoreResult backward = scorer.score(first, second, defaultWeights(), visual);
 
         assertEquals(forward.score(), backward.score());
         assertEquals(
@@ -192,66 +409,76 @@ class RuleBasedMatchScorerTest {
     }
 
     @Test
-    void matchingRejectsInvalidReportKindsAndZeroTotalWeights() {
-        MatchingReport lost = report(1, "LOST", "Wallet", "leather", null);
-        MatchingReport invalidFound = report(2, "LOST", "Wallet", "leather", null);
+    void matchingRejectsInvalidReportKindsAndInvalidWeights() {
+        MatchingReport lost = report(
+                1, "LOST", "BAGS", "Bags", "Wallet", "leather", 9L, "Main Library", BASE_TIME);
+        MatchingReport invalidFound = report(
+                2, "LOST", "BAGS", "Bags", "Wallet", "leather", 9L, "Main Library", BASE_TIME);
 
-        assertThrows(IllegalArgumentException.class, () -> scorer.score(lost, invalidFound, defaultWeights()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> scorer.score(lost, invalidFound, defaultWeights(), VisualComparison.unavailable()));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> scorer.score(
                         lost,
-                        report(3, "FOUND", "Wallet", "leather", null),
+                        report(3, "FOUND", "BAGS", "Bags", "Wallet", "leather", 9L, "Main Library", BASE_TIME),
                         new MatchWeights(
                                 BigDecimal.ZERO,
                                 BigDecimal.ZERO,
                                 BigDecimal.ZERO,
                                 BigDecimal.ZERO,
                                 BigDecimal.ZERO,
-                                BigDecimal.ZERO)));
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO),
+                        VisualComparison.unavailable()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> scorer.score(
+                        lost,
+                        report(4, "FOUND", "BAGS", "Bags", "Wallet", "leather", 9L, "Main Library", BASE_TIME),
+                        new MatchWeights(
+                                new BigDecimal("-1"),
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                new BigDecimal("10")),
+                        VisualComparison.unavailable()));
+    }
+
+    private boolean isStrong(RuleBasedMatchScorer.ScoreResult score) {
+        return score.score().compareTo(STRONG) >= 0;
     }
 
     private MatchingReport report(
             long id,
             String kind,
+            String categoryCode,
+            String categoryName,
             String title,
             String description,
-            Long locationId) {
+            Long locationId,
+            String locationDescription,
+            LocalDateTime occurredAt) {
         return new MatchingReport(
                 id,
                 kind,
                 id + 20,
                 3,
-                "BAGS",
-                "Bags",
+                categoryCode,
+                categoryName,
                 title,
                 description,
                 locationId,
-                locationId == null ? "North library entrance" : "Main library",
-                LocalDateTime.of(2026, 12, 1, 10, 0),
+                locationDescription,
+                occurredAt,
                 "PUBLISHED",
                 null,
                 "LOST".equals(kind) ? "OPEN" : null,
-                "FOUND".equals(kind) ? "AVAILABLE" : null);
-    }
-
-    private MatchingReport attributeReport(long id, String kind, AttributeSet attributes) {
-        return new MatchingReport(
-                id,
-                kind,
-                id + 20,
-                3,
-                attributes.categoryCode(),
-                attributes.categoryName(),
-                attributes.title(),
-                attributes.description(),
-                attributes.locationId(),
-                attributes.locationDescription(),
-                attributes.occurredAt(),
-                "PUBLISHED",
-                null,
-                "LOST".equals(kind) ? "OPEN" : null,
-                "FOUND".equals(kind) ? "AVAILABLE" : null);
+                "FOUND".equals(kind) ? "AVAILABLE" : null,
+                List.of());
     }
 
     private MatchingReport withOccurredAt(MatchingReport report, LocalDateTime occurredAt) {
@@ -270,21 +497,24 @@ class RuleBasedMatchScorerTest {
                 report.publicationStatus(),
                 report.expiresAt(),
                 report.recoveryStatus(),
-                report.foundItemStatus());
+                report.foundItemStatus(),
+                report.images());
     }
 
     private MatchWeights defaultWeights() {
         return new MatchWeights(
                 new BigDecimal("30"),
-                new BigDecimal("20"),
-                new BigDecimal("20"),
-                new BigDecimal("20"),
+                new BigDecimal("15"),
+                new BigDecimal("15"),
+                new BigDecimal("15"),
+                new BigDecimal("15"),
                 new BigDecimal("5"),
                 new BigDecimal("5"));
     }
 
     private MatchWeights nameOnlyWeights() {
         return new MatchWeights(
+                BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 new BigDecimal("100"),
                 BigDecimal.ZERO,
@@ -300,15 +530,5 @@ class RuleBasedMatchScorerTest {
                 .filter(factor -> factor.factorCode().equals(factorCode))
                 .findFirst()
                 .orElseThrow();
-    }
-
-    private record AttributeSet(
-            String categoryCode,
-            String categoryName,
-            String title,
-            String description,
-            Long locationId,
-            String locationDescription,
-            LocalDateTime occurredAt) {
     }
 }

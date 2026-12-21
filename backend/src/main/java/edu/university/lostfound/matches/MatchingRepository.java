@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import edu.university.lostfound.reports.ReportImageOrigin;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -210,6 +211,7 @@ public class MatchingRepository {
                 required(settings, "matching.algorithm_version"),
                 decimal(settings, "matching.minimum_score"),
                 decimal(settings, "matching.strong_score"),
+                decimal(settings, "matching.weight.image"),
                 decimal(settings, "matching.weight.category"),
                 decimal(settings, "matching.weight.name"),
                 decimal(settings, "matching.weight.description"),
@@ -606,7 +608,15 @@ public class MatchingRepository {
                        c.category_code, c.display_name AS category_name, r.title,
                        r.public_description, r.event_location_id, r.event_location_description,
                        r.occurred_at, r.publication_status, r.expires_at,
-                       l.recovery_status, f.found_item_status
+                       l.recovery_status, f.found_item_status,
+                       COALESCE((
+                           SELECT GROUP_CONCAT(
+                               CONCAT_WS(':', i.image_origin, i.object_key, i.sha256_hex)
+                               ORDER BY i.uploaded_at ASC, i.image_id ASC SEPARATOR ',')
+                           FROM item_images i
+                           WHERE i.report_id = r.report_id
+                             AND i.image_origin = 'USER_UPLOAD'
+                       ), '') AS matching_images
                 FROM item_reports r
                 JOIN categories c ON c.category_id = r.category_id
                 LEFT JOIN lost_report_details l ON l.report_id = r.report_id
@@ -630,7 +640,30 @@ public class MatchingRepository {
                 resultSet.getString("publication_status"),
                 localDateTime(resultSet.getTimestamp("expires_at")),
                 resultSet.getString("recovery_status"),
-                resultSet.getString("found_item_status"));
+                resultSet.getString("found_item_status"),
+                matchingImages(resultSet.getString("matching_images")));
+    }
+
+    private List<MatchingImage> matchingImages(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        List<MatchingImage> result = new ArrayList<>();
+        for (String entry : value.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] parts = trimmed.split(":", 3);
+            if (parts.length != 3 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank()) {
+                throw new IllegalStateException("Stored matching image metadata is malformed.");
+            }
+            ReportImageOrigin origin = ReportImageOrigin.valueOf(parts[0]);
+            if (origin == ReportImageOrigin.USER_UPLOAD) {
+                result.add(new MatchingImage(parts[1], parts[2], origin));
+            }
+        }
+        return List.copyOf(result);
     }
 
     private String required(Map<String, String> settings, String key) {
@@ -658,6 +691,7 @@ public class MatchingRepository {
             String algorithmVersion,
             java.math.BigDecimal minimumScore,
             java.math.BigDecimal strongScore,
+            java.math.BigDecimal imageWeight,
             java.math.BigDecimal categoryWeight,
             java.math.BigDecimal nameWeight,
             java.math.BigDecimal descriptionWeight,
@@ -667,6 +701,7 @@ public class MatchingRepository {
 
         public MatchWeights weights() {
             return new MatchWeights(
+                    imageWeight,
                     categoryWeight,
                     nameWeight,
                     descriptionWeight,

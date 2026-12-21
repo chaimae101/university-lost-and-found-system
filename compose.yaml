@@ -41,9 +41,11 @@ services:
     working_dir: /workspace/backend
     command: ["mvn", "--batch-mode", "test"]
     environment:
-      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-lost_found}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
+      DB_URL: "jdbc:mysql://mysql:3306/lost_found_test?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED"
       DB_USERNAME: ${MYSQL_USER:-lost_found_app}
       DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      REPORT_IMAGE_DIRECTORY: "target/test-report-images"
+      CLAIM_EVIDENCE_DIRECTORY: "target/test-private-evidence"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       BOOTSTRAP_ADMIN_SECRET: ${BOOTSTRAP_ADMIN_SECRET:?Set BOOTSTRAP_ADMIN_SECRET in .env}
       JWT_ISSUER: ${JWT_ISSUER:-https://lost-found.local}

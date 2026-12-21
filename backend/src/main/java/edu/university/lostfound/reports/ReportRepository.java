@@ -1,6 +1,8 @@
 package edu.university.lostfound.reports;
 
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -34,10 +36,15 @@ public class ReportRepository {
 
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
+    private final ReportDefaultImageCatalog defaultImages;
 
-    public ReportRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+    public ReportRepository(
+            JdbcTemplate jdbc,
+            NamedParameterJdbcTemplate namedJdbc,
+            ReportDefaultImageCatalog defaultImages) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.defaultImages = defaultImages;
     }
 
     public long createReport(
@@ -244,7 +251,7 @@ public class ReportRepository {
     public Optional<OwnedReportResponse> findOwnedReport(long reportId, long ownerId) {
         return jdbc.query(
                         """
-                        SELECT r.report_id, r.report_kind, r.category_id, r.title,
+                        SELECT r.report_id, r.report_kind, r.category_id, c.category_code, r.title,
                                r.public_description, r.occurred_at, r.event_location_id,
                                r.event_location_description, r.publication_status,
                                l.private_identifiers AS lost_private_identifiers,
@@ -261,32 +268,12 @@ public class ReportRepository {
                                    LIMIT 1
                                ) AS storage_arrangement_code
                         FROM item_reports r
+                        JOIN categories c ON c.category_id = r.category_id
                         LEFT JOIN lost_report_details l ON l.report_id = r.report_id
                         LEFT JOIN found_report_details f ON f.report_id = r.report_id
                         WHERE r.report_id = ? AND r.reporter_id = ?
                         """,
-                        (resultSet, rowNumber) -> {
-                            String kind = resultSet.getString("report_kind");
-                            String privateIdentifiers = "LOST".equals(kind)
-                                    ? resultSet.getString("lost_private_identifiers")
-                                    : resultSet.getString("found_private_identifiers");
-                            return new OwnedReportResponse(
-                                    resultSet.getLong("report_id"),
-                                    kind,
-                                    resultSet.getLong("category_id"),
-                                    resultSet.getString("title"),
-                                    resultSet.getString("public_description"),
-                                    nullableDateTime(resultSet, "occurred_at"),
-                                    nullableLong(resultSet, "event_location_id"),
-                                    resultSet.getString("event_location_description"),
-                                    resultSet.getString("publication_status"),
-                                    privateIdentifiers,
-                                    resultSet.getString("recovery_status"),
-                                    resultSet.getString("found_item_status"),
-                                    resultSet.getString("storage_arrangement_code"),
-                                    resultSet.getBoolean("is_valuable"),
-                                    imagesForReport(resultSet.getLong("report_id")));
-                        },
+                        (resultSet, rowNumber) -> mapOwnedReport(resultSet),
                         reportId,
                         ownerId)
                 .stream()
@@ -296,7 +283,7 @@ public class ReportRepository {
     public Optional<OwnedReportResponse> findReportForModerator(long reportId) {
         return jdbc.query(
                         """
-                        SELECT r.report_id, r.report_kind, r.category_id, r.title,
+                        SELECT r.report_id, r.report_kind, r.category_id, c.category_code, r.title,
                                r.public_description, r.occurred_at, r.event_location_id,
                                r.event_location_description, r.publication_status,
                                l.private_identifiers AS lost_private_identifiers,
@@ -313,32 +300,12 @@ public class ReportRepository {
                                    LIMIT 1
                                ) AS storage_arrangement_code
                         FROM item_reports r
+                        JOIN categories c ON c.category_id = r.category_id
                         LEFT JOIN lost_report_details l ON l.report_id = r.report_id
                         LEFT JOIN found_report_details f ON f.report_id = r.report_id
                         WHERE r.report_id = ?
                         """,
-                        (resultSet, rowNumber) -> {
-                            String kind = resultSet.getString("report_kind");
-                            String privateIdentifiers = "LOST".equals(kind)
-                                    ? resultSet.getString("lost_private_identifiers")
-                                    : resultSet.getString("found_private_identifiers");
-                            return new OwnedReportResponse(
-                                    resultSet.getLong("report_id"),
-                                    kind,
-                                    resultSet.getLong("category_id"),
-                                    resultSet.getString("title"),
-                                    resultSet.getString("public_description"),
-                                    nullableDateTime(resultSet, "occurred_at"),
-                                    nullableLong(resultSet, "event_location_id"),
-                                    resultSet.getString("event_location_description"),
-                                    resultSet.getString("publication_status"),
-                                    privateIdentifiers,
-                                    resultSet.getString("recovery_status"),
-                                    resultSet.getString("found_item_status"),
-                                    resultSet.getString("storage_arrangement_code"),
-                                    resultSet.getBoolean("is_valuable"),
-                                    imagesForReport(resultSet.getLong("report_id")));
-                        },
+                        (resultSet, rowNumber) -> mapOwnedReport(resultSet),
                         reportId)
                 .stream()
                 .findFirst();
@@ -346,7 +313,7 @@ public class ReportRepository {
 
     public List<OwnedReportResponse> listOwnedReports(long ownerId, String kind, String status, int limit, long offset) {
         StringBuilder sql = new StringBuilder("""
-                SELECT r.report_id, r.report_kind, r.category_id, r.title,
+                SELECT r.report_id, r.report_kind, r.category_id, c.category_code, r.title,
                        r.public_description, r.occurred_at, r.event_location_id,
                        r.event_location_description, r.publication_status,
                        l.private_identifiers AS lost_private_identifiers,
@@ -363,6 +330,7 @@ public class ReportRepository {
                            LIMIT 1
                        ) AS storage_arrangement_code
                 FROM item_reports r
+                JOIN categories c ON c.category_id = r.category_id
                 LEFT JOIN lost_report_details l ON l.report_id = r.report_id
                 LEFT JOIN found_report_details f ON f.report_id = r.report_id
                 WHERE r.reporter_id = ?
@@ -380,28 +348,7 @@ public class ReportRepository {
         sql.append(" ORDER BY r.created_at DESC, r.report_id DESC LIMIT ? OFFSET ?");
         args.add(limit);
         args.add(offset);
-        return jdbc.query(sql.toString(), (resultSet, rowNumber) -> {
-            String reportKind = resultSet.getString("report_kind");
-            String privateIdentifiers = "LOST".equals(reportKind)
-                    ? resultSet.getString("lost_private_identifiers")
-                    : resultSet.getString("found_private_identifiers");
-            return new OwnedReportResponse(
-                    resultSet.getLong("report_id"),
-                    reportKind,
-                    resultSet.getLong("category_id"),
-                    resultSet.getString("title"),
-                    resultSet.getString("public_description"),
-                    nullableDateTime(resultSet, "occurred_at"),
-                    nullableLong(resultSet, "event_location_id"),
-                    resultSet.getString("event_location_description"),
-                    resultSet.getString("publication_status"),
-                    privateIdentifiers,
-                    resultSet.getString("recovery_status"),
-                    resultSet.getString("found_item_status"),
-                    resultSet.getString("storage_arrangement_code"),
-                    resultSet.getBoolean("is_valuable"),
-                    imagesForReport(resultSet.getLong("report_id")));
-        }, args.toArray());
+        return jdbc.query(sql.toString(), (resultSet, rowNumber) -> mapOwnedReport(resultSet), args.toArray());
     }
 
     public ReportPage<PublicItemResponse> searchPublic(PublicSearchFilter filter) {
@@ -447,21 +394,10 @@ public class ReportRepository {
         String dataSql = PUBLIC_SELECT + filters
                 + " ORDER BY " + sortColumn + " " + direction + ", r.report_id DESC"
                 + " LIMIT :limit OFFSET :offset";
-        List<PublicItemResponse> items = namedJdbc.query(dataSql, parameters, (resultSet, rowNumber) ->
-                new PublicItemResponse(
-                        resultSet.getLong("report_id"),
-                        resultSet.getString("report_kind"),
-                        resultSet.getString("category_code"),
-                        resultSet.getString("category_name"),
-                        resultSet.getString("title"),
-                        resultSet.getString("public_description"),
-                        nullableDateTime(resultSet, "occurred_at"),
-                        resultSet.getString("event_location_description"),
-                        resultSet.getString("publication_status"),
-                        resultSet.getString("found_item_status"),
-                        resultSet.getString("recovery_status"),
-                        resultSet.getBoolean("is_valuable"),
-                        imagesForReport(resultSet.getLong("report_id"))));
+        List<PublicItemResponse> items = namedJdbc.query(
+                dataSql,
+                parameters,
+                (resultSet, rowNumber) -> mapPublicItem(resultSet));
         long totalItems = total == null ? 0 : total;
         int totalPages = (int) ((totalItems + filter.size() - 1) / filter.size());
         return new ReportPage<>(items, filter.page(), filter.size(), totalItems, totalPages);
@@ -534,20 +470,7 @@ public class ReportRepository {
                               WHERE l.report_id = r.report_id AND l.recovery_status = 'OPEN'
                           ))
                         """,
-                        (resultSet, rowNumber) -> new PublicItemResponse(
-                                resultSet.getLong("report_id"),
-                                resultSet.getString("report_kind"),
-                                resultSet.getString("category_code"),
-                                resultSet.getString("category_name"),
-                                resultSet.getString("title"),
-                                resultSet.getString("public_description"),
-                                nullableDateTime(resultSet, "occurred_at"),
-                                resultSet.getString("event_location_description"),
-                                resultSet.getString("publication_status"),
-                                resultSet.getString("found_item_status"),
-                                resultSet.getString("recovery_status"),
-                                resultSet.getBoolean("is_valuable"),
-                                imagesForReport(resultSet.getLong("report_id"))),
+                        (resultSet, rowNumber) -> mapPublicItem(resultSet),
                         reportId)
                 .stream()
                 .findFirst();
@@ -591,20 +514,7 @@ public class ReportRepository {
         List<PublicItemResponse> content = namedJdbc.query(
                 PUBLIC_SELECT + filters + " ORDER BY r.created_at ASC, r.report_id ASC LIMIT :limit OFFSET :offset",
                 parameters,
-                (resultSet, rowNumber) -> new PublicItemResponse(
-                        resultSet.getLong("report_id"),
-                        resultSet.getString("report_kind"),
-                        resultSet.getString("category_code"),
-                        resultSet.getString("category_name"),
-                        resultSet.getString("title"),
-                        resultSet.getString("public_description"),
-                        nullableDateTime(resultSet, "occurred_at"),
-                        resultSet.getString("event_location_description"),
-                        resultSet.getString("publication_status"),
-                        resultSet.getString("found_item_status"),
-                        resultSet.getString("recovery_status"),
-                        resultSet.getBoolean("is_valuable"),
-                        imagesForReport(resultSet.getLong("report_id"))));
+                (resultSet, rowNumber) -> mapPublicItem(resultSet));
         long totalItems = total == null ? 0 : total;
         int totalPages = totalItems == 0 ? 0 : (int) ((totalItems + size - 1) / size);
         return new ReportPage<>(content, page, size, totalItems, totalPages);
@@ -729,12 +639,65 @@ public class ReportRepository {
                 reportId);
     }
 
+    private OwnedReportResponse mapOwnedReport(ResultSet resultSet) throws SQLException {
+        String reportKind = resultSet.getString("report_kind");
+        String privateIdentifiers = "LOST".equals(reportKind)
+                ? resultSet.getString("lost_private_identifiers")
+                : resultSet.getString("found_private_identifiers");
+        long reportId = resultSet.getLong("report_id");
+        String title = resultSet.getString("title");
+        String categoryCode = resultSet.getString("category_code");
+        List<ReportImageResponse> images = imagesForReport(reportId);
+        return new OwnedReportResponse(
+                reportId,
+                reportKind,
+                resultSet.getLong("category_id"),
+                categoryCode,
+                title,
+                resultSet.getString("public_description"),
+                nullableDateTime(resultSet, "occurred_at"),
+                nullableLong(resultSet, "event_location_id"),
+                resultSet.getString("event_location_description"),
+                resultSet.getString("publication_status"),
+                privateIdentifiers,
+                resultSet.getString("recovery_status"),
+                resultSet.getString("found_item_status"),
+                resultSet.getString("storage_arrangement_code"),
+                resultSet.getBoolean("is_valuable"),
+                images,
+                defaultImages.originFor(images, title, categoryCode),
+                defaultImages.keyFor(title, categoryCode));
+    }
+
+    private PublicItemResponse mapPublicItem(ResultSet resultSet) throws SQLException {
+        long reportId = resultSet.getLong("report_id");
+        String title = resultSet.getString("title");
+        String categoryCode = resultSet.getString("category_code");
+        List<ReportImageResponse> images = imagesForReport(reportId);
+        return new PublicItemResponse(
+                reportId,
+                resultSet.getString("report_kind"),
+                categoryCode,
+                resultSet.getString("category_name"),
+                title,
+                resultSet.getString("public_description"),
+                nullableDateTime(resultSet, "occurred_at"),
+                resultSet.getString("event_location_description"),
+                resultSet.getString("publication_status"),
+                resultSet.getString("found_item_status"),
+                resultSet.getString("recovery_status"),
+                resultSet.getBoolean("is_valuable"),
+                images,
+                defaultImages.originFor(images, title, categoryCode),
+                defaultImages.keyFor(title, categoryCode));
+    }
+
     public List<ReportImageResponse> imagesForReport(long reportId) {
         return jdbc.query(
                 """
-                SELECT image_id, media_type, size_bytes, alt_text, uploaded_at
+                SELECT image_id, media_type, size_bytes, alt_text, uploaded_at, image_origin
                 FROM item_images
-                WHERE report_id = ?
+                WHERE report_id = ? AND image_origin = 'USER_UPLOAD'
                 ORDER BY uploaded_at ASC, image_id ASC
                 """,
                 (resultSet, rowNumber) -> new ReportImageResponse(
@@ -742,7 +705,8 @@ public class ReportRepository {
                         resultSet.getString("media_type"),
                         resultSet.getLong("size_bytes"),
                         resultSet.getString("alt_text"),
-                        localDateTime(resultSet.getTimestamp("uploaded_at"))),
+                        localDateTime(resultSet.getTimestamp("uploaded_at")),
+                        ReportImageOrigin.valueOf(resultSet.getString("image_origin"))),
                 reportId);
     }
 
@@ -759,8 +723,9 @@ public class ReportRepository {
             PreparedStatement statement = connection.prepareStatement(
                     """
                     INSERT INTO item_images
-                        (report_id, uploaded_by, object_key, media_type, size_bytes, sha256_hex, alt_text)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                        (report_id, uploaded_by, image_origin, object_key, media_type,
+                         size_bytes, sha256_hex, alt_text)
+                    VALUES (?, ?, 'USER_UPLOAD', ?, ?, ?, ?, ?)
                     """,
                     Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, reportId);
@@ -779,12 +744,36 @@ public class ReportRepository {
         return key.longValue();
     }
 
+    public boolean replaceImage(
+            long reportId,
+            long imageId,
+            String objectKey,
+            String mediaType,
+            long sizeBytes,
+            String sha256Hex,
+            String altText) {
+        return jdbc.update(
+                """
+                UPDATE item_images
+                SET object_key = ?, media_type = ?, size_bytes = ?, sha256_hex = ?,
+                    alt_text = ?, image_origin = 'USER_UPLOAD', uploaded_at = CURRENT_TIMESTAMP(6)
+                WHERE report_id = ? AND image_id = ? AND image_origin = 'USER_UPLOAD'
+                """,
+                objectKey,
+                mediaType,
+                sizeBytes,
+                sha256Hex,
+                altText,
+                reportId,
+                imageId) == 1;
+    }
+
     public Optional<ImageRow> findImage(long reportId, long imageId) {
         return jdbc.query(
                         """
                         SELECT image_id, report_id, object_key, media_type, size_bytes, alt_text, uploaded_at
                         FROM item_images
-                        WHERE report_id = ? AND image_id = ?
+                        WHERE report_id = ? AND image_id = ? AND image_origin = 'USER_UPLOAD'
                         """,
                         (resultSet, rowNumber) -> new ImageRow(
                                 resultSet.getLong("image_id"),
@@ -802,7 +791,7 @@ public class ReportRepository {
 
     public int imageCount(long reportId) {
         Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM item_images WHERE report_id = ?",
+                "SELECT COUNT(*) FROM item_images WHERE report_id = ? AND image_origin = 'USER_UPLOAD'",
                 Integer.class,
                 reportId);
         return count == null ? 0 : count;
@@ -810,7 +799,7 @@ public class ReportRepository {
 
     public boolean deleteImage(long reportId, long imageId) {
         return jdbc.update(
-                "DELETE FROM item_images WHERE report_id = ? AND image_id = ?",
+                "DELETE FROM item_images WHERE report_id = ? AND image_id = ? AND image_origin = 'USER_UPLOAD'",
                 reportId,
                 imageId) == 1;
     }

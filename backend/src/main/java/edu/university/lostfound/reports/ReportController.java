@@ -116,6 +116,16 @@ public class ReportController {
                 .body(uploaded);
     }
 
+    @PutMapping("/reports/{reportId}/images/{imageId}")
+    public ReportImageResponse replaceImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long reportId,
+            @PathVariable long imageId,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(required = false) String altText) {
+        return reportImages.replace(reportId, imageId, userId(jwt), file, altText);
+    }
+
     @DeleteMapping("/reports/{reportId}/images/{imageId}")
     public ResponseEntity<Void> deleteImage(
             @AuthenticationPrincipal Jwt jwt,

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import edu.university.lostfound.auth.AuthApiException;
+import edu.university.lostfound.matches.MatchingRecomputeScheduler;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -19,10 +20,15 @@ public class ReportImageService {
     private static final int MAX_IMAGES_PER_REPORT = 5;
     private final ReportRepository reports;
     private final ReportImageStorage storage;
+    private final MatchingRecomputeScheduler matchingRecompute;
 
-    public ReportImageService(ReportRepository reports, ReportImageStorage storage) {
+    public ReportImageService(
+            ReportRepository reports,
+            ReportImageStorage storage,
+            MatchingRecomputeScheduler matchingRecompute) {
         this.reports = reports;
         this.storage = storage;
+        this.matchingRecompute = matchingRecompute;
     }
 
     @Transactional
@@ -34,7 +40,7 @@ public class ReportImageService {
         ReportRepository.ReportState state = requireEditableOwner(reportId, userId);
         if (reports.imageCount(reportId) >= MAX_IMAGES_PER_REPORT) {
             throw new AuthApiException(HttpStatus.CONFLICT, "IMAGE_LIMIT_REACHED",
-                    "A report can have no more than five images.");
+                    "A report can have up to 5 photos.");
         }
         ReportImageStorage.StoredFile file = storage.store(upload);
         try {
@@ -48,10 +54,47 @@ public class ReportImageService {
                     normalizeAltText(altText));
             registerRollbackCleanup(file.objectKey());
             reports.audit(userId, "REPORT_IMAGE_ADDED", reportId, "Report image added");
+            matchingRecompute.recomputeAfterCommit(reportId);
             return reports.imagesForReport(reportId).stream()
                     .filter(image -> image.imageId() == imageId)
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("Saved image metadata could not be reloaded."));
+        } catch (RuntimeException exception) {
+            storage.delete(file.objectKey());
+            throw exception;
+        }
+    }
+
+    @Transactional
+    public ReportImageResponse replace(
+            long reportId,
+            long imageId,
+            long userId,
+            MultipartFile upload,
+            String altText) {
+        requireEditableOwner(reportId, userId);
+        ReportRepository.ImageRow existing = reports.findImage(reportId, imageId)
+                .orElseThrow(this::notFound);
+        ReportImageStorage.StoredFile file = storage.store(upload);
+        try {
+            if (!reports.replaceImage(
+                    reportId,
+                    imageId,
+                    file.objectKey(),
+                    file.mediaType(),
+                    file.sizeBytes(),
+                    file.sha256Hex(),
+                    normalizeAltText(altText))) {
+                throw notFound();
+            }
+            registerRollbackCleanup(file.objectKey());
+            registerCommitCleanup(existing.objectKey());
+            reports.audit(userId, "REPORT_IMAGE_REPLACED", reportId, "Report image replaced");
+            matchingRecompute.recomputeAfterCommit(reportId);
+            return reports.imagesForReport(reportId).stream()
+                    .filter(image -> image.imageId() == imageId)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Replaced image metadata could not be reloaded."));
         } catch (RuntimeException exception) {
             storage.delete(file.objectKey());
             throw exception;
@@ -68,6 +111,7 @@ public class ReportImageService {
         }
         registerCommitCleanup(image.objectKey());
         reports.audit(userId, "REPORT_IMAGE_REMOVED", reportId, "Report image removed");
+        matchingRecompute.recomputeAfterCommit(reportId);
     }
 
     @Transactional(readOnly = true)
@@ -105,7 +149,7 @@ public class ReportImageService {
         boolean lostRecovered = "LOST".equals(state.kind()) && "RECOVERED".equals(state.recoveryStatus());
         if (!editablePublication || foundBlocked || lostRecovered) {
             throw new AuthApiException(HttpStatus.CONFLICT, "REPORT_IMAGES_LOCKED",
-                    "Images can no longer be changed for this report.");
+                    "Photos can no longer be changed for this report.");
         }
         return state;
     }

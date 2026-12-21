@@ -7,5 +7,6 @@ public record ReportImageResponse(
         String mediaType,
         long sizeBytes,
         String altText,
-        LocalDateTime uploadedAt) {
+        LocalDateTime uploadedAt,
+        ReportImageOrigin imageOrigin) {
 }

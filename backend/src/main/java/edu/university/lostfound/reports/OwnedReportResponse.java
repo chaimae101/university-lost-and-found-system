@@ -7,6 +7,7 @@ public record OwnedReportResponse(
         long reportId,
         String reportKind,
         long categoryId,
+        String categoryCode,
         String title,
         String publicDescription,
         LocalDateTime occurredAt,
@@ -18,5 +19,7 @@ public record OwnedReportResponse(
         String foundItemStatus,
         String storageArrangementCode,
         boolean valuable,
-        List<ReportImageResponse> images) {
+        List<ReportImageResponse> images,
+        ReportImageOrigin imageOrigin,
+        String defaultImageKey) {
 }

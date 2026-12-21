@@ -4,6 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.HttpCookie;
@@ -25,12 +32,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import javax.imageio.ImageIO;
+
 import edu.university.lostfound.auth.AuthUser;
 import edu.university.lostfound.auth.LoginRequest;
 import edu.university.lostfound.auth.RegisterRequest;
 import edu.university.lostfound.auth.UserRepository;
 import edu.university.lostfound.reports.LostReportRequest;
 import edu.university.lostfound.reports.ModerationRequest;
+import edu.university.lostfound.reports.ReportImageStorage;
 import edu.university.lostfound.reports.UpdateReportRequest;
 import edu.university.lostfound.security.JwtTokenService;
 import org.junit.jupiter.api.AfterEach;
@@ -44,7 +54,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.storage.report-image-directory=target/test-matching-report-images")
 class MatchingIntegrationTest {
 
     private static final String PASSWORD = "Matching Integration Password 31!";
@@ -67,6 +79,9 @@ class MatchingIntegrationTest {
     @Autowired
     private JwtTokenService jwtTokens;
 
+    @Autowired
+    private ReportImageStorage imageStorage;
+
     private String emailPrefix;
     private final List<String> testEmails = new ArrayList<>();
     private final List<Long> reportIds = new ArrayList<>();
@@ -80,6 +95,7 @@ class MatchingIntegrationTest {
     private long administratorId;
     private long bagsCategoryId;
     private long keysCategoryId;
+    private long electronicsCategoryId;
     private String adminBearer;
 
     @BeforeEach
@@ -109,6 +125,7 @@ class MatchingIntegrationTest {
 
         bagsCategoryId = categoryId("BAGS");
         keysCategoryId = categoryId("KEYS");
+        electronicsCategoryId = categoryId("ELECTRONICS");
     }
 
     @AfterEach
@@ -146,6 +163,14 @@ class MatchingIntegrationTest {
             jdbc.update("DELETE FROM report_status_history WHERE report_id = ?", reportId);
             jdbc.update("DELETE FROM found_report_details WHERE report_id = ?", reportId);
             jdbc.update("DELETE FROM lost_report_details WHERE report_id = ?", reportId);
+            List<String> imageKeys = jdbc.queryForList(
+                    "SELECT object_key FROM item_images WHERE report_id = ?",
+                    String.class,
+                    reportId);
+            jdbc.update("DELETE FROM item_images WHERE report_id = ?", reportId);
+            for (String imageKey : imageKeys) {
+                imageStorage.delete(imageKey);
+            }
             jdbc.update("DELETE FROM item_reports WHERE report_id = ?", reportId);
         }
         for (String email : testEmails) {
@@ -335,7 +360,7 @@ class MatchingIntegrationTest {
                 foundOwner,
                 keysCategoryId,
                 "Blue leather wallet",
-                "Blue leather wallet with silver clasp.",
+                "Blue leather wallet with a metal clasp and a small tear.",
                 "private-fact");
         publish(lostId);
         publish(foundId);
@@ -343,7 +368,7 @@ class MatchingIntegrationTest {
         JsonNode potential = objectMapper.readTree(get(lostOwner, "/api/v1/matches?strength=POTENTIAL").body());
         assertEquals(1, potential.path("totalItems").asInt());
         assertEquals("POTENTIAL", potential.path("content").get(0).path("strength").asText());
-        assertEquals(70.0, potential.path("content").get(0).path("score").asDouble(), 0.01);
+        assertEquals(59.78, potential.path("content").get(0).path("score").asDouble(), 0.01);
 
         JsonNode settings = objectMapper.readTree(get(
                 administrator,
@@ -687,7 +712,7 @@ class MatchingIntegrationTest {
         assertEquals(200, reconciled.statusCode(), reconciled.body());
         JsonNode response = objectMapper.readTree(reconciled.body());
         assertTrue(response.path("reportsRecomputed").asInt() >= 2);
-        assertEquals("rules-v2", response.path("algorithmVersion").asText());
+        assertEquals("rules-v3", response.path("algorithmVersion").asText());
         assertEquals(1, jdbc.queryForObject(
                 """
                 SELECT COUNT(*) FROM match_suggestions
@@ -696,6 +721,212 @@ class MatchingIntegrationTest {
                 Integer.class,
                 lostId,
                 foundId));
+    }
+
+    @Test
+    void photosUploadedBeforePublishingAreComparedAndExplainedInBothDirections() throws Exception {
+        long lostId = createLost(
+                lostOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.");
+        long foundId = createFound(
+                foundOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.",
+                "private-fact");
+        byte[] watch = pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false));
+        assertTrue(uploadPhoto(lostOwner, lostId, watch) > 0);
+        assertTrue(uploadPhoto(foundOwner, foundId, watch) > 0);
+        publish(lostId);
+        publish(foundId);
+
+        JsonNode lostMatches = objectMapper.readTree(get(lostOwner, "/api/v1/matches").body());
+        assertEquals(1, lostMatches.path("totalItems").asInt(), lostMatches.toString());
+        JsonNode lostMatch = lostMatches.path("content").get(0);
+        long suggestionId = lostMatch.path("suggestionId").asLong();
+        assertEquals(lostId, lostMatch.path("ownReportId").asLong());
+        assertEquals(foundId, lostMatch.path("otherReport").path("reportId").asLong());
+        assertEquals(85.0, lostMatch.path("score").asDouble(), 0.01);
+        assertEquals("STRONG", lostMatch.path("strength").asText());
+        assertEquals(15.0, factor(lostMatch, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_DUPLICATE_UPLOAD", factor(lostMatch, "IMAGE").path("explanationCode").asText());
+        assertEquals(7, lostMatch.path("factors").size());
+
+        JsonNode foundMatches = objectMapper.readTree(get(foundOwner, "/api/v1/matches").body());
+        assertEquals(1, foundMatches.path("totalItems").asInt(), foundMatches.toString());
+        JsonNode foundMatch = foundMatches.path("content").get(0);
+        assertEquals(suggestionId, foundMatch.path("suggestionId").asLong());
+        assertEquals(foundId, foundMatch.path("ownReportId").asLong());
+        assertEquals(lostId, foundMatch.path("otherReport").path("reportId").asLong());
+        assertEquals(85.0, foundMatch.path("score").asDouble(), 0.01);
+        assertEquals(15.0, factor(foundMatch, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_DUPLICATE_UPLOAD", factor(foundMatch, "IMAGE").path("explanationCode").asText());
+
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM match_suggestions WHERE lost_report_id = ? AND found_report_id = ?",
+                Integer.class,
+                lostId,
+                foundId));
+        assertMatchNotifications(suggestionId, lostOwnerId, 1);
+        assertMatchNotifications(suggestionId, foundOwnerId, 1);
+    }
+
+    @Test
+    void uploadingReplacingAndDeletingPhotosRecomputesScoresWithoutDuplicateCurrentMatches() throws Exception {
+        long lostId = createLost(
+                lostOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.");
+        long foundId = createFound(
+                foundOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.",
+                "private-fact");
+        publish(lostId);
+        publish(foundId);
+
+        JsonNode withoutPhotos = latestMatch(lostOwner, lostId, foundId);
+        long withoutPhotosSuggestion = withoutPhotos.path("suggestionId").asLong();
+        assertEquals(100.0, withoutPhotos.path("score").asDouble(), 0.01);
+        assertEquals(0.0, factor(withoutPhotos, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_NOT_PROVIDED", factor(withoutPhotos, "IMAGE").path("explanationCode").asText());
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+
+        byte[] watch = pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false));
+        uploadPhoto(lostOwner, lostId, watch);
+
+        JsonNode onlyLostHasPhoto = latestMatch(lostOwner, lostId, foundId);
+        long onlyLostPhotoSuggestion = onlyLostHasPhoto.path("suggestionId").asLong();
+        assertTrue(onlyLostPhotoSuggestion != withoutPhotosSuggestion);
+        assertEquals(100.0, onlyLostHasPhoto.path("score").asDouble(), 0.01);
+        assertEquals(0.0, factor(onlyLostHasPhoto, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_NOT_PROVIDED", factor(onlyLostHasPhoto, "IMAGE").path("explanationCode").asText());
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+
+        byte[] bottle = pngBytes(waterBottlePhoto(320, 240));
+        uploadPhoto(foundOwner, foundId, bottle);
+        JsonNode bottleMatch = latestMatch(lostOwner, lostId, foundId);
+        double bottleScore = bottleMatch.path("score").asDouble();
+        double bottleImagePoints = factor(bottleMatch, "IMAGE").path("contributionPoints").asDouble();
+        String bottleExplanation = factor(bottleMatch, "IMAGE").path("explanationCode").asText();
+        assertTrue(bottleScore >= 70.0 && bottleScore < 100.0, "Unexpected score with an unrelated photo: " + bottleScore);
+        assertTrue(bottleImagePoints > 0.0 && bottleImagePoints < 15.0, "Unexpected image points: " + bottleImagePoints);
+        assertTrue(
+                "IMAGE_LOW_SIMILARITY".equals(bottleExplanation) || "IMAGE_SOME_SIMILARITY".equals(bottleExplanation),
+                "Unexpected image explanation: " + bottleExplanation);
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+
+        byte[] secondWatch = pngBytes(watchPhoto(320, 240, 14.0, 0.72, new Color(104, 78, 58), false));
+        long secondWatchId = uploadPhoto(foundOwner, foundId, secondWatch);
+        JsonNode bestPairMatch = latestMatch(lostOwner, lostId, foundId);
+        double bestPairScore = bestPairMatch.path("score").asDouble();
+        double bestPairImagePoints = factor(bestPairMatch, "IMAGE").path("contributionPoints").asDouble();
+        assertTrue(bestPairScore > bottleScore, "A second watch photo should beat the bottle: " + bestPairScore);
+        assertTrue(bestPairImagePoints > bottleImagePoints, "Best-pair matching should pick the watch photo.");
+        assertTrue(bestPairImagePoints < 30.0, "Different photos should not score as identical.");
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+        JsonNode foundSide = latestMatch(foundOwner, foundId, lostId);
+        assertEquals(bestPairMatch.path("suggestionId").asLong(), foundSide.path("suggestionId").asLong());
+        assertEquals(bestPairScore, foundSide.path("score").asDouble(), 0.01);
+
+        long bottleImageId = jdbc.queryForObject(
+                """
+                SELECT image_id FROM item_images
+                WHERE report_id = ? AND media_type = 'image/png'
+                ORDER BY image_id ASC LIMIT 1
+                """,
+                Long.class,
+                foundId);
+        deletePhoto(foundOwner, foundId, bottleImageId);
+        JsonNode afterBottleDelete = latestMatch(lostOwner, lostId, foundId);
+        assertEquals(bestPairScore, afterBottleDelete.path("score").asDouble(), 0.01);
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+
+        deletePhoto(foundOwner, foundId, secondWatchId);
+        JsonNode afterAllDeletes = latestMatch(lostOwner, lostId, foundId);
+        assertEquals(100.0, afterAllDeletes.path("score").asDouble(), 0.01);
+        assertEquals(0.0, factor(afterAllDeletes, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_NOT_PROVIDED", factor(afterAllDeletes, "IMAGE").path("explanationCode").asText());
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+        assertEquals(1, objectMapper.readTree(get(lostOwner, "/api/v1/matches").body())
+                .path("totalItems").asInt());
+        assertEquals(1, objectMapper.readTree(get(foundOwner, "/api/v1/matches").body())
+                .path("totalItems").asInt());
+    }
+
+    @Test
+    void foundReportWithPhotoPublishedFirstMatchesWhenTheLostPhotoArrivesLater() throws Exception {
+        long foundId = createFound(
+                foundOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.",
+                "private-fact");
+        byte[] watch = pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false));
+        uploadPhoto(foundOwner, foundId, watch);
+        publish(foundId);
+
+        long lostId = createLost(
+                lostOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.");
+        uploadPhoto(lostOwner, lostId, watch);
+        publish(lostId);
+
+        JsonNode foundMatches = objectMapper.readTree(get(foundOwner, "/api/v1/matches").body());
+        assertEquals(1, foundMatches.path("totalItems").asInt(), foundMatches.toString());
+        JsonNode foundMatch = foundMatches.path("content").get(0);
+        long suggestionId = foundMatch.path("suggestionId").asLong();
+        assertEquals(foundId, foundMatch.path("ownReportId").asLong());
+        assertEquals(lostId, foundMatch.path("otherReport").path("reportId").asLong());
+        assertEquals(85.0, foundMatch.path("score").asDouble(), 0.01);
+        assertEquals(15.0, factor(foundMatch, "IMAGE").path("contributionPoints").asDouble(), 0.01);
+        assertEquals("IMAGE_DUPLICATE_UPLOAD", factor(foundMatch, "IMAGE").path("explanationCode").asText());
+
+        JsonNode lostMatches = objectMapper.readTree(get(lostOwner, "/api/v1/matches").body());
+        assertEquals(1, lostMatches.path("totalItems").asInt(), lostMatches.toString());
+        JsonNode lostMatch = lostMatches.path("content").get(0);
+        assertEquals(suggestionId, lostMatch.path("suggestionId").asLong());
+        assertEquals(lostId, lostMatch.path("ownReportId").asLong());
+        assertEquals(foundId, lostMatch.path("otherReport").path("reportId").asLong());
+        assertEquals(1, currentSuggestionCount(lostId, foundId));
+    }
+
+    @Test
+    void unrelatedPhotoLowersTheVisualScoreButKeepsTheTextMatch() throws Exception {
+        long lostId = createLost(
+                lostOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.");
+        long foundId = createFound(
+                foundOwner,
+                electronicsCategoryId,
+                "Black analog wristwatch",
+                "Black wristwatch with a silver frame and black leather strap.",
+                "private-fact");
+        uploadPhoto(lostOwner, lostId, pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false)));
+        uploadPhoto(foundOwner, foundId, pngBytes(waterBottlePhoto(320, 240)));
+        publish(lostId);
+        publish(foundId);
+
+        JsonNode matches = objectMapper.readTree(get(lostOwner, "/api/v1/matches").body());
+        assertEquals(1, matches.path("totalItems").asInt(), matches.toString());
+        JsonNode match = matches.path("content").get(0);
+        double score = match.path("score").asDouble();
+        double imagePoints = factor(match, "IMAGE").path("contributionPoints").asDouble();
+        assertTrue(score >= 70.0 && score < 100.0, "The text match should stay visible: " + score);
+        assertTrue(imagePoints < 15.0, "The unrelated photo should not earn a high image score.");
+        assertEquals(15.0, factor(match, "CATEGORY").path("contributionPoints").asDouble(), 0.01);
+        assertEquals(15.0, factor(match, "NAME").path("contributionPoints").asDouble(), 0.01);
+        assertEquals(15.0, factor(match, "DESCRIPTION").path("contributionPoints").asDouble(), 0.01);
+        assertEquals(15.0, factor(match, "CHARACTERISTICS").path("contributionPoints").asDouble(), 0.01);
     }
 
     private long createLost(BrowserSession owner, long categoryId, String title, String description)
@@ -767,6 +998,250 @@ class MatchingIntegrationTest {
                 "SELECT category_id FROM categories WHERE category_code = ?",
                 Long.class,
                 code);
+    }
+
+    private long uploadPhoto(BrowserSession owner, long reportId, byte[] png) throws Exception {
+        HttpResponse<String> response = postMultipart(
+                owner,
+                "/api/v1/reports/" + reportId + "/images",
+                fetchCsrf(owner),
+                png,
+                "image/png",
+                "photo-" + UUID.randomUUID() + ".png");
+        assertEquals(201, response.statusCode(), response.body());
+        return objectMapper.readTree(response.body()).path("imageId").asLong();
+    }
+
+    private void deletePhoto(BrowserSession owner, long reportId, long imageId) throws Exception {
+        HttpResponse<String> response = send(
+                owner,
+                "DELETE",
+                "/api/v1/reports/" + reportId + "/images/" + imageId,
+                fetchCsrf(owner),
+                null,
+                null);
+        assertEquals(204, response.statusCode(), response.body());
+    }
+
+    private HttpResponse<String> postMultipart(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            byte[] content,
+            String contentType,
+            String filename) throws Exception {
+        String boundary = "----lostfound-" + UUID.randomUUID();
+        byte[] prefix = ("--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n"
+                + "Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.write(prefix);
+        body.write(content);
+        body.write(suffix);
+        HttpRequest request = HttpRequest.newBuilder(uri(path))
+                .header("Accept", "application/json")
+                .header("X-XSRF-TOKEN", csrf)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        return browser.client().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private JsonNode latestMatch(BrowserSession owner, long ownReportId, long otherReportId) throws Exception {
+        JsonNode matches = objectMapper.readTree(get(owner, "/api/v1/matches").body());
+        for (JsonNode match : matches.path("content")) {
+            if (match.path("ownReportId").asLong() == ownReportId
+                    && match.path("otherReport").path("reportId").asLong() == otherReportId) {
+                return match;
+            }
+        }
+        throw new AssertionError(
+                "No current match for report " + ownReportId + " and report " + otherReportId + ": " + matches);
+    }
+
+    private JsonNode factor(JsonNode match, String factorCode) {
+        for (JsonNode factor : match.path("factors")) {
+            if (factorCode.equals(factor.path("factorCode").asText())) {
+                return factor;
+            }
+        }
+        throw new AssertionError("Match did not include the " + factorCode + " factor: " + match);
+    }
+
+    private int currentSuggestionCount(long lostId, long foundId) {
+        return jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM match_suggestions
+                WHERE lost_report_id = ? AND found_report_id = ? AND current_snapshot = TRUE
+                """,
+                Integer.class,
+                lostId,
+                foundId);
+    }
+
+    private void assertMatchNotifications(long suggestionId, long recipientId, int expected) {
+        assertEquals(expected, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND suggestion_id = ? AND event_type = 'MATCH_SUGGESTED'
+                """,
+                Integer.class,
+                recipientId,
+                suggestionId));
+    }
+
+    private byte[] pngBytes(BufferedImage image) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(image, "png", output));
+        return output.toByteArray();
+    }
+
+    private BufferedImage watchPhoto(
+            int width,
+            int height,
+            double rotationDegrees,
+            double brightness,
+            Color background,
+            boolean brownStrap) {
+        Color caseColor = brownStrap ? new Color(150, 92, 48) : new Color(188, 190, 198);
+        Color strapColor = brownStrap ? new Color(66, 44, 32) : new Color(32, 31, 38);
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.setColor(scale(background, brightness));
+            graphics.fillRect(0, 0, width, height);
+
+            AffineTransform originalTransform = graphics.getTransform();
+            graphics.translate(width / 2.0, height / 2.0);
+            graphics.rotate(Math.toRadians(rotationDegrees));
+            double scale = rotationDegrees == 0.0 ? 1.0 : 0.88;
+            graphics.scale(scale, scale);
+            graphics.translate(-width / 2.0, -height / 2.0);
+
+            int centerX = width / 2;
+            int centerY = height / 2;
+            int strapWidth = (int) (width * 0.13);
+            int strapTop = (int) (height * 0.04);
+            int strapBottom = (int) (height * 0.96);
+            graphics.setColor(scale(strapColor, brightness));
+            graphics.fillRoundRect(
+                    centerX - strapWidth / 2,
+                    strapTop,
+                    strapWidth,
+                    strapBottom - strapTop,
+                    strapWidth / 2,
+                    strapWidth / 2);
+            graphics.setColor(scale(blend(strapColor, Color.WHITE, 0.25), brightness));
+            for (int notch = strapTop + 14; notch < strapBottom - 14; notch += 13) {
+                graphics.fillRect(centerX - strapWidth / 2 + 4, notch, strapWidth - 8, 2);
+            }
+
+            int caseSize = (int) (Math.min(width, height) * 0.52);
+            int caseX = centerX - caseSize / 2;
+            int caseY = centerY - caseSize / 2;
+            graphics.setColor(scale(caseColor, brightness));
+            graphics.fillOval(caseX, caseY, caseSize, caseSize);
+            graphics.setColor(scale(blend(caseColor, Color.BLACK, 0.30), brightness));
+            graphics.setStroke(new BasicStroke(Math.max(2f, caseSize * 0.045f)));
+            graphics.drawOval(caseX + 3, caseY + 3, caseSize - 6, caseSize - 6);
+
+            int dialInset = (int) (caseSize * 0.12);
+            int dialSize = caseSize - dialInset * 2;
+            graphics.setColor(scale(new Color(16, 24, 38), brightness));
+            graphics.fillOval(caseX + dialInset, caseY + dialInset, dialSize, dialSize);
+
+            graphics.setColor(scale(new Color(236, 236, 240), brightness));
+            graphics.setStroke(new BasicStroke(Math.max(1.5f, caseSize * 0.025f)));
+            for (int tick = 0; tick < 12; tick++) {
+                double angle = Math.toRadians(tick * 30.0);
+                int outer = (int) (dialSize * 0.42);
+                int inner = (int) (dialSize * 0.34);
+                int tickX1 = centerX + (int) (Math.sin(angle) * inner);
+                int tickY1 = centerY - (int) (Math.cos(angle) * inner);
+                int tickX2 = centerX + (int) (Math.sin(angle) * outer);
+                int tickY2 = centerY - (int) (Math.cos(angle) * outer);
+                graphics.drawLine(tickX1, tickY1, tickX2, tickY2);
+            }
+            graphics.setStroke(new BasicStroke(
+                    Math.max(2f, caseSize * 0.035f),
+                    BasicStroke.CAP_ROUND,
+                    BasicStroke.JOIN_ROUND));
+            graphics.drawLine(centerX, centerY, centerX - (int) (dialSize * 0.04), centerY - (int) (dialSize * 0.26));
+            graphics.drawLine(centerX, centerY, centerX + (int) (dialSize * 0.20), centerY + (int) (dialSize * 0.10));
+            graphics.setColor(scale(new Color(196, 62, 58), brightness));
+            graphics.setStroke(new BasicStroke(Math.max(1.5f, caseSize * 0.018f)));
+            graphics.drawLine(centerX, centerY, centerX + (int) (dialSize * 0.12), centerY - (int) (dialSize * 0.30));
+            graphics.setColor(scale(new Color(210, 212, 220), brightness));
+            graphics.fillOval(centerX - 3, centerY - 3, 6, 6);
+            graphics.setTransform(originalTransform);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private BufferedImage waterBottlePhoto(int width, int height) {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            graphics.setColor(new Color(242, 239, 232));
+            graphics.fillRect(0, 0, width, height);
+            int bottleWidth = (int) (width * 0.30);
+            int bottleHeight = (int) (height * 0.68);
+            int bottleX = width / 2 - bottleWidth / 2;
+            int bottleY = height / 2 - bottleHeight / 2 + 12;
+            graphics.setColor(new Color(46, 108, 186));
+            graphics.fillRoundRect(bottleX, bottleY, bottleWidth, bottleHeight, bottleWidth / 3, bottleWidth / 3);
+            graphics.setColor(new Color(188, 196, 204));
+            graphics.fillRoundRect(
+                    bottleX + bottleWidth / 4,
+                    bottleY - (int) (height * 0.12),
+                    bottleWidth / 2,
+                    (int) (height * 0.14),
+                    10,
+                    10);
+            graphics.setColor(new Color(238, 238, 232));
+            graphics.fillRect(
+                    bottleX + 6,
+                    bottleY + (int) (bottleHeight * 0.35),
+                    bottleWidth - 12,
+                    (int) (bottleHeight * 0.22));
+            graphics.setColor(new Color(60, 92, 130));
+            graphics.setStroke(new BasicStroke(2f));
+            for (int line = 0; line < 3; line++) {
+                graphics.drawLine(
+                        bottleX + 12,
+                        bottleY + (int) (bottleHeight * 0.40) + line * 8,
+                        bottleX + bottleWidth - 12,
+                        bottleY + (int) (bottleHeight * 0.40) + line * 8);
+            }
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private Color blend(Color first, Color second, double secondShare) {
+        double firstShare = 1.0 - secondShare;
+        return new Color(
+                clamp((int) Math.round(first.getRed() * firstShare + second.getRed() * secondShare)),
+                clamp((int) Math.round(first.getGreen() * firstShare + second.getGreen() * secondShare)),
+                clamp((int) Math.round(first.getBlue() * firstShare + second.getBlue() * secondShare)));
+    }
+
+    private Color scale(Color color, double brightness) {
+        return new Color(
+                clamp((int) Math.round(color.getRed() * brightness)),
+                clamp((int) Math.round(color.getGreen() * brightness)),
+                clamp((int) Math.round(color.getBlue() * brightness)));
+    }
+
+    private int clamp(int value) {
+        return Math.max(0, Math.min(255, value));
     }
 
     private BrowserSession registerAndLogin(String label) throws Exception {

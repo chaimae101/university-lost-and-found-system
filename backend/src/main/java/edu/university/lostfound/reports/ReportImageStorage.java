@@ -34,7 +34,7 @@ public class ReportImageStorage {
             throw new AuthApiException(
                     HttpStatus.PAYLOAD_TOO_LARGE,
                     "IMAGE_TOO_LARGE",
-                    "Images must not exceed 5 MiB.");
+                    "Each photo must be 5 MiB or smaller.");
         }
         final byte[] bytes;
         try {
@@ -120,7 +120,7 @@ public class ReportImageStorage {
 
     private AuthApiException invalidImage() {
         return new AuthApiException(HttpStatus.BAD_REQUEST, "INVALID_IMAGE_FILE",
-                "Image must be a non-empty PNG, JPEG, or WebP file.");
+                "Photo must be a non-empty PNG, JPEG, or WebP file.");
     }
 
     public record StoredFile(String objectKey, String mediaType, long sizeBytes, String sha256Hex) {

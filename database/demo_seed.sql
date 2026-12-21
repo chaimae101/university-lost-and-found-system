@@ -476,60 +476,70 @@ VALUES
 -- ---------------------------------------------------------------------------
 -- Match suggestions, reviews, claims, claimant replies, and handovers.
 -- ---------------------------------------------------------------------------
+-- Demo reports have no uploaded photo files. Their display images are system
+-- category placeholders (origin DEFAULT), so every IMAGE factor is zero with
+-- IMAGE_NOT_PROVIDED and the non-image factors are rescaled over the 70-point
+-- text/context budget, matching what the rules-v3 scorer produces.
 INSERT INTO match_suggestions (
     suggestion_id, lost_report_id, found_report_id, algorithm_version,
     source_fingerprint, score_snapshot, current_snapshot, review_status,
     reviewed_by, reviewed_at, created_at
 ) VALUES
-    (7001, 8001, 8002, 'rules-v2', SHA2('demo:8001:8002:rules-v2', 256), 81.96, TRUE,
+    (7001, 8001, 8002, 'rules-v3', SHA2('demo:8001:8002:rules-v3', 256), 84.23, TRUE,
      'CONFIRMED', 9001, DATE_SUB(NOW(6), INTERVAL 43 DAY), DATE_SUB(NOW(6), INTERVAL 43 DAY)),
-    (7002, 8015, 8014, 'rules-v2', SHA2('demo:8015:8014:rules-v2', 256), 92.96, TRUE,
+    (7002, 8015, 8014, 'rules-v3', SHA2('demo:8015:8014:rules-v3', 256), 89.94, TRUE,
      'PENDING', NULL, NULL, DATE_SUB(NOW(6), INTERVAL 4 DAY)),
-    (7003, 8003, 8004, 'rules-v2', SHA2('demo:8003:8004:rules-v2', 256), 88.00, FALSE,
+    (7003, 8003, 8004, 'rules-v3', SHA2('demo:8003:8004:rules-v3', 256), 90.00, FALSE,
      'CONFIRMED', 9001, DATE_SUB(NOW(6), INTERVAL 34 DAY), DATE_SUB(NOW(6), INTERVAL 34 DAY)),
-    (7004, 8017, 8016, 'rules-v2', SHA2('demo:8017:8016:rules-v2', 256), 95.00, FALSE,
+    (7004, 8017, 8016, 'rules-v3', SHA2('demo:8017:8016:rules-v3', 256), 92.85, FALSE,
      'CONFIRMED', 9001, DATE_SUB(NOW(6), INTERVAL 9 DAY), DATE_SUB(NOW(6), INTERVAL 9 DAY)),
-    (7005, 8022, 8021, 'rules-v2', SHA2('demo:8022:8021:rules-v2', 256), 90.00, FALSE,
+    (7005, 8022, 8021, 'rules-v3', SHA2('demo:8022:8021:rules-v3', 256), 90.00, FALSE,
      'CONFIRMED', 9001, DATE_SUB(NOW(6), INTERVAL 31 DAY), DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (7006, 8008, 8007, 'rules-v2', SHA2('demo:8008:8007:rules-v2', 256), 13.75, FALSE,
+    (7006, 8008, 8007, 'rules-v3', SHA2('demo:8008:8007:rules-v3', 256), 16.44, FALSE,
      'DISMISSED', 9001, DATE_SUB(NOW(6), INTERVAL 10 DAY), DATE_SUB(NOW(6), INTERVAL 10 DAY));
 
 INSERT INTO match_factors (suggestion_id, factor_code, contribution_points, explanation_code) VALUES
-    (7001, 'CATEGORY', 30.00, 'CATEGORY_SAME'),
-    (7001, 'NAME', 20.00, 'NAME_CLOSE'),
-    (7001, 'DESCRIPTION', 11.96, 'DESCRIPTION_SHARED_TERMS'),
-    (7001, 'CHARACTERISTICS', 10.00, 'CHARACTERISTICS_MATCH'),
-    (7001, 'DATE', 5.00, 'DATE_WITHIN_24_HOURS'),
-    (7001, 'LOCATION', 5.00, 'LOCATION_SAME'),
-    (7002, 'CATEGORY', 30.00, 'CATEGORY_SAME'),
-    (7002, 'NAME', 18.00, 'NAME_CLOSE'),
-    (7002, 'DESCRIPTION', 14.96, 'DESCRIPTION_SHARED_TERMS'),
-    (7002, 'CHARACTERISTICS', 20.00, 'CHARACTERISTICS_MATCH'),
-    (7002, 'DATE', 5.00, 'DATE_WITHIN_24_HOURS'),
-    (7002, 'LOCATION', 5.00, 'LOCATION_SAME'),
-    (7003, 'CATEGORY', 30.00, 'CATEGORY_SAME'),
-    (7003, 'NAME', 20.00, 'NAME_CLOSE'),
-    (7003, 'DESCRIPTION', 15.00, 'DESCRIPTION_SHARED_TERMS'),
-    (7003, 'CHARACTERISTICS', 13.00, 'CHARACTERISTICS_MATCH'),
-    (7003, 'DATE', 5.00, 'DATE_WITHIN_24_HOURS'),
-    (7003, 'LOCATION', 5.00, 'LOCATION_SAME'),
-    (7004, 'CATEGORY', 30.00, 'CATEGORY_SAME'),
-    (7004, 'NAME', 20.00, 'NAME_CLOSE'),
-    (7004, 'DESCRIPTION', 20.00, 'DESCRIPTION_SHARED_TERMS'),
-    (7004, 'CHARACTERISTICS', 15.00, 'CHARACTERISTICS_MATCH'),
-    (7004, 'DATE', 5.00, 'DATE_WITHIN_24_HOURS'),
-    (7004, 'LOCATION', 5.00, 'LOCATION_SAME'),
-    (7005, 'CATEGORY', 30.00, 'CATEGORY_SAME'),
-    (7005, 'NAME', 20.00, 'NAME_CLOSE'),
-    (7005, 'DESCRIPTION', 15.00, 'DESCRIPTION_SHARED_TERMS'),
-    (7005, 'CHARACTERISTICS', 15.00, 'CHARACTERISTICS_MATCH'),
-    (7005, 'DATE', 5.00, 'DATE_WITHIN_24_HOURS'),
-    (7005, 'LOCATION', 5.00, 'LOCATION_SAME'),
+    (7001, 'IMAGE', 0.00, 'IMAGE_NOT_PROVIDED'),
+    (7001, 'CATEGORY', 21.43, 'CATEGORY_SAME'),
+    (7001, 'NAME', 21.43, 'NAME_CLOSE'),
+    (7001, 'DESCRIPTION', 12.80, 'DESCRIPTION_SHARED_TERMS'),
+    (7001, 'CHARACTERISTICS', 14.29, 'CHARACTERISTICS_MATCH'),
+    (7001, 'DATE', 7.14, 'DATE_WITHIN_24_HOURS'),
+    (7001, 'LOCATION', 7.14, 'LOCATION_SAME'),
+    (7002, 'IMAGE', 0.00, 'IMAGE_NOT_PROVIDED'),
+    (7002, 'CATEGORY', 21.43, 'CATEGORY_SAME'),
+    (7002, 'NAME', 18.57, 'NAME_CLOSE'),
+    (7002, 'DESCRIPTION', 17.09, 'DESCRIPTION_SHARED_TERMS'),
+    (7002, 'CHARACTERISTICS', 18.57, 'CHARACTERISTICS_MATCH'),
+    (7002, 'DATE', 7.14, 'DATE_WITHIN_24_HOURS'),
+    (7002, 'LOCATION', 7.14, 'LOCATION_SAME'),
+    (7003, 'IMAGE', 0.00, 'IMAGE_NOT_PROVIDED'),
+    (7003, 'CATEGORY', 21.43, 'CATEGORY_SAME'),
+    (7003, 'NAME', 21.43, 'NAME_CLOSE'),
+    (7003, 'DESCRIPTION', 14.29, 'DESCRIPTION_SHARED_TERMS'),
+    (7003, 'CHARACTERISTICS', 18.57, 'CHARACTERISTICS_MATCH'),
+    (7003, 'DATE', 7.14, 'DATE_WITHIN_24_HOURS'),
+    (7003, 'LOCATION', 7.14, 'LOCATION_SAME'),
+    (7004, 'IMAGE', 0.00, 'IMAGE_NOT_PROVIDED'),
+    (7004, 'CATEGORY', 21.43, 'CATEGORY_SAME'),
+    (7004, 'NAME', 21.43, 'NAME_CLOSE'),
+    (7004, 'DESCRIPTION', 17.14, 'DESCRIPTION_SHARED_TERMS'),
+    (7004, 'CHARACTERISTICS', 18.57, 'CHARACTERISTICS_MATCH'),
+    (7004, 'DATE', 7.14, 'DATE_WITHIN_24_HOURS'),
+    (7004, 'LOCATION', 7.14, 'LOCATION_SAME'),
+    (7005, 'IMAGE', 0.00, 'IMAGE_NOT_PROVIDED'),
+    (7005, 'CATEGORY', 21.43, 'CATEGORY_SAME'),
+    (7005, 'NAME', 21.43, 'NAME_CLOSE'),
+    (7005, 'DESCRIPTION', 14.29, 'DESCRIPTION_SHARED_TERMS'),
+    (7005, 'CHARACTERISTICS', 18.57, 'CHARACTERISTICS_MATCH'),
+    (7005, 'DATE', 7.14, 'DATE_WITHIN_24_HOURS'),
+    (7005, 'LOCATION', 7.14, 'LOCATION_SAME'),
+    (7006, 'IMAGE', 0.00, 'IMAGE_NOT_PROVIDED'),
     (7006, 'CATEGORY', 0.00, 'CATEGORY_DIFFERENT'),
     (7006, 'NAME', 0.00, 'NAME_NO_OVERLAP'),
-    (7006, 'DESCRIPTION', 6.00, 'DESCRIPTION_SOME_OVERLAP'),
-    (7006, 'CHARACTERISTICS', 4.00, 'CHARACTERISTICS_SOME_OVERLAP'),
-    (7006, 'DATE', 3.75, 'DATE_WITHIN_3_DAYS'),
+    (7006, 'DESCRIPTION', 6.79, 'DESCRIPTION_SOME_OVERLAP'),
+    (7006, 'CHARACTERISTICS', 4.29, 'CHARACTERISTICS_SOME_OVERLAP'),
+    (7006, 'DATE', 5.36, 'DATE_WITHIN_3_DAYS'),
     (7006, 'LOCATION', 0.00, 'LOCATION_NO_OVERLAP');
 
 INSERT INTO match_review_history
@@ -586,7 +596,7 @@ VALUES
 
 INSERT INTO claimant_responses (claim_id, claimant_id, response_text, created_at)
 VALUES (6004, 9004,
-        'DEMO PRIVATE RESPONSE: I can provide the card issuer name and the wallet lining colour if needed.',
+        'DEMO PRIVATE RESPONSE: I can provide the card issuer name and the wallet lining color if needed.',
         DATE_SUB(NOW(6), INTERVAL 3 DAY));
 
 INSERT INTO handover_records (
@@ -632,13 +642,13 @@ INSERT INTO notifications (
     report_id, claim_id, suggestion_id, dedupe_key, read_at, created_at
 ) VALUES
     (3001, 9004, 'MATCH_SUGGESTED', 'Possible match found',
-     'A possible match was found for your report "Blue backpack with a laptop sleeve". Review the suggestion; it is not proof of ownership.',
+     'Your report "Blue backpack with a laptop sleeve" has a possible match. Take a look and check whether it is yours. A match is only a suggestion, not proof of ownership.',
      NULL, NULL, 7001, 'match-suggested:7001', NULL, DATE_SUB(NOW(6), INTERVAL 43 DAY)),
     (3002, 9005, 'MATCH_SUGGESTED', 'Possible match found',
-     'A possible match was found for your report "Blue backpack with a laptop sleeve". Review the suggestion; it is not proof of ownership.',
+     'Your report "Blue backpack with a laptop sleeve" has a possible match. Take a look and check whether it is yours. A match is only a suggestion, not proof of ownership.',
      NULL, NULL, 7001, 'match-suggested:7001', NULL, DATE_SUB(NOW(6), INTERVAL 43 DAY)),
     (3003, 9004, 'MATCH_CONFIRMED', 'Possible match confirmed',
-     'An administrator confirmed a possible match involving your report "Blue backpack with a laptop sleeve". Open the suggestion to review the details.',
+     'An admin confirmed a possible match for your report "Blue backpack with a laptop sleeve". Open the possible match to see the details.',
      NULL, NULL, 7001, 'match-confirmed:7001', DATE_SUB(NOW(6), INTERVAL 42 DAY), DATE_SUB(NOW(6), INTERVAL 43 DAY)),
     (3004, 9004, 'CLAIM_STATUS_CHANGED', 'Claim approved',
      'Your claim for "Student card holder with campus card" was approved. Reason: Private details match the finder description.',
@@ -650,13 +660,13 @@ INSERT INTO notifications (
      'Your claim for "Black folding umbrella" was approved. Reason: Private details match the finder description.',
      NULL, 6003, NULL, 'seed:3006', NULL, DATE_SUB(NOW(6), INTERVAL 2 DAY)),
     (3007, 9005, 'MATCH_CONFIRMED', 'Possible match confirmed',
-     'An administrator confirmed a possible match involving your report "Blue backpack with a laptop sleeve". Open the suggestion to review the details.',
+     'An admin confirmed a possible match for your report "Blue backpack with a laptop sleeve". Open the possible match to see the details.',
      NULL, NULL, 7001, 'match-confirmed:7001', DATE_SUB(NOW(6), INTERVAL 42 DAY), DATE_SUB(NOW(6), INTERVAL 43 DAY)),
     (3008, 9003, 'REPORT_MODERATED', 'Report rejected',
      'Your report "Grey hoodie with a faculty logo" was rejected. Reason: Demonstration rejection: public description needs a clearer item identifier.',
      8011, NULL, NULL, 'seed:3008', DATE_SUB(NOW(6), INTERVAL 8 DAY), DATE_SUB(NOW(6), INTERVAL 8 DAY)),
-    (3009, 9001, 'CLAIM_SUBMITTED_REVIEW', 'New claim awaiting review',
-     'A new private claim was submitted for "Blue backpack with a laptop sleeve".',
+    (3009, 9001, 'CLAIM_SUBMITTED_REVIEW', 'New claim needs review',
+     'Someone submitted a private claim for "Blue backpack with a laptop sleeve".',
      NULL, 6001, NULL, 'claim-review:6001', NULL, DATE_SUB(NOW(6), INTERVAL 4 DAY)),
     (3010, 9005, 'REPORT_MODERATED', 'Report published',
      'Your report "Calculus textbook with handwritten notes" is now published.',
@@ -677,4 +687,9 @@ INSERT INTO audit_logs (actor_id, action_code, resource_type, resource_id, event
     (9002, 'HANDOVER_COMPLETED', 'HANDOVER', 5001, 'Demonstration handover completed.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
     (9001, 'REPORT_REJECTED', 'REPORT', 8011, 'Demonstration report rejected with feedback.', DATE_SUB(NOW(6), INTERVAL 8 DAY)),
     (9002, 'CLAIM_REJECTED', 'CLAIM', 6004, 'Demonstration claim rejected.', DATE_SUB(NOW(6), INTERVAL 3 DAY)),
-    (9002, 'HANDOVER_SCHEDULED', 'HANDOVER', 5002, 'Demonstration collection handover scheduled.', DATE_SUB(NOW(6), INTERVAL 2 DAY));
+    (9002, 'HANDOVER_SCHEDULED', 'HANDOVER', 5002, 'Demonstration handover scheduled.', DATE_SUB(NOW(6), INTERVAL 2 DAY));
+
+-- The curated snapshots above already reflect the current matching version, so
+-- startup reconciliation should not replace them on first boot.
+UPDATE system_settings SET setting_value = 'rules-v3'
+WHERE setting_key = 'matching.reconciled_version';

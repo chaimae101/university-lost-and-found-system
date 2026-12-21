@@ -26,14 +26,17 @@ public class MatchingService {
     private static final Set<String> REVIEW_STATUSES = Set.of("PENDING", "CONFIRMED", "DISMISSED");
     private final MatchingRepository matches;
     private final RuleBasedMatchScorer scorer;
+    private final ImageFeatureService imageFeatures;
     private final NotificationService notifications;
 
     public MatchingService(
             MatchingRepository matches,
             RuleBasedMatchScorer scorer,
+            ImageFeatureService imageFeatures,
             NotificationService notifications) {
         this.matches = matches;
         this.scorer = scorer;
+        this.imageFeatures = imageFeatures;
         this.notifications = notifications;
     }
 
@@ -52,7 +55,8 @@ public class MatchingService {
             }
             MatchingReport lost = "LOST".equals(source.reportKind()) ? source : candidate;
             MatchingReport found = "FOUND".equals(source.reportKind()) ? source : candidate;
-            RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, settings.weights());
+            VisualComparison visual = imageFeatures.compare(lost, found);
+            RuleBasedMatchScorer.ScoreResult score = scorer.score(lost, found, settings.weights(), visual);
             if (score.score().compareTo(settings.minimumScore()) < 0) {
                 continue;
             }
@@ -203,13 +207,13 @@ public class MatchingService {
         MatchingRepository.MatchingSettingsRow settings = matches.matchingSettings();
         ensureCurrentEligible(suggestion, lost, found, settings.minimumScore());
         if (!"PENDING".equals(suggestion.reviewStatus())) {
-            throw conflict("MATCH_ALREADY_REVIEWED", "This match suggestion has already been reviewed.");
+            throw conflict("MATCH_ALREADY_REVIEWED", "This possible match has already been reviewed.");
         }
 
         String target = request.status().name();
         String reason = request.reason().trim();
         if (!matches.confirmOrDismiss(suggestionId, target, reviewerId)) {
-            throw conflict("MATCH_REVIEW_CHANGED", "This suggestion changed while it was being reviewed.");
+            throw conflict("MATCH_REVIEW_CHANGED", "This possible match changed while it was being reviewed.");
         }
         matches.addReviewHistory(suggestionId, target, reviewerId, reason);
         matches.auditReview(reviewerId, suggestionId, target);
@@ -235,7 +239,7 @@ public class MatchingService {
             throw new AuthApiException(
                     HttpStatus.BAD_REQUEST,
                     "INVALID_MATCH_THRESHOLDS",
-                    "The strong-match threshold must be higher than the potential-match threshold.");
+                    "The strong match threshold must be higher than the possible match threshold.");
         }
         matches.updateThresholds(
                 actorId,
@@ -350,6 +354,7 @@ public class MatchingService {
 
     private MatchingSettingsResponse settingsResponse(MatchingRepository.MatchingSettingsRow settings) {
         Map<String, java.math.BigDecimal> weights = new LinkedHashMap<>();
+        weights.put("IMAGE", settings.imageWeight());
         weights.put("CATEGORY", settings.categoryWeight());
         weights.put("NAME", settings.nameWeight());
         weights.put("DESCRIPTION", settings.descriptionWeight());
@@ -365,30 +370,52 @@ public class MatchingService {
 
     private String explanation(String code) {
         return switch (code) {
+            case "IMAGE_VERY_SIMILAR" ->
+                    "The public photos look very similar in layout, shape, and color.";
+            case "IMAGE_SIMILAR" ->
+                    "The public photos look similar in layout, shape, and color.";
+            case "IMAGE_SOME_SIMILARITY" ->
+                    "The public photos share some visual features, such as colors or general shape.";
+            case "IMAGE_LOW_SIMILARITY" ->
+                    "The public photos look quite different, but the other details may still match.";
+            case "IMAGE_DUPLICATE_UPLOAD" ->
+                    "The same image file was uploaded to both reports, so visual similarity was given limited weight. The other details still count.";
+            case "IMAGE_NOT_PROVIDED" ->
+                    "One or both reports have no uploaded photo to compare, so the other details were weighted more.";
             case "CATEGORY_SAME" -> "The reports use the same item category.";
             case "CATEGORY_BROAD_MATCH" -> "The reports use a broad or related item category.";
             case "CATEGORY_DIFFERENT" -> "The reports use different item categories.";
             case "NAME_CLOSE" -> "The item names have strong keyword overlap.";
             case "NAME_SHARED_WORDS" -> "The item names share some keywords.";
+            case "NAME_DIFFERENT_DETAILS" ->
+                    "Both names include different extra details, such as a brand, color, or model.";
             case "NAME_NO_OVERLAP" -> "The item names do not share keywords.";
             case "DESCRIPTION_SHARED_TERMS" -> "The public descriptions share several terms.";
             case "DESCRIPTION_SOME_OVERLAP" -> "The public descriptions share some terms.";
             case "DESCRIPTION_NO_OVERLAP" -> "The public descriptions do not share terms.";
+            case "DESCRIPTION_NOT_PROVIDED" ->
+                    "One or both reports do not include a public description.";
             case "CHARACTERISTICS_MATCH" ->
-                    "The reports share distinguishing characteristics such as colour, material, or condition.";
+                    "The reports share distinguishing details such as color, material, or condition.";
             case "CHARACTERISTICS_SOME_OVERLAP" ->
-                    "The reports share some distinguishing characteristics.";
+                    "The reports share some distinguishing details.";
             case "CHARACTERISTICS_NO_OVERLAP" ->
-                    "The reports do not share distinguishing characteristics.";
+                    "The reports list different distinguishing details.";
+            case "CHARACTERISTICS_CONFLICT" ->
+                    "The reports list different colors, so they may describe different items.";
+            case "CHARACTERISTICS_NOT_PROVIDED" ->
+                    "One or both reports do not list distinguishing details.";
             case "DATE_WITHIN_24_HOURS" -> "The reported dates are within 24 hours.";
             case "DATE_WITHIN_3_DAYS" -> "The reported dates are within three days.";
             case "DATE_WITHIN_7_DAYS" -> "The reported dates are within seven days.";
             case "DATE_WITHIN_14_DAYS" -> "The reported dates are within fourteen days.";
-            case "DATE_OUTSIDE_WINDOW" -> "The reported dates are more than fourteen days apart.";
+            case "DATE_WITHIN_30_DAYS" -> "The reported dates are within thirty days.";
+            case "DATE_OLDER" -> "The reported dates are more than thirty days apart.";
             case "DATE_UNKNOWN" -> "A report date is unavailable.";
-            case "LOCATION_SAME" -> "The reports use the same configured campus location.";
+            case "LOCATION_SAME" -> "The reports use the same campus location.";
             case "LOCATION_SHARED_TERMS" -> "The reported location descriptions share terms.";
-            case "LOCATION_NO_OVERLAP" -> "The location descriptions do not share terms.";
+            case "LOCATION_NO_OVERLAP" -> "The reported locations do not share terms.";
+            case "LOCATION_NOT_PROVIDED" -> "A report location is unavailable.";
             default -> "This factor contributed to the match score.";
         };
     }
@@ -458,6 +485,7 @@ public class MatchingService {
             addFingerprintField(digest, lost.publicationStatus());
             addFingerprintField(digest, lost.expiresAt());
             addFingerprintField(digest, lost.recoveryStatus());
+            addFingerprintField(digest, imageFingerprint(lost.images()));
             addFingerprintField(digest, found.reportId());
             addFingerprintField(digest, found.reporterId());
             addFingerprintField(digest, found.categoryCode());
@@ -469,10 +497,19 @@ public class MatchingService {
             addFingerprintField(digest, found.publicationStatus());
             addFingerprintField(digest, found.expiresAt());
             addFingerprintField(digest, found.foundItemStatus());
+            addFingerprintField(digest, imageFingerprint(found.images()));
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is required by the Java runtime.", exception);
         }
+    }
+
+    private String imageFingerprint(List<MatchingImage> images) {
+        return images.stream()
+                .filter(MatchingImage::isUserUpload)
+                .map(image -> image.origin() + ":" + image.objectKey() + ":" + image.sha256Hex())
+                .reduce((left, right) -> left + "," + right)
+                .orElse("");
     }
 
     private void addFingerprintField(MessageDigest digest, Object value) {
@@ -508,7 +545,7 @@ public class MatchingService {
     }
 
     private AuthApiException notFound() {
-        return new AuthApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match suggestion was not found.");
+        return new AuthApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Possible match was not found.");
     }
 
     private AuthApiException conflict(String code, String message) {

@@ -325,7 +325,7 @@ public class ReportService {
             throw new AuthApiException(
                     HttpStatus.BAD_REQUEST,
                     "MODERATION_REASON_REQUIRED",
-                    "Give a reason for rejecting the notice.");
+                    "Add a reason for rejecting the report.");
         }
         if ("FOUND".equals(state.kind()) && Set.of("EXPIRED", "ARCHIVED").contains(target)) {
             if ("RESERVED_FOR_COLLECTION".equals(state.foundItemStatus())
@@ -333,7 +333,7 @@ public class ReportService {
                 throw new AuthApiException(
                         HttpStatus.CONFLICT,
                         "ITEM_STATE_LOCKED",
-                        "A found item reserved or returned through claim and handover workflow cannot be archived or expired.");
+                        "A found item that is reserved or returned through a claim or handover cannot be archived or expired.");
             }
             if (reports.hasActiveClaim(reportId)) {
                 throw new AuthApiException(

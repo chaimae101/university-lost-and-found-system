@@ -108,10 +108,10 @@ public class ClaimService {
             throw claimNotFound();
         }
         if (!Set.of("PENDING", "ADDITIONAL_INFO_REQUESTED").contains(state.status())) {
-            throw conflict("CLAIM_NOT_CANCELLABLE", "This claim can no longer be cancelled by its claimant.");
+            throw conflict("CLAIM_NOT_CANCELLABLE", "You can no longer cancel this claim.");
         }
-        changeStatus(state, "CANCELLED", claimantId, "Claim cancelled by claimant");
-        claims.audit(claimantId, "CLAIM_CANCELLED", claimId, "Claim cancelled by claimant");
+        changeStatus(state, "CANCELLED", claimantId, "Claim canceled by claimant");
+        claims.audit(claimantId, "CLAIM_CANCELLED", claimId, "Claim canceled by claimant");
         return details(claimId);
     }
 

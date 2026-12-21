@@ -16,5 +16,7 @@ public record PublicItemResponse(
         String foundItemStatus,
         String recoveryStatus,
         boolean valuable,
-        List<ReportImageResponse> images) {
+        List<ReportImageResponse> images,
+        ReportImageOrigin imageOrigin,
+        String defaultImageKey) {
 }

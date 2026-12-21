@@ -50,7 +50,7 @@ public class SafekeepingService {
                 && request.eventType() != CustodyEventType.TRANSFERRED) {
             throw conflict(
                     "RESERVED_ITEM_TRANSFER_ONLY",
-                    "A reserved item may only receive a transfer event before collection.");
+                    "A reserved item can only be transferred before handover.");
         }
         validateOccurredAt(request.occurredAt());
 

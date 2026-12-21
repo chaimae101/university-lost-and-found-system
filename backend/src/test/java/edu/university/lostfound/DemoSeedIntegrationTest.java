@@ -111,7 +111,7 @@ class DemoSeedIntegrationTest {
                 WHERE ms.suggestion_id BETWEEN 7001 AND 7099
                   AND ms.current_snapshot = TRUE
                   AND (
-                      ms.algorithm_version <> 'rules-v2'
+                      ms.algorithm_version <> 'rules-v3'
                       OR ms.score_snapshot < 45
                       OR lost.publication_status <> 'PUBLISHED'
                       OR found.publication_status <> 'PUBLISHED'
@@ -131,7 +131,7 @@ class DemoSeedIntegrationTest {
                     GROUP BY suggestion_id
                 ) factors ON factors.suggestion_id = ms.suggestion_id
                 WHERE ms.suggestion_id BETWEEN 7001 AND 7099
-                  AND (factors.factor_count <> 6 OR factors.factor_total <> ms.score_snapshot)
+                  AND (factors.factor_count <> 7 OR factors.factor_total <> ms.score_snapshot)
                 """,
                 Integer.class));
         assertEquals("PUBLISHED", jdbc.queryForObject(

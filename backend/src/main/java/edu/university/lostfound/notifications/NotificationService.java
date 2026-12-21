@@ -79,7 +79,7 @@ public class NotificationService {
                 claimantId,
                 "CLAIM_SUBMITTED",
                 "Claim submitted",
-                "Your claim for \"" + reportTitle + "\" is pending review.",
+                "Your claim for \"" + reportTitle + "\" was submitted and is pending review.",
                 null,
                 claimId,
                 null,
@@ -92,8 +92,8 @@ public class NotificationService {
             create(
                     reviewerId,
                     "CLAIM_SUBMITTED_REVIEW",
-                    "New claim awaiting review",
-                    "A new private claim was submitted for \"" + reportTitle + "\".",
+                    "New claim needs review",
+                    "Someone submitted a private claim for \"" + reportTitle + "\".",
                     null,
                     claimId,
                     null,
@@ -106,8 +106,8 @@ public class NotificationService {
                 recipientId,
                 "MATCH_SUGGESTED",
                 "Possible match found",
-                "A possible match was found for your report \"" + reportTitle
-                        + "\". Review the suggestion; it is not proof of ownership.",
+                "Your report \"" + reportTitle + "\" has a possible match. "
+                        + "Take a look and check whether it is yours. A match is only a suggestion, not proof of ownership.",
                 null,
                 null,
                 suggestionId,
@@ -125,7 +125,7 @@ public class NotificationService {
             case "REJECTED" -> "was rejected";
             case "ADDITIONAL_INFO_REQUESTED" -> "needs more information";
             case "UNDER_REVIEW" -> "is under review";
-            case "CANCELLED" -> "was cancelled";
+            case "CANCELLED" -> "was canceled";
             default -> "was updated to " + status;
         };
         String body = "Your claim for \"" + reportTitle + "\" " + detail + ".";
@@ -181,8 +181,8 @@ public class NotificationService {
         create(
                 claimantId,
                 "HANDOVER_SCHEDULED",
-                "Collection scheduled",
-                "Your collection of \"" + reportTitle + "\" is scheduled for "
+                "Handover scheduled",
+                "Your handover appointment for \"" + reportTitle + "\" is scheduled for "
                         + HANDOVER_TIME.format(scheduledAt) + ".",
                 reportId,
                 null,
@@ -196,15 +196,15 @@ public class NotificationService {
             long reportId,
             String reportTitle,
             String reason) {
-        String body = "Your collection appointment for \"" + reportTitle
-                + "\" was cancelled. The claim remains approved; contact the property desk to reschedule.";
+        String body = "Your handover appointment for \"" + reportTitle
+                + "\" was canceled. Your claim is still approved. Contact staff to book a new time.";
         if (reason != null && !reason.isBlank()) {
             body += " Reason: " + reason;
         }
         create(
                 claimantId,
                 "HANDOVER_CANCELLED",
-                "Collection cancelled",
+                "Handover canceled",
                 body,
                 reportId,
                 null,
@@ -220,9 +220,9 @@ public class NotificationService {
         create(
                 claimantId,
                 "HANDOVER_COMPLETED",
-                "Item collected",
-                "Your collection of \"" + reportTitle
-                        + "\" was confirmed. The item is now recorded as returned.",
+                "Item handed over",
+                "Your handover for \"" + reportTitle
+                        + "\" is complete. The item is now marked as returned.",
                 reportId,
                 null,
                 null,
@@ -234,8 +234,8 @@ public class NotificationService {
                 recipientId,
                 "MATCH_CONFIRMED",
                 "Possible match confirmed",
-                "An administrator confirmed a possible match involving your report \""
-                        + reportTitle + "\". Open the suggestion to review the details.",
+                "An admin confirmed a possible match for your report \""
+                        + reportTitle + "\". Open the possible match to see the details.",
                 null,
                 null,
                 suggestionId,
@@ -280,9 +280,9 @@ public class NotificationService {
         return switch (status) {
             case "APPROVED" -> "Claim approved";
             case "REJECTED" -> "Claim rejected";
-            case "ADDITIONAL_INFO_REQUESTED" -> "More information requested";
+            case "ADDITIONAL_INFO_REQUESTED" -> "More information needed";
             case "UNDER_REVIEW" -> "Claim under review";
-            case "CANCELLED" -> "Claim cancelled";
+            case "CANCELLED" -> "Claim canceled";
             default -> "Claim updated";
         };
     }

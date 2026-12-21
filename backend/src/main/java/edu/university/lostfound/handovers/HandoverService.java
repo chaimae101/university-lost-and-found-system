@@ -43,11 +43,11 @@ public class HandoverService {
                 handovers.lockClaim(request.claimId()).orElseThrow(this::notFound);
         ensureNotSelfInitiated(claim, administratorId);
         if (!"APPROVED".equals(claim.claimStatus())) {
-            throw conflict("CLAIM_NOT_APPROVED", "Only an approved claim can be scheduled for collection.");
+            throw conflict("CLAIM_NOT_APPROVED", "Only an approved claim can be scheduled for a handover.");
         }
         ensureCollectable(claim);
         if (handovers.hasScheduledHandover(claim.foundReportId())) {
-            throw conflict("HANDOVER_ALREADY_SCHEDULED", "A collection is already scheduled for this item.");
+            throw conflict("HANDOVER_ALREADY_SCHEDULED", "A handover is already scheduled for this item.");
         }
         if (handovers.hasCompletedHandover(claim.foundReportId())) {
             throw conflict("HANDOVER_ALREADY_COMPLETED", "This item has already been physically returned.");
@@ -57,7 +57,7 @@ public class HandoverService {
             throw new AuthApiException(
                     HttpStatus.BAD_REQUEST,
                     "INVALID_HANDOVER_TIME",
-                    "The scheduled collection time must be in the future.");
+                    "The handover time must be in the future.");
         }
         if (safekeeping.currentCustody(claim.foundReportId()).isEmpty()) {
             throw conflict("CUSTODY_HISTORY_MISSING", "The found item has no safekeeping history.");
@@ -71,15 +71,15 @@ public class HandoverService {
                     scheduledAt,
                     normalizeOptional(request.collectionInstructions()));
         } catch (DuplicateKeyException duplicate) {
-            throw conflict("HANDOVER_ALREADY_SCHEDULED", "A collection is already scheduled for this item.");
+            throw conflict("HANDOVER_ALREADY_SCHEDULED", "A handover is already scheduled for this item.");
         }
         handovers.addStatusHistory(
                 handoverId,
                 null,
                 "SCHEDULED",
                 administratorId,
-                "Collection scheduled");
-        handovers.audit(administratorId, "HANDOVER_SCHEDULED", handoverId, "Collection handover scheduled");
+                "Handover scheduled");
+        handovers.audit(administratorId, "HANDOVER_SCHEDULED", handoverId, "Handover scheduled");
         notifications.handoverScheduled(
                 claim.claimantId(),
                 handoverId,
@@ -97,14 +97,14 @@ public class HandoverService {
         HandoverRepository.HandoverState state = handovers.lockHandover(handoverId).orElseThrow(this::notFound);
         ensureNotSelfInitiated(state, administratorId);
         if (!"SCHEDULED".equals(state.outcome())) {
-            throw conflict("HANDOVER_NOT_CANCELLABLE", "Only a scheduled handover can be cancelled.");
+            throw conflict("HANDOVER_NOT_CANCELLABLE", "Only a scheduled handover can be canceled.");
         }
         String reason = request.reason().trim();
         if (!handovers.changeToCancelled(handoverId)) {
             throw conflict("HANDOVER_STATUS_CHANGED", "The handover changed; refresh and try again.");
         }
         handovers.addStatusHistory(handoverId, "SCHEDULED", "CANCELLED", administratorId, reason);
-        handovers.audit(administratorId, "HANDOVER_CANCELLED", handoverId, "Scheduled collection cancelled");
+        handovers.audit(administratorId, "HANDOVER_CANCELLED", handoverId, "Scheduled handover canceled");
         notifications.handoverCancelled(
                 state.claimantId(),
                 handoverId,
@@ -147,7 +147,7 @@ public class HandoverService {
         if (completedAt.isBefore(latestCustody.occurredAt())) {
             throw conflict(
                     "HANDOVER_TIME_PRECEDES_CUSTODY",
-                    "The collection time cannot precede the latest custody event.");
+                    "The handover time cannot be before the latest custody event.");
         }
 
         Long arrangementId = handovers.latestArrangementId(state.foundReportId());
@@ -183,7 +183,7 @@ public class HandoverService {
                 notes,
                 completedAt);
         handovers.addStatusHistory(handoverId, "SCHEDULED", "COMPLETED", administratorId, notes);
-        handovers.audit(administratorId, "HANDOVER_COMPLETED", handoverId, "Physical collection confirmed");
+        handovers.audit(administratorId, "HANDOVER_COMPLETED", handoverId, "Handover confirmed in person");
         notifications.handoverCompleted(
                 state.claimantId(),
                 handoverId,

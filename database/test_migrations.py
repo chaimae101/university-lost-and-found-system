@@ -56,8 +56,37 @@ class MigrationContractTests(unittest.TestCase):
                 "V8__matching_review_and_handover_workflows.sql",
                 "V9__university_profiles_locations_and_staff.sql",
                 "V10__reliability_matching_and_notification_constraints.sql",
+                "V11__visual_and_contextual_matching.sql",
+                "V12__image_origin_and_default_provenance.sql",
             ],
         )
+
+    def test_v12_distinguishes_uploaded_images_from_default_placeholders(self):
+        migration = (
+            MIGRATIONS / "V12__image_origin_and_default_provenance.sql"
+        ).read_text(encoding="utf-8")
+        for expected in (
+            "ADD COLUMN image_origin VARCHAR(20) NOT NULL DEFAULT 'USER_UPLOAD'",
+            "ix_item_images_report_origin",
+            "CHECK (image_origin IN ('USER_UPLOAD', 'DEFAULT'))",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotRegex(migration, r"(?i)(password|jwt_secret|bootstrap_secret)\s*=")
+
+    def test_v11_visual_and_contextual_matching(self):
+        migration = (
+            MIGRATIONS / "V11__visual_and_contextual_matching.sql"
+        ).read_text(encoding="utf-8")
+        for expected in (
+            "'IMAGE'",
+            "matching.weight.image",
+            "matching.weight.description",
+            "matching.weight.characteristics",
+            "UPDATE system_settings SET setting_value = 'rules-v3'",
+            "current_snapshot = FALSE",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotRegex(migration, r"(?i)(password|jwt_secret|bootstrap_secret)\s*=")
 
     def test_v10_notification_dedupe_current_match_and_characteristic_factor(self):
         migration = (
