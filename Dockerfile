@@ -27,8 +27,12 @@ RUN groupadd --system app \
 WORKDIR /app
 COPY --from=backend-build /build/backend/target/lost-and-found-api-*.jar /app/app.jar
 COPY --from=frontend-build /build/frontend/dist /app/static
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
 
-USER app
+# The container starts as root only long enough for the entrypoint to prepare
+# root-owned volume mounts (Railway mounts volumes as root), then drops to the
+# unprivileged "app" user for the Java process.
 ENV SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:/app/static/ \
     REPORT_IMAGE_DIRECTORY=/data/report-images \
     CLAIM_EVIDENCE_DIRECTORY=/data/private-evidence \
@@ -37,4 +41,4 @@ ENV SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:/app/static/ \
 EXPOSE 8080
 
 # Platforms such as Render or Railway provide PORT; local Docker defaults to 8080.
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -Dserver.port=${PORT:-8080} -jar /app/app.jar"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
