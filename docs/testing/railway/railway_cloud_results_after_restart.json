@@ -1,0 +1,80 @@
+{
+  "summary": {
+    "phase": "after-restart",
+    "passed": 14,
+    "failed": 0,
+    "total": 14
+  },
+  "checks": [
+    {
+      "check": "P1 /healthz returns 200 UP after restart",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P2 user account persists (login after restart)",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P3 admin account persists (login after restart)",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P4 published lost report persists after restart",
+      "pass": true,
+      "detail": "status=200 images=5"
+    },
+    {
+      "check": "P5 published found report persists (returned state)",
+      "pass": true,
+      "detail": "status=200 foundItemStatus=RETURNED"
+    },
+    {
+      "check": "P6 uploaded report photo persists on the /data volume after restart",
+      "pass": true,
+      "detail": "status=200 bytes=280"
+    },
+    {
+      "check": "P7 owner image endpoint still returns the uploaded photo after restart",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P8 claim and declaration persist after restart",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P9 completed handover persists after restart",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P10 match suggestion snapshot persists after restart",
+      "pass": true,
+      "detail": "status=200 score=79.65 factors=7"
+    },
+    {
+      "check": "P11 unknown-location report persists with explicit flag",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P12 analytics totals persist after restart",
+      "pass": true,
+      "detail": "published=7 returned=1"
+    },
+    {
+      "check": "P13 admin claim context (declaration, photos, custody) persists after restart",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "P14 bootstrap endpoint is disabled/closed after first admin provisioning (503 or 409)",
+      "pass": true,
+      "detail": "status=503 code=ADMIN_BOOTSTRAP_DISABLED"
+    }
+  ]
+}

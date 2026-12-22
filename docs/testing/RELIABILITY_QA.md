@@ -18,7 +18,7 @@ was observed after the fixes. Automated coverage is summarised in [`TEST_REPORT.
 | Real browser (Chromium, 21 Dec 2026) | Guest home, admin login/logout, notifications mark-all-read (CSRF), analytics cards/charts/data tables, match drawer accessibility, user desk pages |
 | Screenshots | 21 in `docs/testing/screenshots/final-2026-12-21/`; 9 older (pre-V12) in `docs/testing/screenshots/` |
 | Production bundle | Local simulation passed (Docker build, fresh volume, V1–V16, SPA/`/healthz`, API security, CSRF 403 without header, report/photo/publish, restart persistence) |
-| Public cloud deployment | Not performed (no provider credentials/account); no public URL claimed |
+| Public cloud deployment | **Verified on Railway (22 Dec 2026)** — https://app-production-5fd7a090.up.railway.app; 105/105 main + 14/14 after-restart checks plus real-browser login/CSRF, live `wss://` WebSocket notification, analytics (5 charts + data tables), item photo and admin claims checks; see [`evidence/railway-cloud-verification.md`](evidence/railway-cloud-verification.md) |
 
 ## 1. Environment and data
 
@@ -100,8 +100,10 @@ Verified against the running application with the isolated demo-seeded `lost_fou
   are advisory and require review.
 - Duplicate-upload detection only catches byte-identical SHA-256 files, not re-encoded/resized
   copies.
-- Public cloud deployment has not been performed (no provider credentials); the bundle is verified
-  locally only.
+- The public cloud deployment runs on Railway's Trial workspace with a Railway-provided
+  `*.up.railway.app` domain (single app instance, one MySQL service, one `/data` volume); no custom
+  domain, paid plan, SLA or multi-replica/HA is configured. The local API-level E2E script was not
+  re-run in the cloud; the dedicated public verification script and real-browser checks were used.
 - Demo data is intentionally illustrative; do not treat seeded scores or photos as evidence of a
   real report.
 

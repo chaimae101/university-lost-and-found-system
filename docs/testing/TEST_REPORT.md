@@ -4,7 +4,7 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.4 (post-delivery functional improvements) |
+| Version | 1.5 (post-delivery functional improvements + Railway cloud verification) |
 | Date | 2026-12-22 |
 | Environment | Windows host; Docker Desktop; `maven:3.9.12-eclipse-temurin-21`; MySQL 8.4; Node 24 / Vite 8 / Vitest 5.1.2; Python 3 |
 | Backend suite | **120 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** on the isolated test database `lost_found_test` (77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes) |
@@ -14,7 +14,7 @@
 | End-to-end (live API) | **72 passed, 0 failed** against a freshly created isolated `lost_found_e2e` database through the Vite dev proxy at `http://127.0.0.1:5173` (21 Dec 2026) |
 | Real-browser verification | Chromium (in-app browser), 21 Dec 2026: guest home, admin login/logout, notifications mark-all-read through the CSRF guard, analytics charts/data tables, admin match-review drawer accessibility, user desk pages |
 | Screenshots | 21 fresh viewport screenshots in `docs/testing/screenshots/final-2026-12-21/`; 9 older screenshots (Dec 2026, pre-V12) in `docs/testing/screenshots/` |
-| Public cloud deployment | **Not performed** — no provider account/credentials in the environment and no public URL is claimed |
+| Public cloud deployment | **Verified on Railway (public HTTPS)** — https://app-production-5fd7a090.up.railway.app, branch `final-submission`, commit `d25e245`; **105/105 main + 14/14 after-restart** checks plus real-browser checks (22 Dec 2026); see §10.1 and [`evidence/railway-cloud-verification.md`](evidence/railway-cloud-verification.md) |
 
 ## 1. Scope and test strategy
 
@@ -49,7 +49,14 @@ own evidence file, and no layer is presented as something it is not.
 8. **Production bundle smoke verification** (local simulation): Docker image build, fresh MySQL
    volume, Flyway V1–V16, SPA routes, `/healthz`, API security, bootstrap/login, CSRF rejection,
    report/photo/publish flow, and persistence across an app container restart.
-9. **Regression discipline:** the full Maven suite runs on a clean isolated database; demonstration
+9. **Railway public cloud verification** (22 Dec 2026, `docs/testing/railway/railway_cloud_verify.py`):
+   the deployed public HTTPS URL is exercised with dedicated test accounts for availability/TLS/HSTS,
+   auth, cookies, CSRF, reports/photos, matching, claims/declarations, roles, custody, handover,
+   notifications, analytics and accounts (105 checks); the app service is then restarted without
+   touching volumes and persistence is re-checked (14 checks); real-browser checks cover login/CSRF,
+   live `wss://` STOMP notifications, the public item photo page, `/admin/analytics` and
+   `/admin/claims`.
+10. **Regression discipline:** the full Maven suite runs on a clean isolated database; demonstration
    data stays in a disposable demo/E2E database and is validated inside a rolled-back transaction by
    its own test.
 
@@ -61,6 +68,7 @@ own evidence file, and no layer is presented as something it is not.
 | Demo / manual sample data | `lost_found` (disposable local database, `demo` Compose profile) | Local `report-images/` and `private-evidence/` | Seeded with `database/demo_seed.sql` via `docker compose --profile demo run --rm demo-seed`; never production; never the test database |
 | Live E2E script | `lost_found_e2e` (freshly created isolated database, Flyway V1–V16 + `demo_seed.sql`) | Running API (port 8080) + Vite dev proxy at `http://127.0.0.1:5173` | 21 Dec 2026 run; isolated from both the test database and any working demo data |
 | Production bundle smoke | Fresh MySQL named volume in `compose.prod.yaml` (local simulation) | Named volumes `mysql_data`, `report_images`, `private_evidence`; app image serves SPA + API on one origin | Local simulation only; no public host or TLS certificate was provisioned |
+| Railway cloud deployment | Railway MySQL service (private network only, `railway` database, volume at `/var/lib/mysql`) | Railway `app` service volume at `/data` (`/data/report-images`, `/data/private-evidence`); public origin https://app-production-5fd7a090.up.railway.app | Different machine/cloud from local development; dedicated synthetic test accounts only; no demo seed; bootstrap secret cleared after first admin |
 
 - The host `JAVA_HOME` is not used for backend verification: Java 21 and Maven run in the Docker
   image. Node/Vitest and Python 3 run on the host.
@@ -109,6 +117,24 @@ Production bundle local simulation (using a filled `.env.production`; never the 
 docker compose --env-file .env.production -f compose.prod.yaml up -d --build
 ```
 
+Railway public cloud verification (22 Dec 2026; credentials are read from a local JSON file and are
+never printed):
+
+```powershell
+python docs/testing/railway/railway_cloud_verify.py `
+  --base https://app-production-5fd7a090.up.railway.app `
+  --secrets "$env:USERPROFILE/Desktop/found-desk-railway-access.json" `
+  --state "$env:TEMP/fd-railway-state.json" `
+  --results docs/testing/railway/railway_cloud_results_main.json --phase main
+
+# restart/redeploy the app service (no volume deletion), wait for /healthz 200, then:
+python docs/testing/railway/railway_cloud_verify.py `
+  --base https://app-production-5fd7a090.up.railway.app `
+  --secrets "$env:USERPROFILE/Desktop/found-desk-railway-access.json" `
+  --state "$env:TEMP/fd-railway-state.json" `
+  --results docs/testing/railway/railway_cloud_results_after_restart.json --phase after-restart
+```
+
 ## 4. Final results summary
 
 | Suite | Tests | Result |
@@ -122,6 +148,8 @@ docker compose --env-file .env.production -f compose.prod.yaml up -d --build
 | Frontend production build (Vite 8) | — | Pass |
 | Live E2E (`docs/testing/e2e/live_e2e.py`, 21 Dec 2026) | 72 | Pass — 0 failed |
 | Production bundle smoke (local simulation) | — | Pass (see §10) |
+| Railway cloud verification — main phase | 105 | Pass — 0 failed (see §10.1) |
+| Railway cloud verification — after restart | 14 | Pass — 0 failed (see §10.1) |
 
 ## 5. Backend automated suite
 
@@ -323,9 +351,60 @@ Verified locally with the single-image `Dockerfile` and `compose.prod.yaml` (no 
   publish → 204.
 - App container restart → report and image still served from the named volumes.
 
-Public cloud deployment has **not** been performed: there are no provider credentials or account in
-the environment, so no public URL is claimed. Deployment steps are documented in
-`docs/DEPLOYMENT.md`.
+The public cloud deployment of the same image is verified separately on Railway in §10.1.
+
+## 10.1 Railway public cloud verification (22 December 2026)
+
+Deployed on Railway (project `mindful-elegance`, environment `production`, region `europe-west4` /
+`ams`) using the root `Dockerfile` from branch `final-submission` at commit `d25e245`:
+
+- **Public URL:** https://app-production-5fd7a090.up.railway.app (Railway-provided domain; valid
+  Let's Encrypt `*.up.railway.app` certificate, TLS 1.3, HSTS `max-age=31536000; includeSubDomains`).
+- **Architecture:** one `app` service (Spring Boot API + built Vue SPA on the same origin, Tomcat on
+  the injected port, healthcheck `/healthz`), a separate private Railway MySQL service
+  (`mysql.railway.internal`, no public networking), and a Railway volume mounted at `/data` for
+  report images (`/data/report-images`) and private claim evidence (`/data/private-evidence`).
+  `docker-entrypoint.sh` prepares those directories under the root-owned mount and drops privileges
+  to user `app`.
+- **Build and migrations:** build `89b8e0a2-b9b4-4976-98d0-ec50e0354c90` succeeded (Dockerfile
+  stages + healthcheck). On first boot Flyway validated 16 migrations and applied 8 pending ones to
+  reach schema version 16 (MySQL 9.7 via `mysql.railway.internal`); the application started in 10.68 s
+  and the matching reconciliation runner completed. Flyway's advisory about MySQL 9.7 being newer than
+  its latest verified version (9.4) is logged; no application errors/exceptions were logged.
+- **Main verification phase — 105/105 checks** (`railway_cloud_results_main.json`): availability/SPA
+  routes/`/healthz`/TLS/HSTS; registration, login, logout and revoked-token rejection; `LF_ACCESS`
+  cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1`; `XSRF-TOKEN` `Secure; SameSite=Strict;
+  Path=/`; unauthenticated protected routes `401`; CSRF missing/mismatched token `403` and valid
+  pair accepted; report creation, unknown-location report and validation, PNG photo upload, 5-image
+  limit (`409 IMAGE_LIMIT_REACHED`), private/public image access rules, admin publish; matching
+  suggestion with seven factors (sum equals score 79.65, `IMAGE_LOW_SIMILARITY` contributes 9.65),
+  settings update/restore, reconcile idempotence (one snapshot per pair); claim declaration checks,
+  signature mismatch, own-report conflict, claim creation and stored declaration snapshot, role
+  restrictions (USER/STAFF/ADMIN), staff review context, approval → `RESERVED_FOR_COLLECTION`,
+  custody transfer while reserved, manual availability override rejected, handover scheduling and
+  completion → `RETURNED` with `COLLECTED` custody event, notification inbox events, analytics
+  overview/breakdowns, audit log, account management/affiliation verification, reference data and
+  settings, and preparation of a second published found item.
+- **Persistence after restart — 14/14 checks** (`railway_cloud_results_after_restart.json`): the app
+  service was redeployed with `BOOTSTRAP_ADMIN_SECRET` cleared (deployment
+  `77c7f155-6195-4f17-9001-4920a283ddb8`, SUCCESS; schema already at v16, "No migration necessary";
+  startup 4.097 s), without deleting or recreating either volume. Afterwards `/healthz` was `200`;
+  accounts could log in; reports, uploaded images (served from `/data`), claims/declarations,
+  completed handover, match suggestion snapshot, unknown-location report, analytics totals and admin
+  claim context all remained; `POST /api/v1/admin/bootstrap` returned `503 ADMIN_BOOTSTRAP_DISABLED`.
+- **Real-browser checks (Chromium on the public HTTPS origin):** login through the SPA-origin API
+  with Secure cookies; admin SPA pages `/admin/analytics` (5 Chart.js canvases, 5 "View data table"
+  `<details>`, expected headings/totals) and `/admin/claims` (claims #1 Approved, #2 Under review);
+  public item page `/items/8` renders the uploaded photo (`/api/v1/items/8/images/9`); WebSocket
+  `wss://…/api/v1/ws` STOMP `CONNECT` → `CONNECTED` and `SUBSCRIBE /user/queue/notifications`, and a
+  live `MESSAGE` frame `CLAIM_STATUS_CHANGED` ("Claim under review") arrived when an administrator
+  moved claim #2 to `UNDER_REVIEW` (a `CLAIM_SUBMITTED` notification was also pushed live).
+- **Failed/unverified in the cloud:** no unresolved failures. Not re-run in the cloud: the local
+  API-level E2E script (Vite proxy + disposable DB; equivalent cloud checks were run by the dedicated
+  verification script). No custom domain/paid plan; Railway Trial workspace. Test accounts and test
+  records remain in the cloud database (synthetic data only; the demo seed was not loaded).
+- **Full evidence:** [`evidence/railway-cloud-verification.md`](evidence/railway-cloud-verification.md);
+  scripts/results: `docs/testing/railway/`; deployment procedure: `docs/DEPLOYMENT.md` §2.
 
 ## 11. Functional test cases
 
@@ -484,9 +563,12 @@ behaviour`, or `Resolved operationally`.
 
 ## 14. Coverage gaps and known limitations
 
-- **Public cloud deployment is pending** — no provider credentials/account are available in the
-  environment; the deployment bundle was verified only as a local simulation. No public URL is
-  claimed.
+- **Cloud deployment limits** — the public deployment is verified on Railway's Trial workspace via a
+  Railway-provided `*.up.railway.app` domain (single app instance, one MySQL service, one `/data`
+  volume). No custom domain, paid plan, SLA or multi-replica/HA is configured. `/v3/api-docs` and
+  Swagger UI are enabled by default in this deployment, and Flyway logs an advisory that MySQL 9.7
+  is newer than its latest verified version (9.4). The local API-level E2E script was not re-run in
+  the cloud (a dedicated public verification script + real-browser checks were used instead).
 - **Duplicate-upload detection is byte-identical only** — SHA-256 of stored bytes (duplicate
   similarity capped at 0.50). Re-encoded, resized, or screenshot copies are not flagged as
   duplicates; perceptual duplicate hashing is a future enhancement.

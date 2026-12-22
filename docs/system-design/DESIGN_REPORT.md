@@ -1141,11 +1141,16 @@ flowchart LR
   proxying `/api` (WebSocket enabled) to the API; the SPA never needs an API base URL.
 - The single-origin deployment is locally verified: fresh migrations, SPA route forwarding,
   `/healthz`, authentication, CSRF enforcement, uploads, and restart persistence.
-- Public cloud deployment is **not** done yet (no provider credentials) and no public URL is
-  claimed. Production configuration must set `COOKIE_SECURE=true`, strong per-install `JWT_SECRET`
-  and `BOOTSTRAP_ADMIN_SECRET`, `FRONTEND_ORIGIN` matching the public HTTPS origin, and real TLS.
-  Report images and private evidence are persistent filesystem volumes; private object storage is
-  not integrated.
+- Public cloud deployment on Railway is verified (22 December 2026 at
+  https://app-production-5fd7a090.up.railway.app): one `app` service (SPA + API on the same origin),
+  a separate private Railway MySQL service, and a volume mounted at `/data`. The entrypoint
+  `docker-entrypoint.sh` prepares the root-owned volume directories and drops privileges to the
+  non-root user `app`. TLS terminates at Railway's edge (valid Let's Encrypt certificate, HSTS);
+  `COOKIE_SECURE=true`, fresh per-install `JWT_SECRET` and `BOOTSTRAP_ADMIN_SECRET`,
+  `FRONTEND_ORIGIN`/`JWT_ISSUER` match the public HTTPS origin, and the bootstrap secret was cleared
+  after the first administrator (`503 ADMIN_BOOTSTRAP_DISABLED`). Report images and private evidence
+  are persistent filesystem volumes; private object storage is not integrated. Details:
+  `docs/testing/evidence/railway-cloud-verification.md`.
 
 ## 11. Traceability and trade-offs
 
@@ -1159,6 +1164,7 @@ flowchart LR
   settings-signature checks make convergence reliable for a single instance.
 - Trade-off: local filesystem report-image and evidence stores are packaged as persistent Docker
   volumes; production-grade private object storage is not yet integrated.
-- Known gaps: public cloud deployment (no provider credentials), archive/expiry automation,
-  private object storage integration, and browser-driven automated E2E suites. The API also exposes
-  a generated OpenAPI 3.1 document (`/v3/api-docs`) and Swagger UI (`/swagger-ui/index.html`).
+- Known gaps: archive/expiry automation, private object storage integration, and browser-driven
+  automated E2E suites; the public Railway deployment runs on a Trial workspace with a
+  Railway-provided `*.up.railway.app` domain and a single app instance. The API also exposes a
+  generated OpenAPI 3.1 document (`/v3/api-docs`) and Swagger UI (`/swagger-ui/index.html`).

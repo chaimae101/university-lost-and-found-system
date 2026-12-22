@@ -626,25 +626,26 @@ slide = base_slide("13 · Operations", "Deployment: one image, one origin, persi
 # diagram
 add_box_text(slide, 0.65, 1.95, 2.1, 0.9, "Browser\nHTTPS", fill=NAVY, color=WHITE, size=12)
 add_arrow_shape(slide, 2.8, 2.25, 0.28, 0.3)
-add_box_text(slide, 3.12, 1.95, 2.15, 0.9, "Caddy 2.10\nauto TLS · WebSocket", fill=LAVENDER, color=NAVY, size=10.5, line=NAVY)
+add_box_text(slide, 3.12, 1.95, 2.15, 0.9, "Railway edge\nTLS 1.3 · HSTS · wss://", fill=LAVENDER, color=NAVY, size=10.5, line=NAVY)
 add_arrow_shape(slide, 5.32, 2.25, 0.28, 0.3)
-add_box_text(slide, 5.65, 1.86, 3.2, 1.08, "App container (single image)\nSpring Boot 4.2 + built Vue SPA\n/healthz · non-root user", fill=COBALT, color=WHITE, size=10.5)
+add_box_text(slide, 5.65, 1.86, 3.2, 1.08, "app service (single image)\nSpring Boot 4.2 + built Vue SPA\n/healthz · entrypoint drops to app", fill=COBALT, color=WHITE, size=10.5)
 add_arrow_shape(slide, 8.9, 2.25, 0.28, 0.3)
-add_box_text(slide, 9.23, 1.86, 3.4, 1.08, "MySQL 8.4 container\nFlyway V1–V16 on startup\nprivate network · named volume", fill=NAVY, color=WHITE, size=10.2)
-add_box_text(slide, 5.65, 3.18, 3.2, 0.62, "Volumes: report_images · private_evidence", fill=LIME, color=NAVY, size=9.3, line=NAVY)
-add_box_text(slide, 0.65, 3.18, 4.65, 0.62, "compose.prod.yaml + Caddyfile + .env.production.example", fill=CREAM, color=NAVY, size=9.6, line=NAVY)
+add_box_text(slide, 9.23, 1.86, 3.4, 1.08, "MySQL (Railway)\nFlyway V1–V16 on startup\nprivate · mysql.railway.internal", fill=NAVY, color=WHITE, size=10.2)
+add_box_text(slide, 5.65, 3.18, 3.2, 0.62, "Volume /data: report-images · private-evidence", fill=LIME, color=NAVY, size=9.3, line=NAVY)
+add_box_text(slide, 0.65, 3.18, 4.65, 0.62, "Railway live · final-submission d25e245 · Dockerfile", fill=CREAM, color=NAVY, size=9.6, line=NAVY)
 add_paragraphs(slide, [
-    ("Reproducible image. ", "Dockerfile: node:24 builds the SPA → Maven packages the API with migrations → eclipse-temurin:21-jre runs both; PORT honoured; storage under /data."),
-    ("Production checklist built in. ", "COOKIE_SECURE=true, FRONTEND_ORIGIN = public HTTPS origin, new JWT/DB/bootstrap secrets, admin bootstrap once, no demo data, persistent volumes, /healthz."),
-    ("Verified locally on 21 Dec 2026. ", "Fresh MySQL volume → V1–V16; / and SPA routes 200; bootstrap + login; POST without XSRF → 403, with → 201; report + photo upload; public image; container restart kept report + image."),
-    ("Public cloud status (honest). ", "No cloud account/credential was available in this environment, so a public HTTPS URL has NOT been deployed or claimed yet. The bundle and runbook are ready for a Docker host / PaaS."),
-], 0.65, 4.05, 7.3, 2.75, size=10.5, spacing=7)
+    ("Reproducible image. ", "Dockerfile: node:24 builds the SPA → Maven packages the API with migrations → eclipse-temurin:21-jre serves both; docker-entrypoint.sh fixes /data ownership, then drops to user app; PORT honoured."),
+    ("Production checklist built in. ", "COOKIE_SECURE=true, FRONTEND_ORIGIN = public HTTPS origin, new JWT/DB/bootstrap secrets, admin bootstrap once then cleared, no demo data, persistent volume, /healthz."),
+    ("Live on Railway (22 Dec 2026). ", "https://app-production-5fd7a090.up.railway.app — one app service + private MySQL + /data volume; Flyway V1–V16; 105/105 main + 14/14 after restart; real-browser login/CSRF, wss:// STOMP push, 5 charts + 5 tables, item photo, admin claims."),
+    ("Self-hosted bundle too. ", "compose.prod.yaml + Caddy 2.10 HTTPS + named volumes, verified locally on 21 Dec 2026 (fresh volume, auth/CSRF, photo upload, restart persistence); the Caddy profile was not run on a public VPS."),
+], 0.65, 4.05, 7.3, 2.75, size=10.2, spacing=6.5)
 add_picture(slide, "04-admin-analytics-charts-lower.png", 8.25, 4.02, 4.42, 2.55, shadow=CORAL, frame=NAVY)
 add_notes(slide,
     "[7:10–7:45] For deployment, we packaged the whole app into one Docker image: Node builds the SPA, Maven builds the Spring Boot jar, and a slim Java 21 runtime serves both "
-    "from one origin. A production Compose file adds MySQL and an optional Caddy service for automatic HTTPS and WebSocket proxying, with named volumes for MySQL, report images "
-    "and private evidence. We verified this locally end to end, including cookies, CSRF, uploads and persistence across a container restart. To be transparent: we did not have "
-    "a cloud provider account or credentials in this environment, so there is no public URL yet — the deployment bundle and runbook are ready, and we will not claim the cloud bonus until a public HTTPS deployment is verified.")
+    "from one origin. The entrypoint prepares the root-owned /data volume directories and drops to the non-root app user. The app is live on Railway at "
+    "https://app-production-5fd7a090.up.railway.app: one app service, a separate private MySQL service, a persistent volume at /data, and Railway's HTTPS edge with TLS and HSTS. "
+    "We verified the live URL end to end: 105 checks before restart and 14 after a service restart with no data loss, plus real-browser login and CSRF, live WebSocket notifications, "
+    "analytics charts and data tables, the item photo page, and admin claims. A self-hosted compose.prod.yaml + Caddy bundle is also included and was verified locally.")
 
 # ---------------------------------------------------------------------------
 # 15. Team contributions & challenges
@@ -696,18 +697,18 @@ add_text(slide, "WHERE WE ARE", 0.8, 0.7, 8, 0.3, 12, True, LIME)
 add_text(slide, "Delivered, verified —\nand honest about what is next.", 0.76, 1.1, 9.6, 1.6, 32, True, WHITE, DISPLAY)
 add_paragraphs(slide, [
     ("Delivered. ", "Full-stack lost & found desk: 97 API routes, 33-table schema, rules-v3 photo + text matching, claims/evidence, custody, handovers, notifications, analytics, audit, and a redesigned accessible SPA."),
-    ("Verified. ", "120 backend tests, 23 DB checks, 53 frontend tests, 72/72 E2E scenarios, real browser checks and 21 fresh screenshots — all on the 21 December tree."),
-    ("Prepared. ", "Reproducible tests, corrected SRS/design/API/test docs, rebuilt presentation, single-image Docker deployment with Caddy HTTPS and persistent volumes (verified locally)."),
-    ("Next. ", "Public HTTPS deployment once provider credentials are available; Git remote alignment with explicit authorization; perceptual duplicate-image hashing; broader browser automation in CI; further matching heuristic tuning."),
+    ("Verified. ", "120 backend tests, 23 DB checks, 53 frontend tests, 72/72 E2E scenarios (21 Dec; script updated), real browser checks and 21 fresh screenshots; live on Railway: 105/105 main + 14/14 after-restart cloud checks over public HTTPS."),
+    ("Shipped. ", "Reproducible tests, corrected SRS/design/API/test docs, rebuilt presentation, single-image Docker deployment live at https://app-production-5fd7a090.up.railway.app with private MySQL, /data volume and HTTPS; self-hosted Caddy bundle verified locally."),
+    ("Next. ", "Git remote alignment with explicit authorization; perceptual duplicate-image hashing; broader browser automation in CI; further matching heuristic tuning; custom domain / paid plan for long-term hosting."),
 ], 0.8, 2.95, 7.6, 3.25, size=11.2, color=RGBColor(0xDD, 0xE2, 0xF2), spacing=8, bold_color=LIME)
 add_text(slide, "Questions?", 0.8, 6.35, 6, 0.6, 28, True, LIME, DISPLAY)
 add_text(slide, "Report it  ·  Find it  ·  Claim it  ·  Get it back", 7.0, 6.55, 5.5, 0.35, 12.5, True, WHITE, align=PP_ALIGN.RIGHT)
 add_footer(slide, 16, dark=True)
 add_notes(slide,
     "[8:25–9:00 + Q&A] To conclude: the system is complete end to end and verified on the current tree - 120 backend tests, 23 database checks, 53 frontend tests, 72 end-to-end (21 Dec; script updated) "
-    "scenarios and fresh browser evidence. The documentation set is accurate, the presentation is rebuilt, and a single-image Docker deployment is ready and locally verified. "
-    "The one thing we are not claiming is a public cloud URL, because no provider credentials were available; that is the first next step. Thank you — we are happy to take questions "
-    "on architecture, database keys, security, matching, testing, or team contributions.")
+    "scenarios, fresh browser evidence, and a live public Railway deployment at https://app-production-5fd7a090.up.railway.app with 105/105 main and 14/14 after-restart cloud checks. "
+    "What remains is Git remote alignment with explicit authorization, perceptual duplicate hashing, broader browser automation, heuristic tuning, and a custom domain or paid plan for long-term hosting. "
+    "Thank you — we are happy to take questions on architecture, database keys, security, matching, testing, or team contributions.")
 
 prs.save(OUTPUT)
 

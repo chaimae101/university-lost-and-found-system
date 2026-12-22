@@ -1,0 +1,535 @@
+{
+  "summary": {
+    "phase": "main",
+    "passed": 105,
+    "failed": 0,
+    "total": 105
+  },
+  "checks": [
+    {
+      "check": "A1 root page returns 200 SPA shell",
+      "pass": true,
+      "detail": "status=200 bytes=736"
+    },
+    {
+      "check": "A2 SPA route /login loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A2 SPA route /register loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A2 SPA route /items/1 loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A2 SPA route /reports/new loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A2 SPA route /me loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A2 SPA route /me/claims loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A2 SPA route /admin loads directly",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "A3 /healthz returns 200 UP",
+      "pass": true,
+      "detail": "status=200 body={'status': 'UP'}"
+    },
+    {
+      "check": "A4 HTTPS/HSTS header present",
+      "pass": true,
+      "detail": "hsts=max-age=31536000 ; includeSubDomains"
+    },
+    {
+      "check": "B1 registration succeeds for test user 1",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "B2 registration succeeds for test user 2",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "B3 registration succeeds for staff test account",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "B4 login succeeds",
+      "pass": true,
+      "detail": "status=200 displayName=Found Desk User One"
+    },
+    {
+      "check": "B5 session cookie is HttpOnly, Secure, SameSite=Strict, Path=/api/v1",
+      "pass": true,
+      "detail": "attributes=HttpOnly,Secure,SameSite=Strict,Path=/api/v1"
+    },
+    {
+      "check": "B6 XSRF cookie is Secure, SameSite=Strict, Path=/ and readable by the SPA",
+      "pass": true,
+      "detail": "attributes=Secure,SameSite=Strict,Path=/"
+    },
+    {
+      "check": "B7 authenticated /users/me returns the user profile",
+      "pass": true,
+      "detail": "status=200 userId=2 roles=['USER']"
+    },
+    {
+      "check": "B8 unauthenticated /api/v1/users/me rejected with 401",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B8 unauthenticated /api/v1/reports/mine rejected with 401",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B8 unauthenticated /api/v1/claims rejected with 401",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B8 unauthenticated /api/v1/notifications rejected with 401",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B8 unauthenticated /api/v1/admin/claims rejected with 401",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B8 unauthenticated /api/v1/admin/accounts rejected with 401",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B9 logout returns 204",
+      "pass": true,
+      "detail": "status=204"
+    },
+    {
+      "check": "B10 revoked session is rejected after logout (401)",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "check": "B11 login again after logout works",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "C1 unsafe request without X-XSRF-TOKEN is rejected (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "C2 unsafe request with mismatched X-XSRF-TOKEN is rejected (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "C3 unsafe request with matching cookie/header pair succeeds",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "C4 authenticated mutation without X-XSRF-TOKEN rejected (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "D1 test user 1 creates a lost report",
+      "pass": true,
+      "detail": "status=201 reportId=7"
+    },
+    {
+      "check": "D2 test user 2 creates a matching found report",
+      "pass": true,
+      "detail": "status=201 reportId=8 foundItemStatus=AVAILABLE"
+    },
+    {
+      "check": "D3 lost report accepts unknown location without rejecting the form",
+      "pass": true,
+      "detail": "status=201 reportId=9"
+    },
+    {
+      "check": "D4 unknown location combined with a description is rejected (400 INVALID_LOCATION_CHOICE)",
+      "pass": true,
+      "detail": "status=400 code=INVALID_LOCATION_CHOICE"
+    },
+    {
+      "check": "D5 owner uploads a PNG photo to the lost report",
+      "pass": true,
+      "detail": "status=201 imageId=8 bytes=465"
+    },
+    {
+      "check": "D6 finder uploads a PNG photo to the found report",
+      "pass": true,
+      "detail": "status=201 imageId=9"
+    },
+    {
+      "check": "D7 another user cannot fetch the owner's unpublished image (404)",
+      "pass": true,
+      "detail": "status=404"
+    },
+    {
+      "check": "D8 public image route hides images of unpublished reports (404)",
+      "pass": true,
+      "detail": "status=404"
+    },
+    {
+      "check": "D9 owner retrieves own uploaded image (200 image/png, no-store)",
+      "pass": true,
+      "detail": "status=200 content-type=image/png cache-control=no-store, private"
+    },
+    {
+      "check": "D10 sixth photo is rejected by the five-image limit (409 IMAGE_LIMIT_REACHED)",
+      "pass": true,
+      "detail": "status=409 code=IMAGE_LIMIT_REACHED"
+    },
+    {
+      "check": "D11 administrator login succeeds",
+      "pass": true,
+      "detail": "status=200 roles=['ADMIN', 'USER']"
+    },
+    {
+      "check": "D12 administrator publishes lost report",
+      "pass": true,
+      "detail": "reportId=7 status=204"
+    },
+    {
+      "check": "D12 administrator publishes found report",
+      "pass": true,
+      "detail": "reportId=8 status=204"
+    },
+    {
+      "check": "D12 administrator publishes unknown-location lost report",
+      "pass": true,
+      "detail": "reportId=9 status=204"
+    },
+    {
+      "check": "D13 published lost report is public with 5 image entries",
+      "pass": true,
+      "detail": "status=200 images=5"
+    },
+    {
+      "check": "D14 public image endpoint serves the uploaded image (200 image/png, public cache)",
+      "pass": true,
+      "detail": "status=200 cache-control=max-age=3600, public"
+    },
+    {
+      "check": "D15 published found report is public with its uploaded photo",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "D16 public unknown-location report exposes the explicit flag and null description",
+      "pass": true,
+      "detail": "status=200 eventLocationUnknown=True"
+    },
+    {
+      "check": "D17 public responses never expose private identifiers",
+      "pass": true,
+      "detail": "private fields absent"
+    },
+    {
+      "check": "E1 async matching produces a suggestion for the published pair",
+      "pass": true,
+      "detail": "suggestionId=4 score=79.65"
+    },
+    {
+      "check": "E2 match exposes all seven factors with explanations",
+      "pass": true,
+      "detail": "factors=CATEGORY,CHARACTERISTICS,DATE,DESCRIPTION,IMAGE,LOCATION,NAME score=79.65 sum=79.65"
+    },
+    {
+      "check": "E3 factor contributions add up to the score",
+      "pass": true,
+      "detail": "score=79.65 sum=79.65"
+    },
+    {
+      "check": "E4 photo factor is compared and contributes points",
+      "pass": true,
+      "detail": "imageCode=IMAGE_LOW_SIMILARITY points=9.65"
+    },
+    {
+      "check": "E5 factors carry human-readable explanations",
+      "pass": true,
+      "detail": "CATEGORY=CATEGORY_SAME; CHARACTERISTICS=CHARACTERISTICS_MATCH; DATE=DATE_WITHIN_24_HOURS; DESCRIPTION=DESCRIPTION_SHARED_TERMS; IMAGE=IMAGE_LOW_SIMILARITY; LOCATION=LOCATION_SAME; NAME=NAME_CLOSE"
+    },
+    {
+      "check": "E6 finder sees the same suggestion from the found side",
+      "pass": true,
+      "detail": "suggestionId=4"
+    },
+    {
+      "check": "E7 staff/admin can review the suggestion with both reports and factors",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "E8 admin match list has exactly one current snapshot for the pair",
+      "pass": true,
+      "detail": "status=200 count=1"
+    },
+    {
+      "check": "E9 admin reads matching settings (rules-v3, weights, thresholds)",
+      "pass": true,
+      "detail": "status=200 min=45 strong=75"
+    },
+    {
+      "check": "E10 threshold update is applied (50/80)",
+      "pass": true,
+      "detail": "status=200 min=50 strong=80"
+    },
+    {
+      "check": "E11 thresholds restored to defaults",
+      "pass": true,
+      "detail": "status=200 min=45 strong=75"
+    },
+    {
+      "check": "E12 admin reconcile endpoint succeeds",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "E13 no duplicate current match rows after settings changes and reconcile",
+      "pass": true,
+      "detail": "status=200 count=1"
+    },
+    {
+      "check": "E14 user matches remain stable and unique after reconcile",
+      "pass": true,
+      "detail": "count=1 distinct=4"
+    },
+    {
+      "check": "F1 claim without accepted declaration is rejected (400 CLAIM_DECLARATION_REQUIRED)",
+      "pass": true,
+      "detail": "status=400 code=CLAIM_DECLARATION_REQUIRED"
+    },
+    {
+      "check": "F2 claim with a mismatched typed signature is rejected (400 CLAIM_SIGNATURE_MISMATCH)",
+      "pass": true,
+      "detail": "status=400 code=CLAIM_SIGNATURE_MISMATCH"
+    },
+    {
+      "check": "F3 reporter cannot claim their own found item (409 OWN_REPORT_CANNOT_BE_CLAIMED)",
+      "pass": true,
+      "detail": "status=409 code=OWN_REPORT_CANNOT_BE_CLAIMED"
+    },
+    {
+      "check": "F4 claim submitted with accepted declaration and typed signature",
+      "pass": true,
+      "detail": "status=201 claimId=1 declarationVersion=2026-12-v1"
+    },
+    {
+      "check": "F5 claimant reads claim with stored declaration snapshot",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F6 regular user is forbidden from /api/v1/admin/claims (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F6 regular user is forbidden from /api/v1/admin/accounts (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F6 regular user is forbidden from /api/v1/admin/analytics/overview (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F6 regular user is forbidden from /api/v1/admin/reports (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F7 admin grants STAFF role to the test staff account",
+      "pass": true,
+      "detail": "status=200 roles=['STAFF', 'USER']"
+    },
+    {
+      "check": "F8 staff login after role grant succeeds",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F9 staff can access operational claim review queue",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F10 staff claim review context includes report, photo, declaration, custody and checks",
+      "pass": true,
+      "detail": "status=200 checks=2 approvalAllowed=True"
+    },
+    {
+      "check": "F11 staff is forbidden from admin-only /api/v1/admin/accounts (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F11 staff is forbidden from admin-only /api/v1/admin/analytics/overview (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F11 staff is forbidden from admin-only /api/v1/admin/audit-logs (403)",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "check": "F12 admin claim decision checks allow approval",
+      "pass": true,
+      "detail": "status=200 approvalAllowed=True"
+    },
+    {
+      "check": "F13 admin moves claim to UNDER_REVIEW",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F14 admin approves claim with reason",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F15 approval reserves the found item (RESERVED_FOR_COLLECTION)",
+      "pass": true,
+      "detail": "foundItemStatus=RESERVED_FOR_COLLECTION"
+    },
+    {
+      "check": "F16 custody transfer while claim is approved succeeds without changing availability",
+      "pass": true,
+      "detail": "status=200 previous=FINDER_HELD new=DESIGNATED_OFFICE status=RESERVED_FOR_COLLECTION"
+    },
+    {
+      "check": "F17 manual availability change on a reserved item is blocked (409)",
+      "pass": true,
+      "detail": "status=409 code=ITEM_STATE_CONTROLLED_BY_CLAIMS_OR_HANDOVER"
+    },
+    {
+      "check": "F18 admin schedules a collection appointment for the approved claim",
+      "pass": true,
+      "detail": "status=201 handoverId=1"
+    },
+    {
+      "check": "F19 admin completes the handover",
+      "pass": true,
+      "detail": "status=200 after retrying with server-anchored completedAt (client clock was ahead of the server)"
+    },
+    {
+      "check": "F23 unread notification count is available",
+      "pass": true,
+      "detail": "unreadCount=10"
+    },
+    {
+      "check": "F25 analytics endpoint reports-by-category returns data",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F25 analytics endpoint reports-by-location returns data",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F25 analytics endpoint reports-by-status returns data",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F25 analytics endpoint claims-by-status returns data",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F25 analytics endpoint handovers-by-outcome returns data",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F25 analytics endpoint activity?days=7 returns data",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F26 audit log is recorded and readable by admin",
+      "pass": true,
+      "detail": "status=200 entries=20"
+    },
+    {
+      "check": "F27 admin account search finds the test accounts",
+      "pass": true,
+      "detail": "status=200 count=4"
+    },
+    {
+      "check": "F28 admin reads a single account",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F29 admin records manual affiliation verification",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F30 admin reference data (categories) is readable",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F31 admin safekeeping guidance settings are readable",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "check": "F32 second found item prepared for live WebSocket notification test",
+      "pass": true,
+      "detail": "reportId=10 publishStatus=204"
+    },
+    {
+      "check": "F20 completed handover marks the item RETURNED",
+      "pass": true,
+      "detail": "foundItemStatus=RETURNED"
+    },
+    {
+      "check": "F21 COLLECTED custody event links the claimant and records previous custody",
+      "pass": true,
+      "detail": "eventType=COLLECTED previous=DESIGNATED_OFFICE recordedBy=Found Desk Administrator"
+    },
+    {
+      "check": "F22 claimant inbox contains claim and handover notifications",
+      "pass": true,
+      "detail": "events=CLAIM_STATUS_CHANGED,CLAIM_SUBMITTED,HANDOVER_COMPLETED,HANDOVER_SCHEDULED,MATCH_SUGGESTED,REPORT_MODERATED"
+    },
+    {
+      "check": "F24 admin analytics overview returns operational totals",
+      "pass": true,
+      "detail": "users=4 published=7 returned=1 completedHandovers=1"
+    }
+  ]
+}

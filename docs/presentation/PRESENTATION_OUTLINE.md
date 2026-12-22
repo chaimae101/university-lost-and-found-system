@@ -468,22 +468,35 @@ limitations (no browser automation suite, E2E is an API script).
   `BOOTSTRAP_ADMIN_SECRET`, `FRONTEND_ORIGIN`, `APP_DOMAIN`, `COOKIE_SECURE=true`); never commit
   real values; never load the demo seed.
 - **Health check:** unauthenticated `GET /healthz`; app port bound to loopback unless Caddy fronts it.
-- **Status (honest):** locally verified on 21 Dec 2026; **public cloud deployment not yet performed**
-  — no provider account/credentials in the environment; no public URL is claimed.
+- **Live on Railway (22 Dec 2026):** **https://app-production-5fd7a090.up.railway.app** — branch
+  `final-submission`, commit `d25e245`, root `Dockerfile`; one `app` service (Spring Boot + Vue SPA),
+  a separate private Railway MySQL service, a persistent volume at `/data`, and Railway's HTTPS edge
+  (TLS 1.3, HSTS, `wss://`). `docker-entrypoint.sh` prepares the root-owned `/data` directories and
+  drops to user `app`. Bootstrap secret cleared after the first admin (`503 ADMIN_BOOTSTRAP_DISABLED`).
+  Verified against the public URL: **105/105 main + 14/14 after-restart** checks, plus real-browser
+  login/CSRF, live WebSocket notification, item photo, `/admin/analytics` (5 charts + 5 data tables)
+  and `/admin/claims`; see `docs/testing/evidence/railway-cloud-verification.md`.
+- **Limits (honest):** Railway Trial workspace, Railway-provided `*.up.railway.app` domain, no custom
+  domain/paid plan/SLA, single app instance + one MySQL + one `/data` volume, Flyway advisory for
+  MySQL 9.7, Swagger/OpenAPI enabled by default; the self-hosted Compose + Caddy profile was verified
+  locally only (not on a public VPS).
 
 **Suggested visual:** `01-home-guest.png` (the app as served by the single image) or a deployment
-diagram (Caddy → app → MySQL + volumes).
+diagram (Railway edge → app service → MySQL + `/data` volume).
 
 **Speaker notes (0:30):** "Deployment is one Docker image that contains both the built Vue app and
-the Spring Boot API, so browser, cookies, CSRF, and WebSocket all share one origin. A production
-Compose file adds MySQL, persistent volumes for the database and both file stores, and an optional
-Caddy profile for automatic HTTPS. We verified the whole bundle locally, including a restart with
-data still served. We have not deployed to a public cloud yet — we had no provider credentials —
-so we are not claiming a public URL today."
+the Spring Boot API, so browser, cookies, CSRF, and WebSocket all share one origin. The entrypoint
+prepares the root-owned `/data` volume directories and drops to the non-root app user. The app is
+live on Railway at https://app-production-5fd7a090.up.railway.app: one app service, a separate
+private MySQL service, a persistent volume at `/data`, and Railway's HTTPS edge. We verified the live
+URL end to end — 105 checks before restart and 14 after a service restart with no data loss — plus
+real-browser login and CSRF, live WebSocket notifications, analytics charts and data tables, and
+admin claims. The self-hosted Compose + Caddy bundle is also included and was verified locally."
 
-**Demo / Q&A hint:** Likely question: "Why not deployed publicly?" Honest answer: provider
-account/credentials pending; the bundle is ready (`compose.prod.yaml` + Caddy + env template) and
-locally verified.
+**Demo / Q&A hint:** Likely question: "What are the cloud limits?" Honest answer: Railway Trial
+workspace with a Railway-provided domain; single instance, one MySQL service, one `/data` volume;
+Swagger/OpenAPI still enabled; the self-hosted Caddy profile was not run on a public VPS. Live URL:
+https://app-production-5fd7a090.up.railway.app.
 
 ---
 
@@ -536,29 +549,38 @@ authorization.
 ## Slide 16 — Conclusion & Roadmap
 
 **Key points**
-- **Delivered:** full-stack Found Desk — 32-table MySQL schema (V1–V16), Spring Boot 4.2 API
-  (80 REST routes + STOMP), Vue 3 SPA (22 views / 24 routes), explainable seven-factor matching
+- **Delivered:** full-stack Found Desk — 33-table MySQL schema (V1–V16), Spring Boot 4.2 API
+  (97 REST routes + STOMP), Vue 3 SPA (22 views / 24 routes), explainable seven-factor matching
   with async reliability, private claims/custody/handover, notifications, analytics, audit,
-  single-image HTTPS deployment bundle, 120 backend + 23 DB + 53 frontend tests, previous 72/72 live E2E (script updated),
+  single-image HTTPS deployment, 120 backend + 23 DB + 53 frontend tests, previous 72/72 live E2E (script updated),
   21 screenshots.
-- **Limitations (honest):** public cloud deployment pending; duplicate detection is byte-identical
-  SHA-256 only; matching is a heuristic (edge false positives/negatives); frontend tests are
-  unit/component (no browser automation in npm); no email delivery; local file stores; simple STOMP
-  broker for a single API instance; Git remote not yet aligned/pushed.
-- **Next steps:** public hosted demo (once provider credentials exist), perceptual duplicate
-  hashing for re-encoded photos, heuristic tuning from real usage, automated browser test suite,
-  object storage and broker relay for scale, archive/expiry automation, and a browser-driver suite in CI.
+- **Live cloud deployment:** Railway public HTTPS at **https://app-production-5fd7a090.up.railway.app**
+  (branch `final-submission`, commit `d25e245`); **105/105 main + 14/14 after-restart** checks plus
+  real-browser login/CSRF, live `wss://` WebSocket notification, item photo, analytics and admin
+  claims checks (`docs/testing/evidence/railway-cloud-verification.md`).
+- **Limitations (honest):** Railway Trial workspace + Railway-provided domain (no custom domain,
+  paid plan, SLA or multi-replica/HA); duplicate detection is byte-identical SHA-256 only; matching
+  is a heuristic (edge false positives/negatives); frontend tests are unit/component (no browser
+  automation in npm); no email delivery; local file stores (`/data` volume); simple STOMP broker for
+  a single API instance; Git remote `origin/main` not yet aligned/pushed without explicit authorization.
+- **Next steps:** Git remote alignment with explicit authorization, custom domain / paid plan for
+  long-term hosting, perceptual duplicate hashing for re-encoded photos, heuristic tuning from real
+  usage, automated browser test suite, object storage and broker relay for scale, archive/expiry
+  automation, and a browser-driver suite in CI.
 - **Thank you — Questions?** Tagline: "Report it. Find it. Get it back."
 
-**Suggested visual:** `15-user-desk-welcome.png` or a closing card with the tagline and QR/URL
-placeholder (no public URL claimed).
+**Suggested visual:** `15-user-desk-welcome.png` or a closing card with the tagline and the verified
+public URL **https://app-production-5fd7a090.up.railway.app**.
 
 **Speaker notes (0:30):** "To conclude: The Found Desk delivers the full journey — report, explain,
 claim, hand over — on a normalized MySQL schema, a secured Spring Boot API, and a redesigned Vue
-frontend, verified by one hundred thirteen backend tests, forty-five frontend tests, nineteen
-database checks, and seventy-two live end-to-end checks. We are honest about what remains: a public
-hosted demo, perceptual duplicate detection, more tuning of the heuristic, and a browser test suite.
-Thank you — we are happy to take questions."
+frontend, verified by one hundred twenty backend tests, fifty-three frontend tests, twenty-three
+database checks, and seventy-two live end-to-end checks (script updated after the 21 December run).
+It is live on Railway at https://app-production-5fd7a090.up.railway.app, where 105 main checks and
+14 after-restart checks passed, plus real-browser login, CSRF, WebSocket, analytics and admin-claims
+checks. We are honest about what remains: Git remote alignment with explicit authorization, a custom
+domain or paid plan for long-term hosting, perceptual duplicate detection, more heuristic tuning,
+and a browser test suite. Thank you — we are happy to take questions."
 
 **Demo / Q&A hint:** Offer a 2–3 minute live demo during Q&A: open home as guest → sign in as
 `demo.admin@demo.lostfound.test` → Analytics → Matches review drawer → Notifications mark-all-read
@@ -581,13 +603,15 @@ Thank you — we are happy to take questions."
 | **Async recompute & reconciliation** | Post-commit work on a bounded worker in a fresh `READ_COMMITTED` transaction; max 3 attempts with 1.5 s delay; failures kept in a repair set retried every 5 minutes; queued work deduped; reading matches checks a settings signature and reconciles thresholds/weights before returning results. | `MatchingRecomputeSchedulerTest`, `MatchingIntegrationTest` threshold/weight tests, E2E polling |
 | **Uploads & limits** | Report photos PNG/JPEG/WebP by content, 5 files × 5 MiB; claim evidence PNG/JPEG/PDF 5 × 5 MiB; private evidence store with owner/admin-only `no-store` downloads; images over 36M pixels or 12,000 px/side rejected before decode; corrupt files skipped; LRU cache of 512 without caching failures. | `ReportIntegrationTest`, `ClaimAndSafekeepingIntegrationTest`, `ImageFeatureExtractorTest`, `ImageFeatureServiceTest` |
 | **Concurrency** | Report row lock for photo uploads, claim/handover row locks and generated unique keys for one active claim, one non-cancelled handover, one completed handover, one current match snapshot; concurrent publish tested for one suggestion and one notification per owner. | `ReportIntegrationTest.concurrentPhotoUploadsCannotExceedTheFivePhotoLimit`, `HandoverIntegrationTest`, `MatchingIntegrationTest` |
-| **Tests & evidence** | 120 backend (77 integration + 43 unit), 23 DB checks, 53 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
+| **Tests & evidence** | 120 backend (77 integration + 43 unit), 23 DB checks, 53 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec; script updated), Chromium browser checks, 21 screenshots, production bundle local smoke, Railway cloud verification 105/105 main + 14/14 after restart (22 Dec). | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/`; `docs/testing/evidence/railway-cloud-verification.md` |
 | **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 18 finalization commits by Chaima under local `chaimae101` (74 commits on `main` at hand-off; final tree pushed to `origin/final-submission`). `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
-| **Deployment status** | Single Docker image (SPA + API), `compose.prod.yaml` + Caddy HTTPS, named volumes, `/healthz`, env secrets; locally verified incl. restart persistence. Public cloud deployment not performed (no provider credentials); no public URL claimed. | Slide 14; §10 of `TEST_REPORT.md`; `Dockerfile`, `compose.prod.yaml` |
+| **Deployment status** | **Live on Railway: https://app-production-5fd7a090.up.railway.app** (branch `final-submission`, commit `d25e245`, root `Dockerfile`; one app service, private Railway MySQL, `/data` volume, Railway HTTPS edge). Verified 105/105 main + 14/14 after restart, plus real-browser login/CSRF, live `wss://` WebSocket notification, analytics and admin-claims checks. Self-hosted `compose.prod.yaml` + Caddy bundle locally verified only. Limits: Trial workspace, Railway-provided domain, single instance, Swagger/OpenAPI enabled by default. | Slide 14; `docs/testing/evidence/railway-cloud-verification.md`; §10–§10.1 of `TEST_REPORT.md`; `docs/DEPLOYMENT.md` §2 |
 
 ## Presenter honesty checklist
 
-- Do **not** claim a public URL or public cloud deployment.
+- Claim only the verified public deployment and URL: **https://app-production-5fd7a090.up.railway.app**
+  (Railway Trial workspace, Railway-provided domain, single instance; no custom domain or paid plan).
+  Do not claim the self-hosted Caddy profile was run on a public VPS.
 - Do **not** say the remote is up to date: `origin/main` is old history; push/force-push requires
   explicit authorization.
 - Say "heuristic" for matching, "byte-identical" for duplicate detection, and "API-level script +

@@ -35,8 +35,10 @@ pages.
 The current release implements the complete course workflow, including content-based photo
 matching, asynchronous match recomputation and reconciliation, live notification delivery with a
 REST fallback, an accessible editorial SPA, and a single-origin production container image. It
-does **not** integrate university single sign-on, police processes, payment, cloud object storage,
-or a public cloud deployment, and no public URL is claimed.
+does **not** integrate university single sign-on, police processes, payment, or cloud object
+storage. The application is deployed publicly on Railway at
+**https://app-production-5fd7a090.up.railway.app** (22 December 2026; evidence in
+[`docs/testing/evidence/railway-cloud-verification.md`](../testing/evidence/railway-cloud-verification.md)).
 
 ### 1.3 Definitions and acronyms
 
@@ -150,7 +152,9 @@ report owner.
 - Matching algorithm `rules-v3` uses seven weight-based factors; thresholds default to 45 (minimum)
   and 75 (strong), and strong must exceed minimum.
 - No claim, match, or moderation action may bypass the documented state machines.
-- No public cloud deployment has been performed; no public URL is claimed.
+- The public deployment uses the single-origin production image, a private Railway MySQL service,
+  and a persistent volume at `/data`, at https://app-production-5fd7a090.up.railway.app; it is
+  verified against the public HTTPS URL (22 December 2026).
 
 ### 2.5 Assumptions
 
@@ -247,7 +251,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | FR-44 | S | Administrators can read and update safekeeping guidance shown to finders of potentially valuable items. |
 | FR-45 | S | The repository provides a root `Dockerfile` that builds one image serving the SPA and API on one origin, `compose.prod.yaml` with MySQL 8.4, the app, and optional Caddy 2.10 HTTPS (`deploy/Caddyfile`), `.env.production.example`, and persistent volumes for MySQL, report images, and private evidence. |
 | FR-46 | B | Archive/expiry automation and a retention workflow are planned but not implemented. |
-| FR-47 | B | Public cloud deployment of the image, MySQL, and private object storage is planned but not performed (no provider credentials). |
+| FR-47 | B | Public cloud deployment of the image, MySQL, and persistent file storage is performed and verified on Railway (https://app-production-5fd7a090.up.railway.app, 22 December 2026); private object storage is not integrated, so report images and claim evidence use the persistent `/data` volume. |
 | FR-48 | M | Administrators can update physical custody during an active claim (until the item is returned) without editing the original report or invalidating the claim, reservation, or handover; report-owner editing restrictions remain in place for active claims and reservations. |
 | FR-49 | M | Staff/administrator review endpoints (`GET /api/v1/admin/reports/{id}/review-context` and `GET /api/v1/admin/claims/{id}/context`) return the complete report, photo metadata, reporter/claimant profile, declaration, evidence metadata, status history, claims, matches, custody/availability history, publish/decision checks and blockers; regular users receive 403. |
 | FR-50 | S | The interface and sample data use natural, professional wording: artificial phrases such as "not a real person" and repetitive demonstration instructions are removed while legitimate warnings, validation messages and realistic sample item descriptions are kept. |
@@ -585,12 +589,14 @@ declaration payload on 22 December 2026 (script and report in `docs/testing/e2e/
    21 fresh Chromium viewport screenshots are in `docs/testing/screenshots/final-2026-12-21/`
    (the older 9 screenshots are pre-V12).
 5. The single-origin production deployment is locally verified on 21 December 2026 (fresh
-   migrations, SPA routes, health, auth, CSRF, uploads, restart persistence); public cloud
-   deployment is not performed and no public URL is claimed.
+   migrations, SPA routes, health, auth, CSRF, uploads, restart persistence) and publicly deployed
+   on Railway on 22 December 2026 at https://app-production-5fd7a090.up.railway.app (TLS/HSTS,
+   auth/CSRF, reports/photos, matching, claims/roles/custody/handover, WebSocket notifications,
+   analytics, restart persistence; evidence in `docs/testing/evidence/railway-cloud-verification.md`).
 6. No secret, `.env`, evidence file, `target/`, `node_modules/`, or `dist/` is committed.
-7. Known residual gaps are recorded honestly: public cloud deployment (no provider credentials),
-   archive/expiry automation, private object storage integration, and browser-driven automated
-   end-to-end tests.
+7. Known residual gaps are recorded honestly: archive/expiry automation, private object storage
+   integration, browser-driven automated end-to-end tests, and cloud-plan limits (Railway Trial
+   workspace, Railway-provided `*.up.railway.app` domain, single app instance).
 
 ## 9. Glossary and assumptions
 

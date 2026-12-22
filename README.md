@@ -11,11 +11,13 @@ private claims with a signed claimant declaration and evidence, complete adminis
 WebSocket delivery, analytics, audit history, university-affiliation verification, staff accounts,
 reference-data administration, matching and guidance settings, and an opt-in sample-data
 set. The production bundle (single image, `compose.prod.yaml`, Caddy HTTPS profile) is prepared and
-**locally verified**, including persistence across container restarts. A **public cloud HTTPS
-deployment is pending provider credentials — no public URL is claimed**. All regression suites
-pass: backend 120/120, database checks 23/23, frontend 53/53 plus type-check and production build;
-the API-level E2E script was updated for claimant declarations (the previous 72/72 run predates these
-changes).
+**locally verified**, and the application is **deployed publicly on Railway**:
+**https://app-production-5fd7a090.up.railway.app** (22 December 2026; verified end-to-end against the
+live URL, including persistence across an app-service restart — see
+[`docs/testing/evidence/railway-cloud-verification.md`](docs/testing/evidence/railway-cloud-verification.md)).
+All regression suites pass: backend 120/120, database checks 23/23, frontend 53/53 plus type-check
+and production build; the API-level E2E script was updated for claimant declarations (the previous
+72/72 run predates these changes).
 
 ## Features
 
@@ -117,7 +119,7 @@ database/
   test_migrations.py      23 database design/contract checks
 docs/
   api/API_REFERENCE.md    REST contracts: all 97 /api/v1 routes, 7 factors, errors, CSRF
-  DEPLOYMENT.md           Production deployment guide (local verification + HTTPS/Caddy + PaaS)
+  DEPLOYMENT.md           Production deployment guide (Railway reference + local verification + HTTPS/Caddy + PaaS)
   THIRD_PARTY_NOTICES.md  Third-party software, fonts, photos, AI-assistance disclosure
   DEMO_DATA.md            Sample accounts, loading, reset, and safety notes
   PHOTO_CREDITS.md        Unsplash/Pexels photography and font credits
@@ -126,6 +128,8 @@ docs/
   system-design/          DFD/database proposal and design report
   design/                 Frontend redesign report
   testing/                Test report, reliability QA notes, testing/e2e/ (script + 72/72 report),
+                          testing/railway/ (cloud verification script + JSON results),
+                          testing/evidence/railway-cloud-verification.md (cloud evidence report),
                           screenshots/ (before/after) and screenshots/final-2026-12-21/ (21 PNGs)
   presentation/           Deck, builder script, outline/demo script
 Dockerfile                Single production image: SPA + API + bundled migrations
@@ -289,7 +293,8 @@ not on a private trusted network.
 | Frontend build | `cd frontend; npm run build` | Pass |
 | API-level E2E | `docs/testing/e2e/live_e2e.py` (through Vite proxy against isolated freshly migrated + sample-seeded DB) | **72/72 pass** on the previous run (21 Dec); script updated for the claimant declaration fields, not re-run against the live development database |
 | Browser screenshots | — | 21 fresh Chromium screenshots in `docs/testing/screenshots/final-2026-12-21/` |
-| Production bundle | see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Image build and local single-origin smoke checks passed (public deployment pending) |
+| Production bundle | see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Image build and local single-origin smoke checks passed; deployed on Railway with restart persistence verified |
+| Railway cloud verification (public HTTPS) | `docs/testing/railway/railway_cloud_verify.py` against https://app-production-5fd7a090.up.railway.app | **105/105 main + 14/14 after restart** (22 Dec 2026); real-browser login/CSRF, live `wss://` WebSocket notifications, public item photo, `/admin/analytics` and `/admin/claims` checks passed |
 
 Backend integration classes (15): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
 `AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9,
@@ -301,7 +306,7 @@ Unit classes (5): `UserAccountServiceTest` 6, `ImageFeatureExtractorTest` 11,
 `ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 17.
 
 The full details — environment, per-class counts, functional cases, bug log and evidence index —
-are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.4, 22 December 2026).
+are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.5, 22 December 2026).
 
 ## Environment variables
 
@@ -631,16 +636,58 @@ screens; route guards mirror the backend role split, and backend authorization r
 
 ## Deployment
 
-The production setup is a single Docker image containing the built SPA and the Spring Boot API,
-served from one HTTPS origin (browser, `/api`, cookies, CSRF token, and `/api/v1/ws` WebSocket all
-share the origin):
+**Live public deployment:** **https://app-production-5fd7a090.up.railway.app** — Railway (Trial
+workspace), branch `final-submission`, commit `d25e245`, root `Dockerfile`. One `app` service serves
+the Vue SPA and Spring Boot API on the same origin; a separate private Railway MySQL service holds
+the database, and a Railway volume is mounted at `/data` for report images and private claim
+evidence. Verified on 22 December 2026 against the live URL: TLS/HSTS, SPA routes, `/healthz`,
+authentication and cookie attributes, CSRF, reports and photos (including the 5-image limit and
+private/public access rules), matching and settings, claims/declarations, roles, custody, handover,
+notifications (real-browser `wss://` STOMP push), analytics charts/data tables, account
+administration, and persistence across an app-service restart — **105/105 main checks + 14/14
+after-restart checks**. Evidence: [`docs/testing/evidence/railway-cloud-verification.md`](docs/testing/evidence/railway-cloud-verification.md);
+scripts and raw results: [`docs/testing/railway/`](docs/testing/railway/). The database holds only
+purpose-created test accounts and synthetic test records; no demo seed was loaded.
+
+**Railway procedure (summary of what was performed):**
+
+1. Connect the private GitHub repo through the Railway GitHub App.
+2. Create a Railway project with a **MySQL** service (private network only; volume at
+   `/var/lib/mysql`).
+3. Add an **app** service from `chaimae101/university-lost-and-found-system`, set the deploy trigger
+   branch to **`final-submission`**, and use the root `Dockerfile` (`dockerfilePath: Dockerfile`).
+4. Attach a volume to the app service mounted at **`/data`** (the image's `docker-entrypoint.sh`
+   creates the upload directories and fixes ownership before dropping to user `app`).
+5. Set app variables: `DB_URL=jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=PREFERRED`,
+   `DB_USERNAME=${{MySQL.MYSQLUSER}}`, `DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}`, fresh `JWT_SECRET`,
+   `JWT_ISSUER` and `FRONTEND_ORIGIN` equal to the generated public HTTPS origin,
+   `JWT_ACCESS_TTL=PT15M`, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=Strict`, `JAVA_OPTS=-Xms128m -Xmx512m`,
+   and a fresh one-time `BOOTSTRAP_ADMIN_SECRET`. (Reference the actual MySQL service name if it is
+   not `MySQL`.)
+6. Generate the Railway public domain targeting port `8080`, set `JWT_ISSUER`/`FRONTEND_ORIGIN` to
+   it, and redeploy. Use healthcheck `/healthz` (timeout 120 s) and restart policy `ON_FAILURE` × 10.
+7. Bootstrap the first administrator once (`POST /api/v1/admin/bootstrap` with the CSRF pair and
+   `X-Admin-Bootstrap-Secret`), then blank `BOOTSTRAP_ADMIN_SECRET` and redeploy/restart; confirm
+   the endpoint returns `503 ADMIN_BOOTSTRAP_DISABLED`.
+8. Run `docs/testing/railway/railway_cloud_verify.py` in `main` and `after-restart` phases (the
+   script reads credentials from a local JSON file; it never prints secrets).
+
+The complete step-by-step Railway procedure, variable table, bootstrap commands, verification
+checklist and Railway-specific notes (volume permissions, branch trigger, Flyway/MySQL advisory,
+logs) are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) section 2.
+
+The provider-neutral production setup is a single Docker image containing the built SPA and the
+Spring Boot API, served from one HTTPS origin (browser, `/api`, cookies, CSRF token, and `/api/v1/ws`
+WebSocket all share the origin):
 
 - `Dockerfile`: `node:24-alpine` builds the SPA → `maven:3.9.12-eclipse-temurin-21` packages the
-  backend jar with migrations → `eclipse-temurin:21-jre` runtime as non-root user `app`, SPA at
-  `/app/static` (`SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:/app/static/`), storage at
-  `/data/report-images` and `/data/private-evidence`, `SERVER_FORWARD_HEADERS_STRATEGY=native`,
-  `JAVA_OPTS`, entrypoint
-  `exec java $JAVA_OPTS -Dserver.port=${PORT:-8080} -jar /app/app.jar`.
+  backend jar with migrations → `eclipse-temurin:21-jre` runtime. `docker-entrypoint.sh` starts as
+  root only long enough to prepare `/data/report-images` and `/data/private-evidence` (needed for
+  root-owned platform volumes such as Railway's), then drops privileges to the non-root user `app`
+  and starts `java $JAVA_OPTS -Dserver.port=${PORT:-8080} -jar /app/app.jar`. The SPA is served from
+  `/app/static` (`SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:/app/static/`), storage uses
+  `/data/report-images` and `/data/private-evidence`, and `SERVER_FORWARD_HEADERS_STRATEGY=native`
+  is set.
 - `compose.prod.yaml` (project `found-desk-prod`): `mysql` 8.4 on a private network with volume
   `mysql_data`; `app` with volumes `report_images` and `private_evidence` and loopback port
   `127.0.0.1:${APP_PORT:-8080}:8080`; optional `caddy` service under profile `https`
@@ -651,11 +698,14 @@ share the origin):
 - **HTTPS with bundled Caddy** (DNS pointing at the host, ports 80/443 open):
   `docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d --build`
 
-**Status:** prepared and locally verified on 21 December 2026 (image build, fresh volume →
-Flyway V1–V16, SPA routes and `/healthz` 200, auth/CSRF checks, report + photo upload/public
-download, moderation publish, restart persistence). **Public HTTPS deployment is pending provider
-credentials; no public URL is claimed.** Full guide, secrets table, admin bootstrap example,
-checklist, backups, hardening, and PaaS notes: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+**Status:** deployed on Railway on 22 December 2026 (public URL above; cloud checks 105/105 +
+14/14 with restart persistence, see the evidence report). The provider-neutral bundle was also
+verified locally on 21 December 2026 (image build, fresh volume → Flyway V1–V16, SPA routes and
+`/healthz` 200, auth/CSRF checks, report + photo upload/public download, moderation publish,
+restart persistence). The Compose + Caddy HTTPS profile itself has not been run on a public VPS;
+the public deployment uses Railway's managed TLS and domain. Full guide, secrets table, admin
+bootstrap example, checklist, backups, hardening, and PaaS notes:
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Third-party attribution and AI assistance
 
@@ -665,10 +715,11 @@ credits (Unsplash/Pexels licences; Bricolage Grotesque, DM Sans, Instrument Seri
 in [`docs/PHOTO_CREDITS.md`](docs/PHOTO_CREDITS.md).
 
 **AI disclosure:** AI coding assistance (OpenCode) was used during final debugging, testing,
-documentation, and deployment preparation on 21 December 2026. Every AI-assisted change was
-reviewed and verified with executed tests (backend 120/120, database 23/23, frontend 53/53 +
-type-check + build, E2E 72/72, and local production-bundle smoke checks). AI tools are not runtime
-dependencies of the application.
+documentation, and deployment preparation on 21 December 2026, and for the Railway deployment and
+public verification on 22 December 2026. Every AI-assisted change was reviewed and verified with
+executed tests (backend 120/120, database 23/23, frontend 53/53 + type-check + build, E2E 72/72
+(previous run), local production-bundle smoke checks, and 105/105 + 14/14 cloud checks against the
+public URL). AI tools are not runtime dependencies of the application.
 
 ## Security notes and limitations
 
@@ -687,8 +738,12 @@ dependencies of the application.
   database and both storage volumes. There is no built-in multi-replica/HA mode.
 - The matching result is always a suggestion, never proof of ownership; claims, reservations, and
   returns stay separate workflow steps.
-- A public cloud HTTPS deployment has not yet been performed; see
-  [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+- The public deployment runs on Railway's Trial workspace at
+  https://app-production-5fd7a090.up.railway.app under the Railway-provided `*.up.railway.app`
+  domain; no custom domain, paid plan, SLA or multi-replica/HA configuration is set up. Railway's
+  MySQL reported 9.7 (Flyway logs an advisory that its latest verified version is 9.4); `/v3/api-docs`
+  and Swagger UI stay enabled by default. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and the
+  [cloud verification evidence](docs/testing/evidence/railway-cloud-verification.md).
 
 ## Current verification status (22 December 2026)
 
@@ -704,8 +759,14 @@ dependencies of the application.
   and typed-signature fields and checks the stored declaration. It was not re-run against the live
   development database to preserve existing user-created rows. 21 Chromium screenshots from
   21 December remain in `docs/testing/screenshots/final-2026-12-21/`.
-- Local production bundle verified; public HTTPS deployment pending provider credentials.
-- No public deployment or public URL is claimed.
+- Railway cloud deployment verified against the public HTTPS URL
+  **https://app-production-5fd7a090.up.railway.app**: **105/105 main checks** + **14/14
+  after-restart checks** (22 December 2026), plus real-browser login/CSRF, live `wss://` WebSocket
+  notifications, public item photo, `/admin/analytics` and `/admin/claims` checks; see
+  [`docs/testing/evidence/railway-cloud-verification.md`](docs/testing/evidence/railway-cloud-verification.md).
+- Not verified in the cloud: the local API-level E2E script (72 checks, Vite proxy + disposable DB)
+  was not re-run against Railway — the equivalent dedicated public verification script was used
+  instead; no custom domain or paid plan is configured (Trial workspace, Railway-provided domain).
 
 ## Course deliverables
 
@@ -715,10 +776,14 @@ dependencies of the application.
   machines, matching/security/notification design, wireframes.
 - [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts for all 97 routes and the
   STOMP endpoint.
-- [Deployment guide](docs/DEPLOYMENT.md) — production architecture, secrets, HTTPS/Caddy, admin
-  bootstrap, verification checklist, backups, PaaS notes, current status.
+- [Deployment guide](docs/DEPLOYMENT.md) — live Railway deployment procedure and URL, production
+  architecture, secrets, HTTPS/Caddy, admin bootstrap, verification checklist, backups, PaaS notes.
+- [Railway cloud verification report](docs/testing/evidence/railway-cloud-verification.md) — public
+  URL, deployed commit, service architecture, health/auth/CSRF/uploads/restart/matching/claims/
+  analytics/WebSocket results, sanitized logs, unverified items; scripts and JSON results in
+  `docs/testing/railway/`.
 - [Test report](docs/testing/TEST_REPORT.md) - strategy, environments, per-class results, functional
-  cases and bug log (v1.4, 22 December 2026).
+  cases and bug log (v1.5, 22 December 2026).
 - [Reliability QA notes](docs/testing/RELIABILITY_QA.md), [E2E report](docs/testing/e2e/live_e2e_report.json),
   and [final screenshots](docs/testing/screenshots/final-2026-12-21/).
 - [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette,

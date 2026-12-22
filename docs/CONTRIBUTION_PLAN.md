@@ -196,10 +196,10 @@ commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 - **Backend:** **120 tests** passed on isolated `lost_found_test` - 77 integration across 15
   `@SpringBootTest` classes + 43 unit across 5 classes; 0 failures, 0 errors, 0 skipped; BUILD
   SUCCESS (MySQL 8.4, Maven/Java 21 in Docker).
-- **Database:** `python -m unittest database.test_migrations` → **19 tests OK**; live structural
+- **Database:** `python -m unittest database.test_migrations` → **23 tests OK**; live structural
   verification (33 tables, 33 PKs, 59 FKs, 118 indexes, 21 unique, 33 CHECK, 0 orphan rows, Flyway
   V1–V16).
-- **Frontend:** Vitest 5.1.2 — **9 files, 45 tests pass**; `npm run typecheck` passes; `npm run build`
+- **Frontend:** Vitest 5.1.2 — **12 files, 53 tests pass**; `npm run typecheck` passes; `npm run build`
   passes (Vite 8).
 - **Live E2E:** **72 passed, 0 failed** on a freshly created isolated `lost_found_e2e` database
   (Flyway V1–V16 + `demo_seed.sql`) through the Vite proxy at `http://127.0.0.1:5173` (21 Dec 2026,
@@ -209,8 +209,13 @@ commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 - **Production bundle:** local simulation on 21 Dec 2026 passed (Docker build, fresh volume, V1–V16,
   SPA routes + `/healthz` 200, API 401, bootstrap 201, login 200, CSRF 403 without header, report
   201, photo 201, image 200, publish 204, restart persistence).
-- **Deployment:** public cloud deployment **not performed** (no provider account/credentials in the
-  environment); no public URL is claimed.
+- **Cloud deployment:** publicly deployed on Railway on 22 December 2026 at
+  https://app-production-5fd7a090.up.railway.app (branch `final-submission`, commit `d25e245`, root
+  `Dockerfile`; one app service + private MySQL + volume at `/data`). Verified against the public
+  HTTPS URL: **105/105 main + 14/14 after-restart checks** plus real-browser login/CSRF, `wss://`
+  STOMP notification, item photo and analytics/admin-claims checks; evidence in
+  `docs/testing/evidence/railway-cloud-verification.md`. The deployment uses a Railway Trial
+  workspace with a Railway-provided domain (no custom domain or paid plan).
 - **Git / remote:** local `main` = **74 commits** (56 team-phase + 18 finalization). The final tree
   is pushed to `origin/final-submission` (non-destructive, no history rewritten on the remote).
   `origin/main` remains untouched at `9bf5ab9` (old 23-commit single-author history); aligning

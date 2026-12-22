@@ -2,12 +2,13 @@
 
 **Project:** The Found Desk — University Lost & Found Management System
 **Repository:** `university-lost-and-found-system/` (Spring Boot 4.2 / Java 21 + Vue 3 / TypeScript SPA + MySQL 8.4 + Docker deployment bundle)
-**Last updated:** 2026-12-21
-**Status:** Implementation, verification, and course documentation complete. Public cloud deployment, remote
-Git alignment, and the final submission ZIP remain open (see §4).
+**Last updated:** 2026-12-22
+**Status:** Implementation, verification, course documentation, and the **public Railway cloud deployment**
+are complete. Remote Git alignment and the final submission ZIP remain open (see §4).
 
 This tracker is the concise final-state view. Detailed evidence lives in
 [`docs/testing/TEST_REPORT.md`](testing/TEST_REPORT.md), [`docs/testing/RELIABILITY_QA.md`](testing/RELIABILITY_QA.md),
+[`docs/testing/evidence/railway-cloud-verification.md`](testing/evidence/railway-cloud-verification.md),
 and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 
 ## 1. Final status at a glance
@@ -21,7 +22,8 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Security | BCrypt, 15-minute HttpOnly JWT cookie + bearer for API clients, revocation, CSRF double-submit guard (incl. Spring Security 7 exemption fix), RBAC, conflict-of-interest checks, upload limits, decode limits, env-only secrets | `AuthIntegrationTest` (9), `CookieCsrfGuardFilter`, security checks in `TEST_REPORT.md` §12 |
 | Live E2E | Previous run 72/72 checks on a freshly created isolated `lost_found_e2e` database (V1–V12 + sample seed) through the Vite proxy, 21 Dec 2026; script updated for declaration fields, not re-run against live dev DB | `docs/testing/e2e/live_e2e.py`, `live_e2e_report.json`, `live_e2e_output.txt` |
 | Browser | Chromium checks 21 Dec 2026: guest home, admin login/logout, notifications mark-all-read (CSRF), analytics charts + data tables, match drawer accessibility, user desk pages | 21 screenshots in `docs/testing/screenshots/final-2026-12-21/` |
-| Deployment bundle | Single Docker image (SPA + API), `compose.prod.yaml`, Caddy HTTPS profile, named volumes, `.env.production.example`, `/healthz`; locally verified incl. restart persistence | `Dockerfile`, `compose.prod.yaml`, `deploy/Caddyfile`, `SpaServingIntegrationTest` (3) |
+| Deployment (live) | **https://app-production-5fd7a090.up.railway.app** — Railway public HTTPS, branch `final-submission`, commit `d25e245`, root `Dockerfile`: one `app` service (Vue SPA + Spring Boot API), separate private Railway MySQL, persistent volume at `/data`; bootstrap disabled after first admin | `docs/testing/evidence/railway-cloud-verification.md`; `docs/testing/railway/` (105/105 main + 14/14 after restart); `docs/DEPLOYMENT.md` §2 |
+| Deployment bundle | Single Docker image (SPA + API, `docker-entrypoint.sh` prepares `/data` and drops to `app`), `compose.prod.yaml`, Caddy HTTPS profile, named volumes, `.env.production.example`, `/healthz`; locally verified incl. restart persistence | `Dockerfile`, `docker-entrypoint.sh`, `compose.prod.yaml`, `deploy/Caddyfile`, `SpaServingIntegrationTest` (3) |
 | Sample data | Opt-in idempotent `database/demo_seed.sql` (`demo` Compose profile), six `@demo.lostfound.test` accounts, never production | `DemoSeedIntegrationTest`, [`docs/DEMO_DATA.md`](DEMO_DATA.md) |
 | Documentation | SRS, design report, API reference, test report, reliability QA, demo data, photo credits + third-party notices, frontend redesign, contribution plan, 16-slide presentation outline, README | See §2 |
 
@@ -45,7 +47,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Contribution plan (mapping, authorship, finalization, rewrite status) | `docs/CONTRIBUTION_PLAN.md` | Matches `git shortlog` / `git log` at 74 commits (56 team-phase + 18 finalization, including docs/deck/OpenAPI) |
 | Presentation (16 slides, 16:9) and presenter outline | `docs/presentation/The_Found_Desk_Presentation.pptx`; `docs/presentation/PRESENTATION_OUTLINE.md` | Deck rebuilt to match the 16-slide outline; 10-minute timings and Q&A hints included |
 | README and setup guide | `README.md`, `.env.example`, `database/README.md` | Compose profiles (`migration`, `demo`, `test`, `app`) documented; `test-db-init` auto-creates `lost_found_test` |
-| Deployment bundle + guide | `Dockerfile`, `compose.prod.yaml`, `deploy/Caddyfile`, `.env.production.example`, `docs/DEPLOYMENT.md` | Local production-bundle smoke on 21 Dec 2026 (see `TEST_REPORT.md` §10); public cloud deployment pending provider credentials |
+| Deployment bundle + guide + live deployment | `Dockerfile`, `docker-entrypoint.sh`, `compose.prod.yaml`, `deploy/Caddyfile`, `.env.production.example`, `docs/DEPLOYMENT.md`, `docs/testing/evidence/railway-cloud-verification.md` | Railway public HTTPS deployment verified on 22 Dec 2026 (105/105 main + 14/14 after restart, see `TEST_REPORT.md` §10.1); local production-bundle smoke 21 Dec 2026 (`TEST_REPORT.md` §10) |
 
 ## 3. Verification snapshot (22 Dec 2026)
 
@@ -58,25 +60,30 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Live E2E (`live_e2e.py`, isolated fresh `lost_found_e2e`) | **72 passed, 0 failed** on 21 Dec 2026 (before the 22 Dec improvements; script updated for declaration fields) |
 | Real browser (Chromium, 21 Dec 2026) | Guest home clean; admin login/logout; mark-all-read 200 through Axios + CSRF guard; analytics 8 metric cards / 5 chart canvases / 5 `<details>` data tables / 0 empty charts; match review drawer `role="dialog"`, `aria-modal="true"`, label "Match review details", focus inside, Escape closes; user desk pages render |
 | Production bundle (local simulation) | Docker build OK; fresh volume; V1–V16; `/`, SPA route, `/healthz` 200; `/api/v1/users/me` 401; bootstrap 201; login 200; POST without XSRF 403; report 201; photo 201; owner/public image 200; publish 204; restart persistence OK |
+| Railway cloud deployment (public HTTPS, 22 Dec 2026) | **https://app-production-5fd7a090.up.railway.app** — TLS 1.3 + HSTS; SPA routes/`/healthz` 200; auth/cookies/CSRF; reports + 5-image limit + private/public images; matching + settings; claims/declaration/roles/custody/handover; notifications; analytics; accounts/audit. **105/105 main + 14/14 after restart**; real-browser login/CSRF, live `wss://` STOMP push, item photo, `/admin/analytics` (5 charts + 5 tables), `/admin/claims`; bootstrap 503 after clearing secret |
 | Screenshots | 21 in `final-2026-12-21/` + 9 older (pre-V12) |
 
 ## 4. Open items
 
+### Completed 22 December 2026
+
+- **Public cloud deployment** — live on Railway at **https://app-production-5fd7a090.up.railway.app**
+  (branch `final-submission`, commit `d25e245`; Railway project `mindful-elegance`, app service +
+  private MySQL + volume at `/data` + Railway-provided HTTPS domain). Verified against the public URL:
+  105/105 main checks and 14/14 after-restart checks, see §3 and
+  [`docs/testing/evidence/railway-cloud-verification.md`](testing/evidence/railway-cloud-verification.md).
+  The deployment runs on a Railway Trial workspace (no custom domain/paid plan).
+
 ### Blocked / awaiting input
 
-1. **Public cloud deployment** — **pending provider credentials/account**. The deployment bundle is
-   built and locally verified; no public URL has been created and none may be claimed. Next step:
-   provision a host with Docker (e.g. a VPS with a DNS name), fill `.env.production`, run
-   `docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d --build`,
-   bootstrap the first admin, verify HTTPS/cookies/CSRF/WebSocket, and record the URL.
-2. **Git remote alignment / main push** - **pending explicit authorization**. Local `main` has 74
+1. **Git remote alignment / main push** - **pending explicit authorization**. Local `main` has 74
    commits (56 rewritten team-phase commits + 18 finalization commits). The final tree was pushed
    non-destructively to `origin/final-submission`; `origin/main` is still the old 23-commit
    single-author history at `9bf5ab9`. Aligning `main` needs either a force-with-lease push (after
    saving `9bf5ab9` as a remote backup ref) or a `merge -s ours origin/main` fast-forward, both
    requiring explicit team authorization. No force-push has been performed. Backup refs exist:
    `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main` at `4385e62`.
-3. **Final ZIP submission package** - built as `The_Found_Desk_University_Lost_and_Found_System_2026-12-25.zip`
+2. **Final ZIP submission package** - built as `The_Found_Desk_University_Lost_and_Found_System_2026-12-25.zip`
    (359 files, ~15.4 MB, clean 74-commit tree). **Naming/team-size confirmation needed:** the course
    convention uses a two-StudentID pattern (`StudentID1_StudentID2_<topic>.zip`), while this team
    has four members - **to confirm with the instructor** (together with any remaining team-ID/topic
@@ -105,7 +112,8 @@ CRUD business modules (reports, reference data, claims, safekeeping, handovers, 
 search/filter, SQL 3NF schema with enforced foreign keys, ≥15 functional test cases and ≥5 unit
 tests, ≥20 meaningful commits, and the deliverables SRS, design report, test report, presentation,
 README, source, and schema. Bonus themes covered: secure file uploads, database-backed charts,
-authenticated WebSocket notifications, responsive UI. Public cloud deployment (bonus) is not done.
+authenticated WebSocket notifications, responsive UI. Public cloud deployment (bonus) is **done**:
+live on Railway at **https://app-production-5fd7a090.up.railway.app** (verified 22 December 2026).
 
 - **Topic availability, team-size/ZIP naming convention, and any instructor-side confirmations are
   to confirm with the instructor**; they are not asserted as completed here.
@@ -145,7 +153,7 @@ authenticated WebSocket notifications, responsive UI. Public cloud deployment (b
 
 | Item | Response / status |
 |---|---|
-| Public cloud deployment not performed | Bundle ready and locally verified; deployment pending provider credentials; no public URL claimed |
+| Cloud deployment limits | Railway Trial workspace with a Railway-provided `*.up.railway.app` domain; single app instance, one MySQL service, one `/data` volume; no custom domain, paid plan, SLA or multi-replica/HA; Swagger/OpenAPI enabled by default; Flyway advisory for MySQL 9.7 (latest verified 9.4) |
 | Remote Git not aligned | Local history + backup refs preserved; push/force-push pending explicit authorization |
 | Heuristic matching | Advisory only; admin/user review remains part of the workflow; tuning and perceptual hashing are future work |
 | Duplicate-upload detection | Byte-identical SHA-256 only; re-encoded copies not detected; documented limitation |
@@ -158,14 +166,19 @@ authenticated WebSocket notifications, responsive UI. Public cloud deployment (b
 ## 9. Evidence map
 
 - `docs/testing/TEST_REPORT.md` — final test report (strategy, results, per-class backend table,
-  DB verification, frontend, E2E, browser, production smoke, FT-01…FT-58, bug log, gaps).
+  DB verification, frontend, E2E, browser, production smoke, Railway cloud verification, FT-01…FT-58,
+  bug log, gaps).
+- `docs/testing/evidence/railway-cloud-verification.md` — public URL, deployed commit, Railway
+  architecture, sanitized logs, all cloud check results, unverified items; raw JSON results and the
+  verification script in `docs/testing/railway/`.
 - `docs/testing/RELIABILITY_QA.md` — reliability verification checklist and final counts.
 - `docs/testing/e2e/live_e2e.py|live_e2e_report.json|live_e2e_output.txt` — 72/72 current-tree E2E.
 - `docs/testing/screenshots/README.md` — old 9 + new `final-2026-12-21/` 21 screenshots.
 - `docs/CONTRIBUTION_PLAN.md` — responsibility mapping, authorship, rewrite, finalization, remote status.
 - `docs/DEMO_DATA.md` — demo accounts, seeded content, reset, test-vs-demo databases.
 - `docs/PHOTO_CREDITS.md`, `docs/THIRD_PARTY_NOTICES.md` — asset and library attributions.
-- `docs/DEPLOYMENT.md` — production deployment guide (single image, Caddy HTTPS, volumes, verification).
+- `docs/DEPLOYMENT.md` — production deployment guide (section 2: actual Railway procedure and live
+  URL; single image, Caddy HTTPS, volumes, verification).
 - `docs/design/FRONTEND_REDESIGN.md` — redesign system, verification, known issues.
 - `docs/presentation/PRESENTATION_OUTLINE.md` — 16-slide outline, timings, Q&A hints.
 - `docs/SRS/SRS.md`, `docs/system-design/DESIGN_REPORT.md`, `docs/api/API_REFERENCE.md` — requirements,
@@ -177,3 +190,4 @@ authenticated WebSocket notifications, responsive UI. Public cloud deployment (b
 - Backend: versioned claimant declaration (`GET /claims/declaration`, required accepted + typed signature, stored snapshot), admin review contexts (`GET /admin/reports/{id}/review-context`, `GET /admin/claims/{id}/context`), `ReportPublishValidator` (`409 REPORT_INCOMPLETE`), unknown-location matching (`LOCATION_UNKNOWN`, zero points), custody previous-to-new fields/`recordedByName`, active-claim flag and handover `COLLECTED` previous state.
 - Frontend: `CustodyPanel.vue` with clear custody purpose, previous-to-new audit history, availability meaning/automatic transitions/blocked reasons; admin claim/moderation/handover drawers show actual photos, declarations, context and checks; claim form declaration + typed signature; report forms unknown-location option; natural labels/captions.
 - Verification: backend 120/120, DB checks 23/23, frontend 53/53, typecheck/build pass; V13–V16 validated on a clone of the development database (existing user account/report/image rows preserved).
+- Cloud deployment (22 Dec 2026): Railway volume-permission fix in `docker-entrypoint.sh` (commit `d25e245`); deployed from `final-submission` using the root `Dockerfile` to Railway (app service + private MySQL + `/data` volume + public HTTPS domain). Public verification: **105/105 main checks, 14/14 after-restart checks**, plus real-browser login/CSRF, live `wss://` STOMP notifications, item photo, analytics charts/tables and admin claims checks; bootstrap endpoint returns `503 ADMIN_BOOTSTRAP_DISABLED` after the secret was cleared.
