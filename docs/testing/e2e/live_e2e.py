@@ -767,9 +767,18 @@ def run():
     claim_req = {
         "foundReportId": F1["reportId"],
         "privateSubmission": "The watch has a small scratch inside the strap and the crown is slightly loose. I can bring the receipt.",
+        "declarationAccepted": True,
+        "typedSignature": "E2E Lost Owner",
     }
     claim = lost.post("/claims", claim_req, expected=201).json()
     claim_id = claim["claimId"]
+    declaration = claim.get("declaration") or {}
+    check("claim stores the accepted claimant declaration and typed signature",
+          declaration.get("typedSignature") == "E2E Lost Owner"
+          and declaration.get("claimantDisplayName") == "E2E Lost Owner"
+          and bool(declaration.get("acceptedAt"))
+          and "belongs to me" in declaration.get("declarationText", ""),
+          {key: declaration.get(key) for key in ("typedSignature", "claimantDisplayName", "acceptedAt", "declarationVersion")})
     check("claim submitted with PENDING status", claim.get("status") == "PENDING",
           {"claimId": claim_id, "status": claim.get("status"), "reportTitle": claim.get("reportTitle")})
     claim_notes = [n for n in notifications_all(lost) if n.get("claimId") == claim_id]

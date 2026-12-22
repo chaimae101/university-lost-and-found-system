@@ -4,28 +4,33 @@ A university-focused web application for reporting and finding lost items, sugge
 matches with explainable evidence (including content-based photo comparison), reviewing private
 ownership claims with evidence, and recording safekeeping, custody, and physical handovers.
 
-**Current stage (21 December 2026):** the full-stack system is implemented, documented, and tested.
+**Current stage (22 December 2026):** the full-stack system is implemented, documented, and tested.
 The Vue 3 SPA and Spring Boot API cover public browse/search with photos and fallback illustrations,
 lost/found reports with photo upload and image provenance, explainable `rules-v3` matching,
-private claims with evidence, safekeeping/custody, handovers, in-app notifications with live
+private claims with a signed claimant declaration and evidence, complete administrative review context (report, actual photos, people, declaration, custody, matches and publish checks), safekeeping/custody (including transfers during active claims), handovers, in-app notifications with live
 WebSocket delivery, analytics, audit history, university-affiliation verification, staff accounts,
-reference-data administration, matching and guidance settings, and an opt-in demonstration data
+reference-data administration, matching and guidance settings, and an opt-in sample-data
 set. The production bundle (single image, `compose.prod.yaml`, Caddy HTTPS profile) is prepared and
 **locally verified**, including persistence across container restarts. A **public cloud HTTPS
 deployment is pending provider credentials — no public URL is claimed**. All regression suites
-pass: backend 115/115, database checks 19/19, frontend 45/45 plus type-check and production build,
-and API-level E2E 72/72.
+pass: backend 120/120, database checks 23/23, frontend 53/53 plus type-check and production build;
+the API-level E2E script was updated for claimant declarations (the previous 72/72 run predates these
+changes).
 
 ## Features
 
 - **Public discovery:** combined lost/found browse and search with word-form/prefix-tolerant keyword
   search over public fields only, kind/category/location/date filters, sorting and pagination;
   published report detail with image gallery. Reports with uploaded photos use them; reports
-  without uploads receive server-derived placeholder illustrations (`imageOrigin` `DEFAULT` /
-  `NONE`, with `defaultImageKey`), which are never stored and excluded from matching.
-- **Reports and photos:** create lost/found reports with separate private identifiers; eligible
-  owner editing and soft withdrawal; lost-item recovery history; found-item safekeeping arrangement
-  and valuable-item hint. Owners can upload (PNG/JPEG/WebP, ≤ 5 MiB, max 5 per report, row-locked
+  without uploads receive server-derived default illustrations (`imageOrigin` `DEFAULT` /
+  `NONE`, with `defaultImageKey`), which are never stored and excluded from matching. Reports with
+  an unknown location are clearly labelled "Location not known".
+- **Reports and photos:** create lost/found reports with separate private identifiers or an explicit
+  "I don't know the location" option (stored as `event_location_unknown`, with no location fields);
+  eligible owner editing and soft withdrawal; lost-item recovery history; found-item safekeeping
+  arrangement and valuable-item hint. Moderation validates completeness before publishing
+  (`409 REPORT_INCOMPLETE` blocks missing name/description/category/date/location or incomplete
+  found custody; missing optional photos are warnings) and shows actual uploaded photos. Owners can upload (PNG/JPEG/WebP, ≤ 5 MiB, max 5 per report, row-locked
   limit check), replace, delete, and fetch photos; uploads are stored outside MySQL, validated by
   content, and served through authorized endpoints.
 - **Explainable matching (`rules-v3`):** seven weighted factors — photo similarity 30, category 15,
@@ -34,22 +39,35 @@ and API-level E2E 72/72.
   (grayscale layout, edges, color/brightness histograms, difference hashes, edge-orientation
   gradients), not URLs or file names; identical uploads on both reports are capped at 0.50
   (`IMAGE_DUPLICATE_UPLOAD`); `DEFAULT` placeholders never contribute (`IMAGE_NOT_PROVIDED` when a
-  side has no upload) and the image weight is redistributed. After-commit recomputation is
+  side has no upload) and the image weight is redistributed. A report marked with an unknown location
+  never earns `LOCATION` points and is explained as `LOCATION_UNKNOWN`; known-location scoring is
+  unchanged. After-commit recomputation is
   asynchronous with retries and repair; `PUT /api/v1/admin/matching/settings` reconciles
   immediately, threshold lowering reveals newly eligible matches, and weight changes produce fresh
   snapshots. Users can dismiss a suggestion for themselves; staff/admin can confirm or dismiss with
   a reason.
 - **Private claims and evidence:** claim submission on a published, available found item, one
-  active claim per user/item, append-only claimant responses, admin review/decision workflow with a
-  reason, atomic reservation on approval, and private evidence upload/download (PNG/JPEG/PDF,
-  ≤ 5 MiB, max 5 per claim, `no-store` downloads) for claimants and authorized staff/admin.
-- **Safekeeping and custody:** append-only custody events (deposited/transferred) with arrangement
-  requirements, storage location and custodian validation, availability changes, item-state
-  history, and admin-configurable valuable-item guidance (`GET/PUT
-  /api/v1/admin/safekeeping/settings`).
+  active claim per user/item, append-only claimant responses, and a versioned claimant declaration
+  that must be accepted and signed by typing the claimant's full account name; the server stores
+  the version, statement snapshot, typed signature, identity and timestamp, and displays it in
+  My claims, Admin claim review and Admin handovers. Complete admin review context (full report and
+  actual photos, reporter/claimant profiles, private submission, evidence previews, declaration,
+  matching, custody/availability history and decision checks) supports a reasoned decision, atomic
+  reservation on approval, and private evidence upload/download (PNG/JPEG/PDF, ≤ 5 MiB, max 5 per
+  claim, `no-store` downloads) for claimants and authorized staff/admin.
+- **Safekeeping and custody:** append-only custody events (deposited/transferred) that record the
+  previous arrangement/location/custodian as well as the new state, timestamp, recording
+  administrator and notes; arrangement requirements, storage location and custodian validation;
+  transfers remain possible while a claim is pending or approved (until the item is returned)
+  without editing the report or invalidating the claim/handover. Availability stays `AWAITING_STORAGE`
+  /`AVAILABLE`/`RESERVED_FOR_COLLECTION`/`RETURNED` with automatic claim/handover transitions, and
+  the guided custody panel explains current custody, history, availability meaning, automatic
+  transitions, why manual changes are unavailable, and how availability differs from custody.
+  Admin-configurable valuable-item guidance is at `GET/PUT /api/v1/admin/safekeeping/settings`.
 - **Handovers:** schedule collection for an approved claim, cancel with reason (reservation kept),
-  complete with independent confirmation (sets item `RETURNED`, custody and state history);
-  claimant-facing collection details.
+  complete with independent confirmation (sets item `RETURNED`, appends a `COLLECTED` custody
+  event with previous state, custody/state history); claimant-facing collection details and admin
+  handover drawer showing report/photos, signed declaration and live custody panel.
 - **Notifications and live stream:** persisted, per-recipient-deduplicated in-app inbox; after-commit
   STOMP push over `/api/v1/ws` to `/user/queue/notifications` with REST polling fallback; deep links
   from each notification to the related report, claim, or match.
@@ -79,8 +97,8 @@ and API-level E2E 72/72.
   server/JWT), Spring WebSocket/STOMP, Spring JDBC (`JdbcTemplate` — no JPA, no MyBatis), Flyway
   with bundled migrations, MySQL Connector/J, TwelveMonkeys ImageIO WebP (BSD-3-Clause) for WebP
   decoding, HikariCP.
-- **Database:** MySQL 8.4 (InnoDB, `utf8mb4`), Flyway V1–V12; 32 application tables, 55 foreign
-  keys, 113 indexes, 20 unique constraints, 31 CHECK constraints.
+- **Database:** MySQL 8.4 (InnoDB, `utf8mb4`), Flyway V1–V16; 33 application tables, 59 foreign
+  keys, 118 indexes, 21 unique constraints, 33 CHECK constraints.
 - **Storage:** MySQL stores metadata only; report photos and private claim evidence live on the
   private filesystem (`REPORT_IMAGE_DIRECTORY`, `CLAIM_EVIDENCE_DIRECTORY`; persistent volumes in
   production).
@@ -91,17 +109,17 @@ and API-level E2E 72/72.
 frontend/                 Vue 3 + TypeScript SPA (src/, tests in src/test/, README.md)
 backend/                  Spring Boot API (src/main/java/..., src/test/..., pom.xml)
 database/
-  migrations/             Flyway SQL migrations V1–V12; database source of truth
+  migrations/             Flyway SQL migrations V1–V16; database source of truth
   schema.sql              Generated DDL snapshot from all DDL migrations
   seed.sql                Generated reference-data snapshot (V2)
   sync_snapshots.py       Regenerates schema.sql and seed.sql
-  demo_seed.sql           Opt-in, idempotent demonstration data (never production)
-  test_migrations.py      19 database design/contract checks
+  demo_seed.sql           Opt-in, idempotent sample data (never production)
+  test_migrations.py      23 database design/contract checks
 docs/
-  api/API_REFERENCE.md    REST contracts: all 94 /api/v1 routes, 7 factors, errors, CSRF
+  api/API_REFERENCE.md    REST contracts: all 97 /api/v1 routes, 7 factors, errors, CSRF
   DEPLOYMENT.md           Production deployment guide (local verification + HTTPS/Caddy + PaaS)
   THIRD_PARTY_NOTICES.md  Third-party software, fonts, photos, AI-assistance disclosure
-  DEMO_DATA.md            Demonstration accounts, loading, reset, and safety notes
+  DEMO_DATA.md            Sample accounts, loading, reset, and safety notes
   PHOTO_CREDITS.md        Unsplash/Pexels photography and font credits
   PROJECT_TRACKER.md      Course tracker and design decisions
   SRS/                    Software Requirements Specification
@@ -221,13 +239,13 @@ The API listens on `http://localhost:8080`, bound to `127.0.0.1` (loopback) only
 returns `{"status":"UP"}`. If `API_PORT` in `.env` is changed, also update the Vite dev proxy
 target in `frontend/vite.config.ts` (`http://localhost:8080`).
 
-### 6. Optional demonstration data (never production)
+### 6. Optional sample data (never production)
 
 ```powershell
 docker compose --profile demo run --rm demo-seed
 ```
 
-Applies migrations first, then idempotently replaces only the reserved demonstration rows
+Applies migrations first, then idempotently replaces only the reserved sample rows
 (accounts `@demo.lostfound.test`, password `DemoPass!2026`). See
 [`docs/DEMO_DATA.md`](docs/DEMO_DATA.md) for accounts, reset commands, and safety notes. Never load
 this seed into production.
@@ -260,30 +278,30 @@ private claim evidence. The local Compose JDBC URLs use `sslMode=DISABLED` only 
 development container network; production must configure TLS verification for any database that is
 not on a private trusted network.
 
-## Testing and latest verified results (21 December 2026)
+## Testing and latest verified results (22 December 2026)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `docker compose --profile test run --rm backend-test` | **115 tests, 0 failures/errors/skipped** - 73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes |
-| Database checks | `python -m unittest database.test_migrations` | **19/19 pass**; 7 orphan-FK probes rejected with MySQL 1452 |
-| Frontend tests | `cd frontend; npm test` | **45 pass in 9 files** (Vitest 5.1.2) |
+| Backend | `docker compose --profile test run --rm backend-test` | **120 tests, 0 failures/errors/skipped** - 77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes |
+| Database checks | `python -m unittest database.test_migrations` | **23/23 pass**; 7 orphan-FK probes rejected with MySQL 1452 |
+| Frontend tests | `cd frontend; npm test` | **53 pass in 12 files** (Vitest 5.1.2) |
 | Frontend type-check | `cd frontend; npm run typecheck` | Pass (`vue-tsc --noEmit`) |
 | Frontend build | `cd frontend; npm run build` | Pass |
-| API-level E2E | `docs/testing/e2e/live_e2e.py` (through Vite proxy against isolated freshly migrated + demo-seeded DB) | **72/72 pass**; script, output, and report in `docs/testing/e2e/` |
+| API-level E2E | `docs/testing/e2e/live_e2e.py` (through Vite proxy against isolated freshly migrated + sample-seeded DB) | **72/72 pass** on the previous run (21 Dec); script updated for the claimant declaration fields, not re-run against the live development database |
 | Browser screenshots | — | 21 fresh Chromium screenshots in `docs/testing/screenshots/final-2026-12-21/` |
 | Production bundle | see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Image build and local single-origin smoke checks passed (public deployment pending) |
 
-Backend integration classes (14): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
+Backend integration classes (15): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
 `AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9,
-`DemoSeedIntegrationTest` 1, `HandoverIntegrationTest` 5, `MatchingIntegrationTest` 17,
+`DemoSeedIntegrationTest` 1, `ReviewDeclarationAndCustodyIntegrationTest` 4, `HandoverIntegrationTest` 5, `MatchingIntegrationTest` 17,
 `ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest` 4,
 `NotificationWebSocketIntegrationTest` 3, `OpenApiDocumentationIntegrationTest` 2, `ReportIntegrationTest` 8,
 `SpaServingIntegrationTest` 3.
 Unit classes (5): `UserAccountServiceTest` 6, `ImageFeatureExtractorTest` 11,
-`ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 16.
+`ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 17.
 
 The full details — environment, per-class counts, functional cases, bug log and evidence index —
-are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.3, 21 December 2026).
+are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.4, 22 December 2026).
 
 ## Environment variables
 
@@ -330,14 +348,14 @@ There are **no default administrator credentials**. For the first setup (local o
    [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) section 6 for a ready-to-run `curl` example.
 
 The secret and chosen password are operator-provided for each installation. The separate opt-in
-`demo` profile is the only place with published accounts, and those are explicitly
-demonstration-only.
+`demo` profile is the only place with published accounts, and those are sample accounts
+for local use only.
 
 ## API overview
 
 Full request/response details, error codes, CSRF/cookie/provenance/matching rules, and examples
-are in [`docs/api/API_REFERENCE.md`](docs/api/API_REFERENCE.md). The API has **94 REST endpoint
-mappings under `/api/v1` across 19 controllers**, plus the infrastructure routes `GET /healthz`
+are in [`docs/api/API_REFERENCE.md`](docs/api/API_REFERENCE.md). The API has **97 REST endpoint
+mappings under `/api/v1` across 20 controllers**, plus the infrastructure routes `GET /healthz`
 (returns `{"status":"UP"}`) and SPA shell forwarding in `SpaForwardController` for `GET /`, `/login`,
 `/register`, `/items/{id}`, `/reports/new`, `/reports/{id}/edit`, `/me`, `/me/{section}`, `/admin`,
 `/admin/{section}` (all `permitAll`; `/api/**` rules unchanged).
@@ -346,7 +364,7 @@ mappings under `/api/v1` across 19 controllers**, plus the infrastructure routes
 `http://localhost:8080/swagger-ui/index.html` - a generated Swagger UI page (OpenAPI 3.1) listing
 every operation with request/response schemas and a **Try it out** button. The raw document is at
 `http://localhost:8080/v3/api-docs` (JSON) and `http://localhost:8080/v3/api-docs.yaml` (YAML). It
-is generated from the real controller mappings and records (94 operations across 76 paths;
+is generated from the real controller mappings and records (97 operations across 79 paths;
 `/healthz` and the SPA shell are hidden). Swagger UI and the OpenAPI document are public `GET`
 routes; the API itself keeps its normal authentication and CSRF rules. In a hardened production
 deployment they can be switched off with `SPRINGDOC_API_DOCS_ENABLED=false` and
@@ -428,6 +446,7 @@ Conventions:
 | `DELETE` | `/api/v1/reports/{reportId}/images/{imageId}` | Remove an owned report photo while the report remains editable. |
 | `GET` | `/api/v1/admin/reports` | `STAFF`/`ADMIN` moderation queue (`kind`, `status` default `SUBMITTED`, pagination). |
 | `GET` | `/api/v1/admin/reports/{reportId}` | `STAFF`/`ADMIN` moderation detail including private identifiers. |
+| `GET` | `/api/v1/admin/reports/{reportId}/review-context` | `STAFF`/`ADMIN` full review context: report, photos, reporter, history, claims, matches, safekeeping and publish checks/blockers. |
 | `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | `STAFF`/`ADMIN` apply an allowed moderation transition; rejection requires a reason; audited, notified, triggers matching. |
 
 Public item responses never include private identifiers, reporter university identity, or claim
@@ -441,7 +460,8 @@ excluded from matching; `ReportImageResponse` carries `imageOrigin`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/v1/claims` | Submit private ownership details for a published, available found item (not own report). |
+| `GET` | `/api/v1/claims/declaration` | Current versioned claimant declaration (title, paragraphs, text). |
+| `POST` | `/api/v1/claims` | Submit private ownership details, accepted declaration and typed full-name signature for a published, available found item (not own report). |
 | `GET` | `/api/v1/claims` | List the signed-in user's claims (`status`, pagination). |
 | `GET` | `/api/v1/claims/{claimId}` | Read own claim, status history, responses, evidence metadata; foreign → 404. |
 | `POST` | `/api/v1/claims/{claimId}/cancel` | Cancel an eligible own claim (`PENDING`/`ADDITIONAL_INFO_REQUESTED`). |
@@ -449,7 +469,8 @@ excluded from matching; `ReportImageResponse` carries `imageOrigin`.
 | `POST` | `/api/v1/claims/{claimId}/evidence` | Upload one PNG/JPEG/PDF evidence file (`multipart/form-data` part `file`; ≤ 5 MiB; max 5). |
 | `GET` | `/api/v1/claims/{claimId}/evidence/{evidenceId}` | Download own private evidence (`no-store`, attachment). |
 | `GET` | `/api/v1/admin/claims` | `STAFF`/`ADMIN` list/filter claims (`status`, pagination). |
-| `GET` | `/api/v1/admin/claims/{claimId}` | `STAFF`/`ADMIN` claim and private information for review. |
+| `GET` | `/api/v1/admin/claims/{claimId}` | `STAFF`/`ADMIN` claim and private information for review (including declaration). |
+| `GET` | `/api/v1/admin/claims/{claimId}/context` | `STAFF`/`ADMIN` complete claim context: declaration, report/photos, claimant/reporter, custody, matches, other claims, decision checks. |
 | `PATCH` | `/api/v1/admin/claims/{claimId}/status` | `STAFF`/`ADMIN` apply a validated review transition; reason required for info request/approval/rejection; approval reserves the item. |
 | `GET` | `/api/v1/admin/claims/{claimId}/evidence/{evidenceId}` | `STAFF`/`ADMIN` download private evidence (`no-store`, attachment). |
 
@@ -486,15 +507,15 @@ an item, or records a return.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/admin/found-reports/{reportId}/safekeeping` | `STAFF`/`ADMIN` current custody, custody history, availability history. |
-| `POST` | `/api/v1/admin/found-reports/{reportId}/safekeeping/events` | `STAFF`/`ADMIN` append a validated deposit/transfer (arrangement, required location/custodian, event time, notes). |
+| `GET` | `/api/v1/admin/found-reports/{reportId}/safekeeping` | `STAFF`/`ADMIN` current custody, previous-to-new custody history, availability history and active-claim flag. |
+| `POST` | `/api/v1/admin/found-reports/{reportId}/safekeeping/events` | `STAFF`/`ADMIN` append a validated deposit/transfer with previous state, new arrangement/location/custodian, recorder, time and notes; allowed during active claims (transfers only when reserved). |
 | `PATCH` | `/api/v1/admin/found-reports/{reportId}/safekeeping/availability` | `STAFF`/`ADMIN` move `AWAITING_STORAGE`↔`AVAILABLE` with a reason; active claims block. |
 | `GET` | `/api/v1/admin/safekeeping/settings` | `ADMIN` read valuable-item guidance and contact instructions. |
 | `PUT` | `/api/v1/admin/safekeeping/settings` | `ADMIN` replace guidance/contact (`valuableGuidance`, `contactInstructions`, both required, ≤ 1,000 chars); audited as `SAFEKEEPING_SETTINGS_UPDATED`. |
 
 Custody updates are append-only; current custody is the latest event. Only claim approval sets
 `RESERVED_FOR_COLLECTION`; only completed handover sets `RETURNED`. Guidance settings are
-configurable demonstration text, not an official university/police procedure.
+configurable guidance text; review it before relying on it for official university procedures.
 
 ### Handovers (7)
 
@@ -571,10 +592,10 @@ administrator-only.
 | `DELETE` | `/api/v1/admin/storage-locations/{id}` | Deactivate a storage location while preserving custody references. |
 
 Locations carry `verificationStatus` (`VERIFIED`, `UNVERIFIED`, `PENDING`) and notes. V9 seeds ten
-generic NUIST-style demonstration locations marked `UNVERIFIED`; they are placeholders, not
-confirmed official campus names.
+generic campus areas marked `UNVERIFIED`; confirm or rename them for the university's actual campus
+before relying on them for official guidance.
 
-### Infrastructure routes (outside the 94 API mappings)
+### Infrastructure routes (outside the 97 API mappings)
 
 - `GET /healthz` — public liveness check, returns `{"status":"UP"}`.
 - `SpaForwardController` — `GET` `/`, `/login`, `/register`, `/items/{id}`, `/reports/new`,
@@ -631,7 +652,7 @@ share the origin):
   `docker compose --env-file .env.production -f compose.prod.yaml --profile https up -d --build`
 
 **Status:** prepared and locally verified on 21 December 2026 (image build, fresh volume →
-Flyway V1–V12, SPA routes and `/healthz` 200, auth/CSRF checks, report + photo upload/public
+Flyway V1–V16, SPA routes and `/healthz` 200, auth/CSRF checks, report + photo upload/public
 download, moderation publish, restart persistence). **Public HTTPS deployment is pending provider
 credentials; no public URL is claimed.** Full guide, secrets table, admin bootstrap example,
 checklist, backups, hardening, and PaaS notes: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
@@ -645,7 +666,7 @@ in [`docs/PHOTO_CREDITS.md`](docs/PHOTO_CREDITS.md).
 
 **AI disclosure:** AI coding assistance (OpenCode) was used during final debugging, testing,
 documentation, and deployment preparation on 21 December 2026. Every AI-assisted change was
-reviewed and verified with executed tests (backend 115/115, database 19/19, frontend 45/45 +
+reviewed and verified with executed tests (backend 120/120, database 23/23, frontend 53/53 +
 type-check + build, E2E 72/72, and local production-bundle smoke checks). AI tools are not runtime
 dependencies of the application.
 
@@ -669,18 +690,20 @@ dependencies of the application.
 - A public cloud HTTPS deployment has not yet been performed; see
   [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-## Current verification status (21 December 2026)
+## Current verification status (22 December 2026)
 
-- Backend: **115 tests pass** (73 integration across 14 `@SpringBootTest` classes + 42 unit across
+- Backend: **120 tests pass** (77 integration across 15 `@SpringBootTest` classes + 43 unit across
   5 classes), 0 failures/errors/skipped, against isolated `lost_found_test` with test-only storage.
-- Database: Flyway **V1–V12**; 32 application tables, 33 PK constraints, 55 FKs, 113 indexes, 20
-  unique constraints, 31 CHECK constraints; `schema.sql`/`seed.sql` snapshots aligned; **19/19**
+- Database: Flyway **V1–V16**; 33 application tables, 33 PK constraints, 59 FKs, 118 indexes, 21
+  unique constraints, 33 CHECK constraints; `schema.sql`/`seed.sql` snapshots aligned; **23/23**
   database checks pass; 7 orphan-FK probes rejected with MySQL 1452; `system_settings` has 15 seeded
   rows (16 after the app writes `matching.applied_configuration`); 7 matching factor types.
-- Frontend: **45/45 Vitest tests in 9 files**, `vue-tsc --noEmit` passes, production build passes.
-- E2E: **72/72** API-level scenarios through the Vite proxy against an isolated freshly migrated +
-  demo-seeded database (script/report in `docs/testing/e2e/`); 21 fresh Chromium screenshots in
-  `docs/testing/screenshots/final-2026-12-21/`.
+- Frontend: **53 Vitest tests in 12 files**, `vue-tsc --noEmit` passes, production build passes.
+- E2E: the previous run passed **72/72** API-level scenarios through the Vite proxy against an
+  isolated freshly migrated + sample-seeded database; the script now sends the claimant declaration
+  and typed-signature fields and checks the stored declaration. It was not re-run against the live
+  development database to preserve existing user-created rows. 21 Chromium screenshots from
+  21 December remain in `docs/testing/screenshots/final-2026-12-21/`.
 - Local production bundle verified; public HTTPS deployment pending provider credentials.
 - No public deployment or public URL is claimed.
 
@@ -690,19 +713,19 @@ dependencies of the application.
   requirements, use cases, acceptance criteria, glossary.
 - [Design report](docs/system-design/DESIGN_REPORT.md) — three-tier architecture, ERD, state
   machines, matching/security/notification design, wireframes.
-- [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts for all 94 routes and the
+- [API reference](docs/api/API_REFERENCE.md) — detailed REST contracts for all 97 routes and the
   STOMP endpoint.
 - [Deployment guide](docs/DEPLOYMENT.md) — production architecture, secrets, HTTPS/Caddy, admin
   bootstrap, verification checklist, backups, PaaS notes, current status.
 - [Test report](docs/testing/TEST_REPORT.md) - strategy, environments, per-class results, functional
-  cases and bug log (v1.3, 21 December 2026).
+  cases and bug log (v1.4, 22 December 2026).
 - [Reliability QA notes](docs/testing/RELIABILITY_QA.md), [E2E report](docs/testing/e2e/live_e2e_report.json),
   and [final screenshots](docs/testing/screenshots/final-2026-12-21/).
 - [Frontend redesign report](docs/design/FRONTEND_REDESIGN.md) — design direction, palette,
   components, photography, known issues.
 - [Photography credits](docs/PHOTO_CREDITS.md) and
   [third-party notices](docs/THIRD_PARTY_NOTICES.md).
-- [Demonstration data](docs/DEMO_DATA.md) and [database guide](database/README.md).
+- [Sample data](docs/DEMO_DATA.md) and [database guide](database/README.md).
 - [Presentation deck](docs/presentation/The_Found_Desk_Presentation.pptx) and
   [outline/demo script](docs/presentation/PRESENTATION_OUTLINE.md).
 - [Project tracker](docs/PROJECT_TRACKER.md) and

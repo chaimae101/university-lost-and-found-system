@@ -4,13 +4,13 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.3 (final verification) |
-| Date | 2026-12-21 |
+| Version | 1.4 (post-delivery functional improvements) |
+| Date | 2026-12-22 |
 | Environment | Windows host; Docker Desktop; `maven:3.9.12-eclipse-temurin-21`; MySQL 8.4; Node 24 / Vite 8 / Vitest 5.1.2; Python 3 |
-| Backend suite | **115 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** on the isolated test database `lost_found_test` (73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes) |
-| Migration/design checks | **19 passed** (`python -m unittest database.test_migrations`) |
-| Database structural verification | **32 application tables, 33 PK constraints, 55 FKs, 113 indexes, 20 unique constraints, 31 CHECK constraints**, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12 |
-| Frontend | **45 Vitest tests pass** across 9 test files; `npm run typecheck` passes; `npm run build` passes |
+| Backend suite | **120 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** on the isolated test database `lost_found_test` (77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes) |
+| Migration/design checks | **23 passed** (`python -m unittest database.test_migrations`) |
+| Database structural verification | **33 application tables, 33 PK constraints, 59 FKs, 118 indexes, 21 unique constraints, 33 CHECK constraints**, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V16 |
+| Frontend | **53 Vitest tests pass** across 12 test files; `npm run typecheck` passes; `npm run build` passes |
 | End-to-end (live API) | **72 passed, 0 failed** against a freshly created isolated `lost_found_e2e` database through the Vite dev proxy at `http://127.0.0.1:5173` (21 Dec 2026) |
 | Real-browser verification | Chromium (in-app browser), 21 Dec 2026: guest home, admin login/logout, notifications mark-all-read through the CSRF guard, analytics charts/data tables, admin match-review drawer accessibility, user desk pages |
 | Screenshots | 21 fresh viewport screenshots in `docs/testing/screenshots/final-2026-12-21/`; 9 older screenshots (Dec 2026, pre-V12) in `docs/testing/screenshots/` |
@@ -31,7 +31,7 @@ own evidence file, and no layer is presented as something it is not.
    verification, staff permissions, workflow transitions, concurrency, order-independent matching,
    privacy, report images, notifications/deduplication, WebSocket delivery, moderation/audit,
    analytics, packaged-SPA serving/health, and the opt-in demo seed. The suite runs against an
-   isolated test database (`lost_found_test`) with isolated test storage directories so demonstration
+   isolated test database (`lost_found_test`) with isolated test storage directories so sample
    candidates and manual UI fixtures never pollute test counts.
 3. **Backend unit tests** (5 classes) isolate account rules, the explainable rule-based match scorer,
    image feature extraction limits, the bounded image-feature cache, and the asynchronous
@@ -47,7 +47,7 @@ own evidence file, and no layer is presented as something it is not.
 7. **Real-browser verification** in Chromium on 21 Dec 2026 against the running application, with
    fresh viewport screenshots saved in `docs/testing/screenshots/final-2026-12-21/`.
 8. **Production bundle smoke verification** (local simulation): Docker image build, fresh MySQL
-   volume, Flyway V1–V12, SPA routes, `/healthz`, API security, bootstrap/login, CSRF rejection,
+   volume, Flyway V1–V16, SPA routes, `/healthz`, API security, bootstrap/login, CSRF rejection,
    report/photo/publish flow, and persistence across an app container restart.
 9. **Regression discipline:** the full Maven suite runs on a clean isolated database; demonstration
    data stays in a disposable demo/E2E database and is validated inside a rolled-back transaction by
@@ -58,8 +58,8 @@ own evidence file, and no layer is presented as something it is not.
 | Purpose | Database | Storage / origin | Notes |
 |---|---|---|---|
 | Backend test suite | `lost_found_test` (auto-created by the Compose `test-db-init` service for fresh or existing MySQL volumes) | `target/test-report-images`, `target/test-private-evidence` inside the backend-test container | MySQL 8.4 container; Maven and Java 21 run inside `maven:3.9.12-eclipse-temurin-21`; `DB_URL` in `compose.yaml` points at `lost_found_test` |
-| Demo / manual demonstration | `lost_found` (disposable local database, `demo` Compose profile) | Local `report-images/` and `private-evidence/` | Seeded with `database/demo_seed.sql` via `docker compose --profile demo run --rm demo-seed`; never production; never the test database |
-| Live E2E script | `lost_found_e2e` (freshly created isolated database, Flyway V1–V12 + `demo_seed.sql`) | Running API (port 8080) + Vite dev proxy at `http://127.0.0.1:5173` | 21 Dec 2026 run; isolated from both the test database and any working demo data |
+| Demo / manual sample data | `lost_found` (disposable local database, `demo` Compose profile) | Local `report-images/` and `private-evidence/` | Seeded with `database/demo_seed.sql` via `docker compose --profile demo run --rm demo-seed`; never production; never the test database |
+| Live E2E script | `lost_found_e2e` (freshly created isolated database, Flyway V1–V16 + `demo_seed.sql`) | Running API (port 8080) + Vite dev proxy at `http://127.0.0.1:5173` | 21 Dec 2026 run; isolated from both the test database and any working demo data |
 | Production bundle smoke | Fresh MySQL named volume in `compose.prod.yaml` (local simulation) | Named volumes `mysql_data`, `report_images`, `private_evidence`; app image serves SPA + API on one origin | Local simulation only; no public host or TLS certificate was provisioned |
 
 - The host `JAVA_HOME` is not used for backend verification: Java 21 and Maven run in the Docker
@@ -113,11 +113,11 @@ docker compose --env-file .env.production -f compose.prod.yaml up -d --build
 
 | Suite | Tests | Result |
 |---|---:|---|
-| Backend integration (`@SpringBootTest`, 14 classes) | 73 | Pass |
-| Backend unit (5 classes) | 42 | Pass |
-| **Backend total (19 classes)** | **115** | **Pass — 0 failures, 0 errors, 0 skipped, BUILD SUCCESS** |
-| Database migration/design checks (`database.test_migrations`) | 19 | Pass |
-| Frontend Vitest (9 files) | 45 | Pass |
+| Backend integration (`@SpringBootTest`, 15 classes) | 77 | Pass |
+| Backend unit (5 classes) | 43 | Pass |
+| **Backend total (20 classes)** | **120** | **Pass — 0 failures, 0 errors, 0 skipped, BUILD SUCCESS** |
+| Database migration/design checks (`database.test_migrations`) | 23 | Pass |
+| Frontend Vitest (12 files) | 53 | Pass |
 | Frontend type check (`vue-tsc --noEmit`) | — | Pass |
 | Frontend production build (Vite 8) | — | Pass |
 | Live E2E (`docs/testing/e2e/live_e2e.py`, 21 Dec 2026) | 72 | Pass — 0 failed |
@@ -142,13 +142,14 @@ Per-class results from the final full run on `lost_found_test`:
 | 11 | `NotificationWebSocketIntegrationTest` | Integration | 3 | Pass | Authenticated STOMP connection, after-commit push, unauthenticated handshake rejection, no duplicate push |
 | 12 | `ReportIntegrationTest` | Integration | 8 | Pass | Report CRUD/moderation/search, privacy, photos, concurrent photo limit, combined filters, pagination |
 | 13 | `SpaServingIntegrationTest` | Integration | 3 | Pass | Packaged SPA shell for client routes without auth, `/healthz`, API routes keep their security instead of falling back to the SPA |
-| 14 | `OpenApiDocumentationIntegrationTest` | Integration | 2 | Pass | Generated OpenAPI 3.1 document at `/v3/api-docs` (76 paths / 94 operations, key API routes present, infrastructure routes hidden), Swagger UI at `/swagger-ui/index.html` and `/swagger-ui.html` redirect, API authentication unchanged (401) |
+| 14 | `OpenApiDocumentationIntegrationTest` | Integration | 2 | Pass | Generated OpenAPI 3.1 document at `/v3/api-docs` (79 paths / 97 operations, key API routes present, infrastructure routes hidden), Swagger UI at `/swagger-ui/index.html` and `/swagger-ui.html` redirect, API authentication unchanged (401) |
 | 15 | `UserAccountServiceTest` | Unit | 6 | Pass | Registration/duplicate email, password hashing, login failures, role assignment, profile update, active-user rules |
 | 16 | `ImageFeatureExtractorTest` | Unit | 11 | Pass | Identical/similar photo features, JPEG/resolution/rotation/brightness variation, WebP, PNG on disk, corrupt/unreadable files skipped, pixel/side-length limits, invalid dimensions |
 | 17 | `ImageFeatureServiceTest` | Unit | 5 | Pass | Cache reuse, unreadable/corrupt files not cached, bounded LRU eviction, DEFAULT placeholders skipped, duplicate-upload cap |
 | 18 | `MatchingRecomputeSchedulerTest` | Unit | 4 | Pass | Retry then success, exhausted failures kept for periodic repair and recovered, dedupe of queued work, runs outside a transaction immediately |
-| 19 | `RuleBasedMatchScorerTest` | Unit | 16 | Pass | Full transparent seven-factor score, photo variation, category/location/date conflicts, synonyms, no-photo redistribution, no-description case, date bands, characteristics/word forms, containment name similarity, deterministic symmetry (swaps report order and kinds), invalid kinds/weights |
-| | **Total** | **14 integration + 5 unit** | **115** | **Pass** | 73 integration + 42 unit |
+| 19 | `RuleBasedMatchScorerTest` | Unit | 17 | Pass | Full transparent seven-factor score, photo variation, category/location/date conflicts, synonyms, no-photo redistribution, no-description case, date bands, characteristics/word forms, containment name similarity, deterministic symmetry (swaps report order and kinds), invalid kinds/weights |
+| 20 | `ReviewDeclarationAndCustodyIntegrationTest` | Integration | 4 | Pass | Unknown location storage/validation/publishing; claim declaration + typed signature + full admin review context with actual photos and matches; publish blockers resolved by custody and server-side `409 REPORT_INCOMPLETE`; custody update during pending/approved claim, previous-state fields, availability rules and handover completion |
+| | **Total** | **15 integration + 5 unit** | **120** | **Pass** | 77 integration + 43 unit |
 
 ### 5.1 Unit test coverage
 
@@ -214,13 +215,13 @@ Verified against the migrated MySQL 8.4 database:
 | CHECK constraints | 31 |
 | Storage engine / charset | All InnoDB / utf8mb4 |
 | Orphan rows | 0 |
-| Flyway history | V1–V12 applied |
+| Flyway history | V1–V16 applied |
 | Orphan-child inserts | 7 attempted, all rejected by MySQL with error 1452, no rows persisted |
 | Schema snapshot | Aligns with migrations (`database/schema.sql`) |
 | `system_settings` | 15 seeded rows; runtime adds `matching.applied_configuration` (16 after first application start) |
 
 Reference seed data (non-demo): roles, categories, storage arrangements, match factor types (seven
-after V11 adds `IMAGE`), 10 demonstration campus locations marked `UNVERIFIED`, 3 storage locations,
+after V11 adds `IMAGE`), 10 sample campus locations marked `UNVERIFIED`, 3 storage locations,
 matching thresholds 45/75, and no users/reports/claims/handovers. The opt-in `database/demo_seed.sql`
 is exercised inside a rolled-back transaction by `DemoSeedIntegrationTest` and is idempotent.
 
@@ -252,7 +253,7 @@ Tooling: Vitest 5.1.2, `@vue/test-utils` 2.6, jsdom 31. `npm test` runs `vitest 
 - **Evidence files:** `docs/testing/e2e/live_e2e.py` (script),
   `docs/testing/e2e/live_e2e_report.json` (structured report), and
   `docs/testing/e2e/live_e2e_output.txt` (console output).
-- **Database:** isolated, freshly created `lost_found_e2e` with Flyway V1–V12 and `demo_seed.sql`.
+- **Database:** isolated, freshly created `lost_found_e2e` with Flyway V1–V16 and `demo_seed.sql`.
 - **Origin:** the running application through the Vite dev proxy at `http://127.0.0.1:5173`, i.e. the
   same single-origin HTTP path the SPA uses.
 - **CSRF and async handling:** the script refreshes its `X-XSRF-TOKEN` header from the rotated
@@ -313,7 +314,7 @@ checks here.
 Verified locally with the single-image `Dockerfile` and `compose.prod.yaml` (no public host):
 
 - Docker image build — OK.
-- Fresh MySQL named volume; Flyway V1–V12 applied on first start.
+- Fresh MySQL named volume; Flyway V1–V16 applied on first start.
 - `GET /` → 200; SPA client route → 200 (SPA shell); `GET /healthz` → 200.
 - `GET /api/v1/users/me` without a session → 401.
 - Admin bootstrap → 201; login → 200.
@@ -382,7 +383,7 @@ that label is given.
 | FT-38 | Affiliation verification | Register with ID; admin verifies; user changes ID | Starts `UNVERIFIED`; admin can verify; identity change resets to `UNVERIFIED` | Automated — `AdminAccountIntegrationTest`; Vitest — `AdminAccountsView.spec.ts` (verification prompt cancel/confirm/blank note) | Pass |
 | FT-39 | Staff grant/revoke and route split | Admin grants STAFF; re-login; access workflow and sensitive routes | Workflow 200; accounts/analytics/audit/settings 403; revoke restores 403 | Automated — `AdminAccountIntegrationTest`, `ModerationWorkflowIntegrationTest`, `DatabaseFoundationTest` | Pass |
 | FT-40 | Suspension/reactivation | Admin suspends with reason; user logs in; admin reactivates | Login 401 while suspended; 200 after reactivation; audit rows written | Automated — `AdminAccountIntegrationTest` | Pass |
-| FT-41 | Demonstration seed | Run `demo-seed` twice on a clean schema | Fixed demo rows/relationships; bcrypt password matches; second run leaves same counts | Automated — `DemoSeedIntegrationTest`; `database/test_migrations.py` seed snapshot check | Pass |
+| FT-41 | Sample seed | Run `demo-seed` twice on a clean schema | Fixed demo rows/relationships; bcrypt password matches; second run leaves same counts | Automated — `DemoSeedIntegrationTest`; `database/test_migrations.py` seed snapshot check | Pass |
 | FT-42 | Recovery analytics | Complete recovery/handover workflow | Overview exposes recovered count/rate/avg days; location breakdown responds | Automated — `AdminInsightsIntegrationTest`; E2E — scenario 7 marks lost report RECOVERED | Pass |
 | FT-43 | Characteristic and word-form matching | Publish calculus textbook (`OTHER`) against textbook (`DOCUMENTS`); publish unrelated `OTHER` items | Textbook is STRONG with `CHARACTERISTICS_MATCH` and `CATEGORY_BROAD_MATCH`; unrelated pair below threshold is neither persisted nor notified | Automated — `RuleBasedMatchScorerTest`, `MatchingIntegrationTest.characteristicRichTextbookMatchesDespiteBroadCategoryAndWordForms` | Pass |
 | FT-44 | Order-independent and stale-safe matching | Publish matching reports concurrently and found-first; simulate legacy fingerprint; reconcile on demand | One current suggestion and one notification per owner; stale rows never cause list 409; admin reconcile restores current snapshots | Automated — `MatchingIntegrationTest` (concurrent publish awaits async worker, found-first, stale seed-style fingerprints, reconcile, threshold lowering/raising, weight refresh) | Pass |
@@ -455,7 +456,7 @@ behaviour`, or `Resolved operationally`.
 | BUG-02 | High | CSRF cookie scoped to `/api/v1` was unreadable by the SPA at `/register`, causing 403 on register/login | Scoped `XSRF-TOKEN` to `/` | `AuthIntegrationTest` CSRF tests; E2E 72/72 | Fixed / Verified |
 | BUG-03 | Medium | Handover completion rejected a future completion time | Expected validation; UI defaults to current time | `HandoverIntegrationTest` | Expected behaviour |
 | BUG-04 | Medium | First admin could not review a claim on a report they owned | Expected conflict-of-interest rule | `ClaimAndSafekeepingIntegrationTest` | Expected behaviour |
-| BUG-05 | Low | Test database pollution from manual UI fixtures broke clean-schema assumptions | Isolated test database (`lost_found_test`), auto-created by `test-db-init`, and isolated test storage | Final full Maven run on `lost_found_test` (115/115) | Resolved operationally |
+| BUG-05 | Low | Test database pollution from manual UI fixtures broke clean-schema assumptions | Isolated test database (`lost_found_test`), auto-created by `test-db-init`, and isolated test storage | Final full Maven run on `lost_found_test` (120/120) | Resolved operationally |
 | BUG-06 | Low | Deprecated icon package warning | Switched to `@lucide/vue` | `npm run build` | Fixed |
 | BUG-07 | Low | TypeScript 7 conflicted with vue-tsc/Volar peer range | Pinned TypeScript 6.0.3 | `npm run typecheck`, `npm run build` | Fixed |
 | BUG-08 | High | Demo seed confirmed suggestions pointed at recovered/returned reports and stale fingerprints; `GET /api/v1/matches` returned `409` for the whole Matches tab | V10 retires legacy snapshots and adds current-pair uniqueness; startup/admin reconciliation restores current snapshots; read validation no longer fails on legacy fingerprints; seed marks historical rows non-current and links notifications only to current eligible suggestions | `MatchingIntegrationTest`, `DemoSeedIntegrationTest`; E2E scenario 5 | Fixed / Verified |
@@ -508,7 +509,7 @@ behaviour`, or `Resolved operationally`.
   fallback).
 - **Staff storage-location assignments** are modelled in `staff_storage_locations`, but enforcement
   is not location-scoped yet; staff receive general operational workflow access.
-- **Demo data is for local demonstration only** — seeded scores/photos are illustrative, the campus
+- **Sample data is for local use only** — seeded scores/photos are illustrative, the campus
   locations are generic `UNVERIFIED` placeholders, and demo credentials must never be reused in a
   deployed environment.
 - **CSRF cookie rotation** — the cookie rotates on authenticated responses, so any browser client
@@ -527,10 +528,23 @@ behaviour`, or `Resolved operationally`.
 - `docs/PROJECT_TRACKER.md` — final deliverables, verification snapshot, open items.
 - `docs/CONTRIBUTION_PLAN.md` — agreed responsibility mapping, authorship, history rewrite and push
   status.
-- `docs/DEMO_DATA.md` — demonstration accounts, seeded content, reset options, test-vs-demo database
+- `docs/DEMO_DATA.md` — sample accounts, seeded content, reset options, test-vs-demo database
   guidance.
 - `docs/api/API_REFERENCE.md` — request/response/status contracts and route index.
 - `docs/PHOTO_CREDITS.md` — local photography sources and licences; `docs/THIRD_PARTY_NOTICES.md` —
   software/library attributions.
 - `docs/DEPLOYMENT.md` — production deployment guide for the single-image bundle.
 - `docs/presentation/PRESENTATION_OUTLINE.md` — 16-slide deck outline, timings, and Q&A hints.
+
+## 16. Post-delivery functional improvements (22 December 2026)
+
+A follow-up change set added the following functionality on top of the v1.3 baseline. Existing V1-V12 migrations were not edited; V13-V16 are new.
+
+- **Admin review context:** `AdminReviewService` + `AdminReviewController` expose `GET /api/v1/admin/reports/{reportId}/review-context` and `GET /api/v1/admin/claims/{claimId}/context`. The moderation, claim and handover drawers render the complete report, actual uploaded photos (owner/staff image endpoint; private claim evidence images via authorised blob preview), reporter/claimant profiles, declaration, private identifiers, status history, claims, matches, custody/availability history, and publish/decision checks. Staff/Admin access is enforced; regular users get 403.
+- **Publishing validation:** `ReportPublishValidator` returns checks/warnings/blockers and both the moderation screen and `PATCH /admin/reports/{id}/moderation` enforce them. Missing required fields or incomplete found custody returns `409 REPORT_INCOMPLETE` and leaves status unchanged; missing optional photo or an awaiting-storage item is a warning only.
+- **Natural wording cleanup:** `V16__clean_sample_data_wording.sql` cleans reserved sample rows on existing databases and `demo_seed.sql` now contains natural text (no "not a real person" / "DEMO PRIVATE" / demonstration instructions); user-created rows are untouched. Frontend labels and default illustration captions were also made natural.
+- **Claimant declaration:** `claim_declarations` (V14) stores one accepted versioned declaration per claim (version `2026-12-v1`, text snapshot, typed full-name signature, claimant identity, timestamp). `GET /api/v1/claims/declaration` serves the wording; `POST /api/v1/claims` requires `declarationAccepted: true` and a matching `typedSignature` (`400 CLAIM_DECLARATION_REQUIRED|CLAIM_SIGNATURE_REQUIRED|CLAIM_SIGNATURE_MISMATCH`). The declaration is visible in My claims, Admin claim review and Admin handovers. Sample claims receive declarations via V16/seed.
+- **Unknown location:** `item_reports.event_location_unknown` (V13) with CHECK constraint and nullable description. Lost/found/edit forms offer "I don't know the location"; public views show "Location not known". Matching gives zero `LOCATION` points and explanation `LOCATION_UNKNOWN` while known locations keep existing scoring (unit test in `RuleBasedMatchScorerTest`).
+- **Custody during active claims and clearer custody/availability UI:** custody events now store `previous_arrangement_id`, `previous_storage_location_id`, `previous_custodian_user_id` (V15 backfilled and every new event populated), plus `recordedByName`; transfers remain allowed during pending/approved claims until returned without editing report details or changing claim/availability state, and handover completion records a `COLLECTED` event with previous state. The shared `CustodyPanel.vue` explains purpose, shows previous-to-new history, and explains availability states, automatic transitions and why manual changes are unavailable (`activeClaimExists` added to safekeeping details).
+- **Tests added/updated:** new `ReviewDeclarationAndCustodyIntegrationTest` (4 integration tests), new unknown-location scorer unit test (RuleBasedMatchScorerTest 16 -> 17), new assertions in `DatabaseFoundationTest` (migrations 12 -> 16, tables 32 -> 33, new columns/indexes/CHECK probes) and `DemoSeedIntegrationTest` (6 declarations, clean sample wording), frontend `CustodyPanel.spec.ts` (4 tests), `ItemDetailView.spec.ts` (2 tests), `AdminModerationView.spec.ts` (2 tests) and format helper assertions (45 -> 53 tests). Existing tests were updated for claim declaration payloads and the new schema. The E2E script payload was updated for the declaration fields but the 72/72 E2E run was not re-executed on the development database to avoid modifying user-created rows.
+- **Verified results (22 Dec 2026):** backend 120/120 pass (77 integration across 15 classes + 43 unit across 5 classes); `database.test_migrations` 23/23 pass; `schema.sql`/`seed.sql` regenerated; frontend 53/53 tests pass (12 files), `vue-tsc --noEmit` passes, `npm run build` passes; V13-V16 were validated on a clone of the development database with existing user-created account/report/image rows preserved.

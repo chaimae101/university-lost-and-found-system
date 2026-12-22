@@ -8,7 +8,7 @@ Two sets are kept here:
 
 - the **current final set** in [`final-2026-12-21/`](final-2026-12-21/) — 21 Chromium viewport
   screenshots captured on **21 December 2026** against the isolated, freshly migrated and
-  demo-seeded `lost_found_e2e` database (Flyway V1–V12 + `database/demo_seed.sql`);
+  demo-seeded `lost_found_e2e` database (Flyway V1–V16 + `database/demo_seed.sql`);
 - the **original 9 screenshots** in this folder — Dec 2026, before V12 (some before the editorial
   redesign). They are kept as historical before/after evidence.
 
@@ -60,7 +60,7 @@ proxy and backed by the isolated `lost_found_e2e` database.
 | `08-redesign-admin-analytics.jpeg` | **After redesign** — navy admin header, metric cards, and the new cobalt/coral/lavender chart palette. |
 | `09-redesign-responsive.jpeg` | **After redesign** — public home, item detail, report form, browse, and account administration at 390/834/1280 px viewport widths. |
 
-The demonstration accounts, reports, and photos are synthetic and loaded through the opt-in
+The sample accounts, reports, and photos are synthetic and loaded through the opt-in
 `database/demo_seed.sql` (plus browser- or E2E-created test images). The original set was captured
 before V12 (image-origin provenance, `rules-v3` photo similarity); for current evidence use
 `final-2026-12-21/`.

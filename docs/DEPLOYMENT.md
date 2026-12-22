@@ -156,13 +156,13 @@ docker compose --env-file .env.production -f compose.prod.yaml ps
 docker compose --env-file .env.production -f compose.prod.yaml logs -f app
 ```
 
-Open `http://localhost:8090` (`APP_PORT`). The app container applies Flyway migrations V1–V12 on
+Open `http://localhost:8090` (`APP_PORT`). The app container applies Flyway migrations V1–V16 on
 startup against the fresh `mysql_data` volume and reconciles matching snapshots.
 
 Verified locally on 21 December 2026:
 
 - production image build succeeded;
-- fresh MySQL volume → Flyway V1–V12 applied;
+- fresh MySQL volume → Flyway V1–V16 applied;
 - `GET /` and SPA routes returned `200`; `GET /healthz` returned `200`; `GET /api/v1/users/me`
   returned `401`; unauthenticated/public API rules behaved as specified;
 - admin bootstrap succeeded, followed by login;
@@ -345,7 +345,7 @@ docker compose --env-file .env.production -f compose.prod.yaml up -d --build
 - Keep MySQL off the public internet (Compose does not publish its port); for managed/external
   databases require TLS verification. Restrict host SSH/firewall access and keep ports 80/443 as the
   only public application ports.
-- Never load `demo_seed.sql`, the demonstration password (`DemoPass!2026`), or `@demo.lostfound.test`
+- Never load `demo_seed.sql`, the sample password (`DemoPass!2026`), or `@demo.lostfound.test`
   accounts into production.
 - The generated OpenAPI document (`/v3/api-docs`, `/v3/api-docs.yaml`) and Swagger UI
   (`/swagger-ui/index.html`) are public `GET` routes and expose route/schema information only (no

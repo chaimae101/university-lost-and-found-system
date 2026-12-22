@@ -237,7 +237,7 @@ add_text(slide, "A privacy-minded campus desk with explainable photo + text matc
          0.82, 4.02, 6.6, 0.9, 14.5, False, RGBColor(0xDD, 0xE2, 0xF2))
 add_pill(slide, "Vue 3 · TypeScript · Vite", 0.82, 5.08, 2.35, 0.36, COBALT, WHITE, 10)
 add_pill(slide, "Spring Boot 4.2 · Java 21", 3.28, 5.08, 2.55, 0.36, LIME, NAVY, 10)
-add_pill(slide, "MySQL 8.4 · Flyway V1–V12", 5.94, 5.08, 2.5, 0.36, LAVENDER, NAVY, 10)
+add_pill(slide, "MySQL 8.4 · Flyway V1–V16", 5.94, 5.08, 2.5, 0.36, LAVENDER, NAVY, 10)
 add_text(slide, "Chaima Abouhas  ·  Bouchra Ouakili  ·  Ilyass Ougaaddi  ·  Ghita Sadek", 0.82, 6.05, 7.2, 0.35, 13, True, WHITE)
 add_text(slide, "Course project · Final presentation · 25 December 2026", 0.82, 6.45, 7.2, 0.3, 11, False, RGBColor(0xB9, 0xC0, 0xDA))
 add_picture(slide, "01-home-guest.png", 8.0, 1.25, 4.9, 4.2, shadow=CORAL, frame=WHITE, pad=0.05, offset=0.08)
@@ -313,7 +313,7 @@ add_arrow_shape(slide, 3.2, 2.28, 0.32, 0.32)
 add_arrow_shape(slide, 6.31, 2.28, 0.32, 0.32)
 add_box_text(slide, 6.65, 1.92, 2.75, 1.05, "Security filter chain\nJWT cookie/bearer · CSRF guard", fill=CORAL, color=NAVY, size=11.5)
 add_arrow_shape(slide, 9.41, 2.28, 0.32, 0.32)
-add_box_text(slide, 9.75, 1.92, 2.9, 1.05, "Controllers (19)\n94 REST routes · /api/v1", fill=NAVY, color=WHITE, size=12)
+add_box_text(slide, 9.75, 1.92, 2.9, 1.05, "Controllers (20)\n97 REST routes · /api/v1", fill=NAVY, color=WHITE, size=12)
 
 # middle: services box
 add_rect(slide, 3.55, 3.38, 6.05, 1.62, CREAM, line=NAVY, radius=0.06)
@@ -326,7 +326,7 @@ add_arrow_shape(slide, 8.05, 3.0, 0.3, 0.34, "down")
 add_arrow_shape(slide, 10.55, 3.0, 0.3, 0.34, "down")
 
 # bottom targets
-add_box_text(slide, 0.65, 5.35, 2.9, 1.12, "MySQL 8.4 / InnoDB\n32 tables · 55 FKs · Flyway V1–V12", fill=NAVY, color=WHITE, size=11.5)
+add_box_text(slide, 0.65, 5.35, 2.9, 1.12, "MySQL 8.4 / InnoDB\n33 tables · 59 FKs · Flyway V1–V16", fill=NAVY, color=WHITE, size=11.5)
 add_box_text(slide, 3.75, 5.35, 2.75, 1.12, "Private file stores\nreport-images · private-evidence", fill=PAPER, color=NAVY, size=10.5, line=NAVY)
 add_box_text(slide, 6.7, 5.35, 2.55, 1.12, "STOMP WebSocket\n/user/queue/notifications", fill=PAPER, color=NAVY, size=10.5, line=NAVY)
 add_box_text(slide, 9.45, 5.35, 3.2, 1.12, "Async matching worker\nrecompute · retry · repair", fill=LIME, color=NAVY, size=11.5)
@@ -348,7 +348,7 @@ add_notes(slide,
 # ---------------------------------------------------------------------------
 slide = base_slide("04 · Database", "Data model: MySQL enforces the invariants", 5)
 metrics = [("32", "tables", NAVY, WHITE), ("55", "foreign keys", COBALT, WHITE), ("113", "indexes", CREAM, NAVY),
-           ("20", "unique keys", LAVENDER, NAVY), ("31", "CHECK constraints", MINT, NAVY), ("V1–V12", "Flyway migrations", LIME, NAVY)]
+           ("21", "unique keys", LAVENDER, NAVY), ("33", "CHECK constraints", MINT, NAVY), ("V1–V16", "Flyway migrations", LIME, NAVY)]
 for index, (value, label, fill, color) in enumerate(metrics):
     x = 0.65 + (index % 3) * 1.97
     y = 1.85 + (index // 3) * 1.0
@@ -356,7 +356,7 @@ for index, (value, label, fill, color) in enumerate(metrics):
     add_text(slide, value, x + 0.12, y + 0.08, 1.6, 0.42, 21 if len(value) < 4 else 17, True, color, DISPLAY)
     add_text(slide, label.upper(), x + 0.12, y + 0.54, 1.62, 0.25, 7.5, True, color)
 add_paragraphs(slide, [
-    "32 application tables in third normal form (3NF); 33 primary-key constraints; every FK backed by an index.",
+    "33 application tables in third normal form (3NF); 33 primary-key constraints; every FK backed by an index.",
     "Generated nullable unique keys enforce one active claim, one current match snapshot, and one active handover per item.",
     "Append-only histories for publication, recovery, availability, custody, claims, responses, match review, handovers and audit.",
     "Immutable match snapshots keyed by pair + version + SHA-256 fingerprint; V12 adds image_origin provenance.",
@@ -388,8 +388,8 @@ for (x1, x2) in [(7.91, 7.91), (9.84, 9.84), (11.77, 11.77)]:
         add_line(slide, x1, y1, x2, y2, NAVY, 1.25)
 add_text(slide, "Core relationships (simplified overview; the design report contains the 32-table ERD)", 6.98, 6.55, 5.6, 0.22, 8, True, MUTED)
 add_notes(slide,
-    "[2:00–2:30] The schema is the backbone of the system. It has 32 application tables across 12 Flyway migrations, with 55 foreign keys, 113 indexes, 20 unique constraints "
-    "and 31 CHECK constraints. The design puts concurrency invariants into MySQL itself — for example generated nullable unique keys guarantee only one active claim per "
+    "[2:00–2:30] The schema is the backbone of the system. It has 33 application tables across 12 Flyway migrations, with 59 foreign keys, 118 indexes, 21 unique constraints "
+    "and 33 CHECK constraints. The design puts concurrency invariants into MySQL itself — for example generated nullable unique keys guarantee only one active claim per "
     "claimant and item, and only one current snapshot per lost/found pair. Every state change leaves an append-only history row, and private evidence bytes never enter the database. "
     "V12 added image_origin so genuine uploads can be distinguished from derived placeholder illustrations.")
 
@@ -579,7 +579,7 @@ add_paragraphs(slide, [
     ("State handling. ", "Shared loading blocks, empty states, error notices, toasts, pagination and filters; analytics period changes show loading and error handling."),
     ("Accessibility. ", "Skip link, focus styles, labels and aria on icons, reduced-motion support, drawer dialogs with role=dialog, aria-modal, Escape and focus restoration."),
     ("Charts that explain themselves. ", "Every Chart.js panel has an empty state and a <details> data table; match cards show the top three factors by points with decimal scores."),
-    ("Tested. ", "45 Vitest tests across 9 files cover timezone round-trips, auth state, CSRF/API errors, cancel behaviour, partial photo upload, chart states and match display; vue-tsc and Vite build pass."),
+    ("Tested. ", "53 Vitest tests across 12 files cover timezone round-trips, auth state, CSRF/API errors, cancel behaviour, partial photo upload, chart states and match display; vue-tsc and Vite build pass."),
 ], 0.65, 1.95, 6.3, 4.75, size=10.9, spacing=7.5)
 add_picture(slide, "15-user-desk-welcome.png", 7.2, 1.85, 5.45, 3.55, shadow=CORAL, frame=NAVY)
 add_picture(slide, "16-user-matches-cards.png", 7.2, 5.5, 5.45, 1.15, shadow=None, frame=NAVY, pad=0.04, offset=0)
@@ -595,7 +595,7 @@ add_notes(slide,
 # ---------------------------------------------------------------------------
 slide = base_slide("12 · Verification", "Tested at every layer — current tree, 21 Dec 2026", 13)
 stat_cards = [
-    ("115", "backend tests", "73 integration · 42 unit\n0 failures · 0 skipped", NAVY, WHITE),
+    ("120", "backend tests", "77 integration · 43 unit\n0 failures · 0 skipped", NAVY, WHITE),
     ("19", "database checks", "schema, seeds, constraints\n+ 7 orphan FK probes rejected", COBALT, WHITE),
     ("45", "frontend tests", "9 Vitest files\n+ typecheck + production build", LAVENDER, NAVY),
     ("72/72", "E2E scenarios", "fresh isolated DB via Vite proxy\nscript + report committed", LIME, NAVY),
@@ -610,12 +610,12 @@ add_paragraphs(slide, [
     ("Backend coverage. ", "Auth + CSRF (incl. cookie-authenticated mutations), RBAC, reports, images, claims/evidence, safekeeping, handovers, matching (thresholds, weights, DEFAULT vs uploads, duplicate cap, concurrency), notifications REST + WebSocket, analytics/audit, SPA shell/health, DB foundation."),
     ("Regression tests for this phase. ", "H-1 timezone round-trips, H-2 API config, M-1…M-4 frontend fixes, CSRF guard bypass, settings refresh, image pixel limits, bounded cache, 5-photo race, recompute retry/recovery, symmetry swap."),
     ("Real-browser checks. ", "Chromium: guest home, admin login, POST /notifications/read-all → 200, analytics 5 charts + 5 data tables, dialog role/aria-modal/Escape/focus, logout, user login; no console errors beyond the expected guest 401 probe."),
-    ("Interactive API docs. ", "Generated OpenAPI 3.1 at /v3/api-docs and Swagger UI at /swagger-ui/index.html (94 operations, 76 paths, infrastructure routes hidden); API auth/CSRF unchanged."),
+    ("Interactive API docs. ", "Generated OpenAPI 3.1 at /v3/api-docs and Swagger UI at /swagger-ui/index.html (97 operations, 79 paths, infrastructure routes hidden); API auth/CSRF unchanged."),
     ("Evidence in repo. ", "docs/testing/e2e/ (script, 72/72 report, output) · docs/testing/screenshots/final-2026-12-21/ (21 fresh screenshots) · TEST_REPORT.md with per-class counts and bug log."),
 ], 0.65, 3.72, 12.0, 3.1, size=10.2, spacing=6.5)
 add_notes(slide,
-    "[6:35–7:10] On 21 December we re-ran everything on the final tree. Backend: 115 tests, all passing - 73 integration tests across 14 Spring Boot test classes and 42 unit tests, including the new OpenAPI/Swagger checks. "
-    "Database: 19 static migration checks, plus live probes showing orphans are rejected by MySQL. Frontend: 45 Vitest tests, type-check and production build. End-to-end: all 72 "
+    "[6:35–7:10] On 21 December we re-ran everything on the final tree. Backend: 120 tests, all passing - 77 integration tests across 15 Spring Boot test classes and 43 unit tests, including the new OpenAPI/Swagger checks. "
+    "Database: 23 static migration checks, plus live probes showing orphans are rejected by MySQL. Frontend: 53 Vitest tests, type-check and production build. End-to-end: all 72 "
     "scenarios passed against a freshly migrated, demo-seeded isolated database, including the new CSRF enforcement and asynchronous matching. We also drove the app in a real "
     "Chromium browser and captured 21 fresh screenshots. The API also exposes generated OpenAPI 3.1 docs at /v3/api-docs and Swagger UI at /swagger-ui/index.html, covered by two new integration tests. The Test Report lists every class and the bug log; nothing in this deck is an unexecuted claim.")
 
@@ -630,13 +630,13 @@ add_box_text(slide, 3.12, 1.95, 2.15, 0.9, "Caddy 2.10\nauto TLS · WebSocket", 
 add_arrow_shape(slide, 5.32, 2.25, 0.28, 0.3)
 add_box_text(slide, 5.65, 1.86, 3.2, 1.08, "App container (single image)\nSpring Boot 4.2 + built Vue SPA\n/healthz · non-root user", fill=COBALT, color=WHITE, size=10.5)
 add_arrow_shape(slide, 8.9, 2.25, 0.28, 0.3)
-add_box_text(slide, 9.23, 1.86, 3.4, 1.08, "MySQL 8.4 container\nFlyway V1–V12 on startup\nprivate network · named volume", fill=NAVY, color=WHITE, size=10.2)
+add_box_text(slide, 9.23, 1.86, 3.4, 1.08, "MySQL 8.4 container\nFlyway V1–V16 on startup\nprivate network · named volume", fill=NAVY, color=WHITE, size=10.2)
 add_box_text(slide, 5.65, 3.18, 3.2, 0.62, "Volumes: report_images · private_evidence", fill=LIME, color=NAVY, size=9.3, line=NAVY)
 add_box_text(slide, 0.65, 3.18, 4.65, 0.62, "compose.prod.yaml + Caddyfile + .env.production.example", fill=CREAM, color=NAVY, size=9.6, line=NAVY)
 add_paragraphs(slide, [
     ("Reproducible image. ", "Dockerfile: node:24 builds the SPA → Maven packages the API with migrations → eclipse-temurin:21-jre runs both; PORT honoured; storage under /data."),
     ("Production checklist built in. ", "COOKIE_SECURE=true, FRONTEND_ORIGIN = public HTTPS origin, new JWT/DB/bootstrap secrets, admin bootstrap once, no demo data, persistent volumes, /healthz."),
-    ("Verified locally on 21 Dec 2026. ", "Fresh MySQL volume → V1–V12; / and SPA routes 200; bootstrap + login; POST without XSRF → 403, with → 201; report + photo upload; public image; container restart kept report + image."),
+    ("Verified locally on 21 Dec 2026. ", "Fresh MySQL volume → V1–V16; / and SPA routes 200; bootstrap + login; POST without XSRF → 403, with → 201; report + photo upload; public image; container restart kept report + image."),
     ("Public cloud status (honest). ", "No cloud account/credential was available in this environment, so a public HTTPS URL has NOT been deployed or claimed yet. The bundle and runbook are ready for a Docker host / PaaS."),
 ], 0.65, 4.05, 7.3, 2.75, size=10.5, spacing=7)
 add_picture(slide, "04-admin-analytics-charts-lower.png", 8.25, 4.02, 4.42, 2.55, shadow=CORAL, frame=NAVY)
@@ -695,8 +695,8 @@ add_rect(slide, 9.2, -1.0, 5.6, 5.6, NAVY_2, shape=MSO_SHAPE.OVAL)
 add_text(slide, "WHERE WE ARE", 0.8, 0.7, 8, 0.3, 12, True, LIME)
 add_text(slide, "Delivered, verified —\nand honest about what is next.", 0.76, 1.1, 9.6, 1.6, 32, True, WHITE, DISPLAY)
 add_paragraphs(slide, [
-    ("Delivered. ", "Full-stack lost & found desk: 94 API routes, 32-table schema, rules-v3 photo + text matching, claims/evidence, custody, handovers, notifications, analytics, audit, and a redesigned accessible SPA."),
-    ("Verified. ", "115 backend tests, 19 DB checks, 45 frontend tests, 72/72 E2E scenarios, real browser checks and 21 fresh screenshots — all on the 21 December tree."),
+    ("Delivered. ", "Full-stack lost & found desk: 97 API routes, 33-table schema, rules-v3 photo + text matching, claims/evidence, custody, handovers, notifications, analytics, audit, and a redesigned accessible SPA."),
+    ("Verified. ", "120 backend tests, 23 DB checks, 53 frontend tests, 72/72 E2E scenarios, real browser checks and 21 fresh screenshots — all on the 21 December tree."),
     ("Prepared. ", "Reproducible tests, corrected SRS/design/API/test docs, rebuilt presentation, single-image Docker deployment with Caddy HTTPS and persistent volumes (verified locally)."),
     ("Next. ", "Public HTTPS deployment once provider credentials are available; Git remote alignment with explicit authorization; perceptual duplicate-image hashing; broader browser automation in CI; further matching heuristic tuning."),
 ], 0.8, 2.95, 7.6, 3.25, size=11.2, color=RGBColor(0xDD, 0xE2, 0xF2), spacing=8, bold_color=LIME)
@@ -704,7 +704,7 @@ add_text(slide, "Questions?", 0.8, 6.35, 6, 0.6, 28, True, LIME, DISPLAY)
 add_text(slide, "Report it  ·  Find it  ·  Claim it  ·  Get it back", 7.0, 6.55, 5.5, 0.35, 12.5, True, WHITE, align=PP_ALIGN.RIGHT)
 add_footer(slide, 16, dark=True)
 add_notes(slide,
-    "[8:25–9:00 + Q&A] To conclude: the system is complete end to end and verified on the current tree - 115 backend tests, 19 database checks, 45 frontend tests, 72 end-to-end "
+    "[8:25–9:00 + Q&A] To conclude: the system is complete end to end and verified on the current tree - 120 backend tests, 23 database checks, 53 frontend tests, 72 end-to-end (21 Dec; script updated) "
     "scenarios and fresh browser evidence. The documentation set is accurate, the presentation is rebuilt, and a single-image Docker deployment is ready and locally verified. "
     "The one thing we are not claiming is a public cloud URL, because no provider credentials were available; that is the first next step. Thank you — we are happy to take questions "
     "on architecture, database keys, security, matching, testing, or team contributions.")

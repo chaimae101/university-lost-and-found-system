@@ -2,7 +2,7 @@
 
 Version: `v1` · Base path: `/api/v1` · Content type: `application/json` (multipart for uploads)
 
-This reference documents the final REST API: **94 endpoint mappings under `/api/v1` across 19
+This reference documents the final REST API: **97 endpoint mappings under `/api/v1` across 20
 controllers**, plus the infrastructure routes `GET /healthz` and the SPA shell forwarding described
 in section 13. The complete route index is in section 1.1. This document is the detailed
 hand-maintained contract; it is complemented by a **generated OpenAPI 3.1 specification**:
@@ -12,7 +12,7 @@ hand-maintained contract; it is complemented by a **generated OpenAPI 3.1 specif
   `/swagger-ui.html`).
 - **Raw OpenAPI document:** `GET /v3/api-docs` (JSON) and `GET /v3/api-docs.yaml` (YAML).
 
-The generated document covers all 94 `/api/v1` operations across 76 paths and is produced from the
+The generated document covers all 97 `/api/v1` operations across 79 paths and is produced from the
 real controller mappings and request/response records; the `/healthz` and SPA-forwarding routes
 are hidden with `@Hidden`. Swagger UI and the OpenAPI document are public `GET` routes, while the
 API endpoints keep their authentication and CSRF rules. Swagger UI's request interceptor mirrors
@@ -125,7 +125,7 @@ listed where required. Mutations also require the CSRF cookie/header pair unless
 | `GET` | `/api/v1/storage-arrangements` | Public |
 | `GET` | `/api/v1/storage-locations` | Public |
 
-#### Public items, reports, moderation, and report images (17)
+#### Public items, reports, moderation, and report images (18)
 
 | Method | Path | Access |
 |---|---|---|
@@ -145,13 +145,15 @@ listed where required. Mutations also require the CSRF cookie/header pair unless
 | `DELETE` | `/api/v1/reports/{reportId}/images/{imageId}` | Auth (owner) + CSRF |
 | `GET` | `/api/v1/admin/reports` | `STAFF` or `ADMIN` |
 | `GET` | `/api/v1/admin/reports/{reportId}` | `STAFF` or `ADMIN` |
+| `GET` | `/api/v1/admin/reports/{reportId}/review-context` | `STAFF` or `ADMIN` |
 | `PATCH` | `/api/v1/admin/reports/{reportId}/moderation` | `STAFF` or `ADMIN` + CSRF |
 
-#### Claims and private evidence (11)
+#### Claims and private evidence (13)
 
 | Method | Path | Access |
 |---|---|---|
-| `POST` | `/api/v1/claims` | Auth + CSRF |
+| `GET` | `/api/v1/claims/declaration` | Auth |
+| `POST` | `/api/v1/claims` | Auth + CSRF (accepts declaration + typed signature) |
 | `GET` | `/api/v1/claims` | Auth (claimant's claims) |
 | `GET` | `/api/v1/claims/{claimId}` | Auth (claimant only) |
 | `POST` | `/api/v1/claims/{claimId}/cancel` | Auth (claimant) + CSRF |
@@ -160,6 +162,7 @@ listed where required. Mutations also require the CSRF cookie/header pair unless
 | `GET` | `/api/v1/claims/{claimId}/evidence/{evidenceId}` | Auth (claimant only) |
 | `GET` | `/api/v1/admin/claims` | `STAFF` or `ADMIN` |
 | `GET` | `/api/v1/admin/claims/{claimId}` | `STAFF` or `ADMIN` |
+| `GET` | `/api/v1/admin/claims/{claimId}/context` | `STAFF` or `ADMIN` |
 | `PATCH` | `/api/v1/admin/claims/{claimId}/status` | `STAFF` or `ADMIN` + CSRF |
 | `GET` | `/api/v1/admin/claims/{claimId}/evidence/{evidenceId}` | `STAFF` or `ADMIN` |
 
@@ -426,15 +429,19 @@ Authenticated + CSRF.
   "categoryId": 3,
   "eventLocationId": null,
   "eventLocationDescription": "North Library second floor",
+  "eventLocationUnknown": false,
   "occurredAt": "2026-12-11T15:30:00",
   "privateIdentifiers": "Optional private mark"
 }
 ```
 
 `title` max 160, `publicDescription` max 5,000, `eventLocationDescription` max 200,
-`privateIdentifiers` max 4,000 characters. **201** `OwnedReportResponse` with
-`publicationStatus: "SUBMITTED"`. Errors: `400` validation, `400 INVALID_CATEGORY`,
-`400 INVALID_EVENT_LOCATION`.
+`privateIdentifiers` max 4,000 characters. Set `eventLocationUnknown: true` with a null/blank
+description and null location id when the reporter does not know the location; the DB CHECK
+requires unknown reports to carry no location fields and known reports to have non-blank text.
+**201** `OwnedReportResponse` with `publicationStatus: "SUBMITTED"`. Errors: `400` validation,
+`400 INVALID_CATEGORY`, `400 INVALID_EVENT_LOCATION`, `400 INVALID_LOCATION_CHOICE` (unknown plus
+a location field), `400 LOCATION_DESCRIPTION_REQUIRED` (neither description nor unknown).
 
 ### POST `/reports/found`
 
@@ -454,14 +461,26 @@ request must satisfy that policy (`400 INVALID_STORAGE_ARRANGEMENT`,
 is an optional hint for items requiring special care; it does not register the item with the police
 or assert an official procedure. **201** `OwnedReportResponse`.
 
+### GET `/admin/reports/{reportId}/review-context`
+
+`STAFF` or `ADMIN`; regular users receive `403`. **200** `ReportReviewContextResponse`: `report`
+(`OwnedReportResponse` with private identifiers and image metadata), `reporter` (profile summary),
+`categoryName`, `locationName`, `statusHistory[]`, `safekeeping` (`SafekeepingDetailsResponse` for
+found reports, otherwise `null`), `claims[]` (found reports), `matches[]` (`suggestionId`,
+`lostReportId`, `lostTitle`, `foundReportId`, `foundTitle`, `score`, `strength`, `reviewStatus`,
+`currentSnapshot`, `createdAt`), `publishAllowed`, `publishChecks[]` (`code`, `label`, `severity`,
+`passed`, `message`), `blockers[]`, `warnings[]`. Uploaded report photos are served by
+`GET /reports/{reportId}/images/{imageId}` (authorised for `STAFF`/`ADMIN` even before publishing).
+
 ### OwnedReportResponse
 
 Returned by report creation, owner read/update/recovery, and admin moderation detail. Fields:
 `reportId`, `reportKind`, `categoryId`, `categoryCode`, `title`, `publicDescription`, `occurredAt`,
 `eventLocationId`, `eventLocationDescription`, `publicationStatus`, `privateIdentifiers`,
 `recoveryStatus`, `foundItemStatus`, `storageArrangementCode`, `valuable`, `images`,
-`imageOrigin`, `defaultImageKey`. `images[]` entries and the two provenance fields follow the same
-rules as section 3.
+`imageOrigin`, `defaultImageKey`, `eventLocationUnknown`. `PublicItemResponse` carries the same
+`eventLocationUnknown` flag and a nullable `eventLocationDescription`. `images[]` entries and the
+two provenance fields follow the same rules as section 3.
 
 ### GET `/reports/mine`
 
@@ -558,11 +577,18 @@ fields).
 { "status": "PUBLISHED", "reason": "Public facts reviewed." }
 ```
 
-Valid transitions: `SUBMITTED`→`IN_REVIEW|PUBLISHED|REJECTED`; `IN_REVIEW`→`SUBMITTED|PUBLISHED|REJECTED`;
-`PUBLISHED`→`EXPIRED|ARCHIVED`. A rejection requires a non-blank reason; the decision is persisted
-with actor/reason in status history, audited, and notified to the reporter, and publication triggers
-asynchronous match recomputation after commit. **204**. Errors: `400 MODERATION_REASON_REQUIRED`,
-`400 INVALID_REPORT_TRANSITION`, `409 REPORT_HAS_ACTIVE_CLAIM`, `409 ITEM_STATE_LOCKED`. Found reports
+Valid transitions: `SUBMITTED`?`IN_REVIEW|PUBLISHED|REJECTED`; `IN_REVIEW`?`SUBMITTED|PUBLISHED|REJECTED`;
+`PUBLISHED`?`EXPIRED|ARCHIVED`. A rejection requires a non-blank reason; the decision is persisted
+with actor/reason in status history, audited, notified to the reporter, and publication triggers
+asynchronous match recomputation after commit.
+
+Publishing validates the report with the same checks returned by `review-context`: missing
+title/description, inactive category, missing date, missing location (neither description nor
+explicit unknown), or a found item without a valid active arrangement, required storage location
+and custodian, or in a reserved/returned state fails with `409 REPORT_INCOMPLETE` and leaves the
+publication status unchanged. A missing optional photo or an `AWAITING_STORAGE` found item is a
+warning only. **204**. Errors: `400 MODERATION_REASON_REQUIRED`, `400 INVALID_REPORT_TRANSITION`,
+`409 REPORT_INCOMPLETE`, `409 REPORT_HAS_ACTIVE_CLAIM`, `409 ITEM_STATE_LOCKED`. Found reports
 with active claims or reserved/returned items cannot be archived or expired.
 
 ## 5. Claims and evidence
@@ -572,17 +598,37 @@ with active claims or reserved/returned items cannot be archived or expired.
 Authenticated + CSRF.
 
 ```json
-{ "foundReportId": 429, "privateSubmission": "A private detail only the owner would know." }
+{
+  "foundReportId": 429,
+  "privateSubmission": "A private detail only the owner would know.",
+  "declarationAccepted": true,
+  "typedSignature": "Chaima Abouhas"
+}
 ```
 
 `privateSubmission` is 20–4,000 characters. The found report must be published/available and not
-owned by the claimant. **201** `ClaimDetailsResponse` with `Location: /api/v1/claims/{claimId}`;
-errors `400`, `404 FOUND_REPORT_NOT_FOUND`, `409 ITEM_NOT_CLAIMABLE`,
-`409 OWN_REPORT_CANNOT_BE_CLAIMED`, `409 DUPLICATE_ACTIVE_CLAIM`.
+owned by the claimant. The current declaration text is available from `GET /claims/declaration`
+(`version`, `title`, `paragraphs`, `text`; version `2026-12-v1`). `declarationAccepted` must be
+`true` and `typedSignature` must match the claimant's account display name after trimming and
+collapsing spaces (case-insensitive); the accepted version, full text snapshot, typed signature,
+claimant identity and acceptance time are stored in `claim_declarations` and returned in
+`ClaimDetailsResponse.declaration`. **201** `ClaimDetailsResponse` with
+`Location: /api/v1/claims/{claimId}`; errors `400`, `400 CLAIM_DECLARATION_REQUIRED`,
+`400 CLAIM_SIGNATURE_REQUIRED|CLAIM_SIGNATURE_MISMATCH`, `404 FOUND_REPORT_NOT_FOUND`,
+`409 ITEM_NOT_CLAIMABLE`, `409 OWN_REPORT_CANNOT_BE_CLAIMED`, `409 DUPLICATE_ACTIVE_CLAIM`.
 
 `ClaimDetailsResponse` fields: `claimId`, `foundReportId`, `reportTitle`, `claimantId`,
 `claimantDisplayName`, `status`, `privateSubmission`, `createdAt`, `updatedAt`, `statusHistory`,
-`claimantResponses`, `evidence` (each entry `{ evidenceId, mediaType, sizeBytes, uploadedAt }`).
+`claimantResponses`, `evidence` (each entry `{ evidenceId, mediaType, sizeBytes, uploadedAt }`),
+`declaration` (`declarationId`, `claimId`, `claimantId`, `claimantDisplayName`,
+`declarationVersion`, `declarationText`, `typedSignature`, `acceptedAt`, or `null` for claims
+created before declarations were introduced).
+
+### GET `/claims/declaration`
+
+Authenticated. Returns the current versioned declaration template: `version` (`2026-12-v1`),
+`title`, `paragraphs[]`, and `text` (paragraphs joined by blank lines). Used by the claim form and
+stored as the snapshot on each new claim.
 
 ### GET `/claims`
 
@@ -626,7 +672,20 @@ Claimant-only. Streams the private file with `Cache-Control: no-store`, `private
 
 ### GET `/admin/claims/{claimId}`
 
-`STAFF` or `ADMIN`. **200** `ClaimDetailsResponse` (private review view).
+`STAFF` or `ADMIN`. **200** `ClaimDetailsResponse` (private review view, including `declaration`).
+
+### GET `/admin/claims/{claimId}/context`
+
+`STAFF` or `ADMIN`; regular users receive `403`. **200** `ClaimReviewContextResponse`:
+`claim` (`ClaimDetailsResponse` incl. declaration, private submission, evidence metadata and
+history), `claimant` (`userId`, `displayName`, `email`, `universityId`, `affiliationType`,
+`department`, `affiliationStatus`, `accountStatus`, `roles`), `report` (the full
+`ReportReviewContextResponse`), `otherClaims[]`, `decisionOpen`, `approvalAllowed`,
+`decisionChecks[]` (`code`, `label`, `severity`, `passed`, `message`), `approvalBlockers[]`,
+`warnings[]`. The claim form and the handover screen use this context to show the signed
+declaration, actual report photos, private evidence previews, matching information, current
+custody/availability history, and the checks that block approval (for example an item that is not
+published or no longer available).
 
 ### PATCH `/admin/claims/{claimId}/status`
 
@@ -652,7 +711,7 @@ EVIDENCE_NOT_FOUND`; `500 EVIDENCE_READ_FAILED` if the stored file cannot be rea
 ## 6. Matching
 
 The matcher is the explainable rule-based scorer `rules-v3` over public report data and actual
-uploaded photo content. Seven weighted factors with default weights:
+uploaded photo content. A report with `eventLocationUnknown: true` never earns `LOCATION` points and is explained as `LOCATION_UNKNOWN`; known-location same-place/shared-term scoring is unchanged. Seven weighted factors with default weights:
 
 | Factor | Default weight | Signal |
 |---|---:|---|
@@ -795,10 +854,15 @@ settings require `ADMIN`.
 ### GET `/admin/found-reports/{reportId}/safekeeping`
 
 `STAFF` or `ADMIN`. **200** `SafekeepingDetailsResponse`: `foundReportId`, `reportTitle`,
-`publicationStatus`, `foundItemStatus`, `currentCustody`, `custodyHistory`, `availabilityHistory`.
-Custody event fields: `custodyEventId`, `eventType`, `arrangementCode`, `arrangementName`,
-`storageLocationId`, `storageLocationCode`, `storageLocationName`, `custodianUserId`,
-`custodianDisplayName`, `recordedBy`, `notes`, `occurredAt`, `recordedAt`. Availability history
+`publicationStatus`, `foundItemStatus`, `currentCustody`, `custodyHistory`, `availabilityHistory`,
+`activeClaimExists`. Custody event fields: `custodyEventId`, `eventType`, `arrangementId`,
+`arrangementCode`, `arrangementName`, `storageLocationId`, `storageLocationCode`,
+`storageLocationName`, `custodianUserId`, `custodianDisplayName`, `recordedBy`,
+`recordedByName`, `notes`, `occurredAt`, `recordedAt`, and previous-state fields
+`previousArrangementId`, `previousArrangementCode`, `previousArrangementName`,
+`previousStorageLocationId`, `previousStorageLocationCode`, `previousStorageLocationName`,
+`previousCustodianUserId`, `previousCustodianDisplayName` (all null for the first event;
+backfilled by V15 for older rows and populated on every new event). Availability history
 fields: `historyId`, `fromState`, `toState`, `changedBy`, `reason`, `changedAt`.
 
 ### POST `/admin/found-reports/{reportId}/safekeeping/events`
@@ -807,21 +871,28 @@ fields: `historyId`, `fromState`, `toState`, `changedBy`, `reason`, `changedAt`.
 
 ```json
 {
-  "eventType": "DEPOSITED",
-  "arrangementCode": "FINDER_HELD",
-  "storageLocationId": null,
-  "custodianUserId": null,
-  "notes": "Stored at the property desk.",
-  "occurredAt": "2026-12-11T16:00:00"
+  "eventType": "TRANSFERRED",
+  "arrangementCode": "DESIGNATED_OFFICE",
+  "storageLocationId": 4,
+  "custodianUserId": 9002,
+  "notes": "Moved from the finder to the campus property desk.",
+  "occurredAt": "2026-12-22T10:15:00"
 }
 ```
 
-Appends custody; validates arrangement requirements and event time (not future-dated, not older than
-the latest event). A complete deposit can move `AWAITING_STORAGE`→`AVAILABLE`. **200** updated
-safekeeping details. Errors: `400 INVALID_STORAGE_ARRANGEMENT|INVALID_STORAGE_LOCATION|
-CUSTODIAN_REQUIRED|STORAGE_LOCATION_REQUIRED|CUSTODY_DETAILS_REQUIRED|CUSTODY_EVENT_IN_FUTURE|
-CUSTODY_EVENT_OUT_OF_ORDER`, `404 FOUND_REPORT_NOT_FOUND`, `409 ITEM_ALREADY_RETURNED|
-CUSTODY_ARRANGEMENT_INACTIVE|INVALID_SAFEKEEPING_TRANSITION|RESERVED_ITEM_TRANSFER_ONLY`.
+Appends a custody event, copying the latest custody event's arrangement/location/custodian into
+the new event's `previous_*` fields and storing `recorded_by` from the authenticated administrator.
+Validates arrangement requirements and event time (not future-dated, not older than the latest
+event). A complete `DEPOSITED` event can move `AWAITING_STORAGE` → `AVAILABLE`; an `AVAILABLE` item
+accepts `DEPOSITED`/`TRANSFERRED`, including while a claim is pending; a
+`RESERVED_FOR_COLLECTION` item accepts only `TRANSFERRED` (so its storage location or custodian
+can change during an active claim) and `RETURNED` items are read-only. Custody events never change
+report details, claim status or availability (except the initial deposit transition), and handover
+completion appends a `COLLECTED` event with the previous custody state. **200** updated safekeeping
+details. Errors: `400 INVALID_STORAGE_ARRANGEMENT|INVALID_STORAGE_LOCATION|CUSTODIAN_REQUIRED|
+STORAGE_LOCATION_REQUIRED|CUSTODY_DETAILS_REQUIRED|CUSTODY_EVENT_IN_FUTURE|CUSTODY_EVENT_OUT_OF_ORDER`,
+`404 FOUND_REPORT_NOT_FOUND`, `409 ITEM_ALREADY_RETURNED|CUSTODY_ARRANGEMENT_INACTIVE|
+DEPOSIT_REQUIRED|RESERVED_ITEM_TRANSFER_ONLY`.
 
 ### PATCH `/admin/found-reports/{reportId}/safekeeping/availability`
 
@@ -831,8 +902,9 @@ changes (`400 AVAILABILITY_REASON_REQUIRED`). Target `RESERVED_FOR_COLLECTION`/`
 rejected (`409 INVALID_SAFEKEEPING_TRANSITION`), an item controlled by a claim/handover returns
 `409 ITEM_STATE_CONTROLLED_BY_CLAIMS_OR_HANDOVER`, moving to `AWAITING_STORAGE` with active claims
 returns `409 ITEM_HAS_ACTIVE_CLAIMS`, and `AVAILABLE` requires recorded custody details
-(`409 CUSTODY_DETAILS_REQUIRED`). Reservation/return are owned by claims/handovers. **200**
-updated details.
+(`409 CUSTODY_DETAILS_REQUIRED`). Reservation/return are owned by claim approval and handover
+completion; the UI explains why those statuses cannot be selected manually and why suspension is
+unavailable while a claim is active. **200** updated details.
 
 ### GET / PUT `/admin/safekeeping/settings`
 
@@ -847,8 +919,8 @@ instructions:
 ```
 
 Both fields are required, non-blank, and at most 1,000 characters. **200**
-`SafekeepingSettingsResponse`. This is configurable demonstration guidance, not an official
-university or police procedure. Writes are audited as `SAFEKEEPING_SETTINGS_UPDATED`. Validation
+`SafekeepingSettingsResponse`. This is configurable guidance for the university's own procedure;
+review it before relying on it. Writes are audited as `SAFEKEEPING_SETTINGS_UPDATED`. Validation
 errors → `400 VALIDATION_FAILED`.
 
 ## 8. Handovers

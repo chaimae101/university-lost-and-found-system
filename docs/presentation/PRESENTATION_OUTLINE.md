@@ -14,7 +14,7 @@ viewport screenshots captured 21 Dec 2026).
 | 2 | Problem & Goals | Campus lost-and-found pain, privacy, goals | 0:20–0:50 | 0:30 | 0:50 |
 | 3 | Users & Roles | Guest / Registered User / Staff / Administrator | 0:50–1:20 | 0:30 | 1:20 |
 | 4 | System Architecture | Vue 3 SPA → Spring Boot 4.2 REST + STOMP → MySQL 8.4 | 1:20–2:00 | 0:40 | 2:00 |
-| 5 | Database Design | 32 tables, keys, constraints, Flyway V1–V12 | 2:00–2:35 | 0:35 | 2:35 |
+| 5 | Database Design | 33 tables, keys, constraints, Flyway V1–V16 | 2:00–2:35 | 0:35 | 2:35 |
 | 6 | Reporting & Privacy | Reports, photos, provenance, public vs private, moderation | 2:35–3:10 | 0:35 | 3:10 |
 | 7 | Seven-Factor Matching | `rules-v3` weights, thresholds, photo features, explanations | 3:10–4:05 | 0:55 | 4:05 |
 | 8 | Matching Reliability | Snapshots, async worker, repair, settings reconciliation | 4:05–4:40 | 0:35 | 4:40 |
@@ -22,7 +22,7 @@ viewport screenshots captured 21 Dec 2026).
 | 10 | Admin Workspace, Notifications & Analytics | Moderation, review queues, WebSocket, Chart.js | 5:15–5:55 | 0:40 | 5:55 |
 | 11 | Security | JWT cookie, BCrypt, CSRF guard, RBAC, uploads, secrets | 5:55–6:40 | 0:45 | 6:40 |
 | 12 | Frontend Experience | 22 views / 24 routes, redesign, states, accessibility | 6:40–7:20 | 0:40 | 7:20 |
-| 13 | Testing & Verification | 115 backend, 19 DB, 45 Vitest, 72/72 E2E, 21 screenshots | 7:20–8:15 | 0:55 | 8:15 |
+| 13 | Testing & Verification | 120 backend, 23 DB, 53 Vitest, 72/72 E2E (21 Dec), 21 screenshots | 7:20–8:15 | 0:55 | 8:15 |
 | 14 | Deployment | Single image, Caddy HTTPS, volumes, health; local-only status | 8:15–8:45 | 0:30 | 8:45 |
 | 15 | Team Contributions & Challenges | 20/13/12/11 planning split, five real challenges & fixes | 8:45–9:30 | 0:45 | 9:30 |
 | 16 | Conclusion & Roadmap | Outcomes, limitations, next steps, Q&A | 9:30–10:00 | 0:30 | 10:00 |
@@ -112,7 +112,7 @@ queues: moderation, claims, matches, handovers, and safekeeping. Administrators 
 verification, reference data, matching thresholds, analytics, and audit. A user who loses something
 and later finds something is just one account doing two activities."
 
-**Demo / Q&A hint:** Show the role badge / nav difference between student and admin if demonstrating
+**Demo / Q&A hint:** Show the role badge / nav difference between student and admin if showing the role difference
 later.
 
 ---
@@ -123,9 +123,9 @@ later.
 - **Frontend:** Vue 3 + TypeScript SPA, Vite 8, Pinia, Vue Router, Axios, Chart.js, `@stomp/stompjs`,
   served on the **same origin** as the API (Vite dev proxy locally, packaged into the app image in
   production).
-- **Backend:** Spring Boot 4.2 on Java 21. REST API under `/api/v1` (94 routes) + STOMP WebSocket
+- **Backend:** Spring Boot 4.2 on Java 21. REST API under `/api/v1` (97 routes) + STOMP WebSocket
   endpoint `/api/v1/ws`.
-- **Data:** MySQL 8.4 / InnoDB via Flyway (V1–V12) and Spring `JdbcTemplate`; private file stores
+- **Data:** MySQL 8.4 / InnoDB via Flyway (V1–V16) and Spring `JdbcTemplate`; private file stores
   for report photos (`report-images`) and claim evidence (`private-evidence`) with metadata/opaque
   keys in MySQL.
 - **Request path:** browser → security filter chain (JWT cookie/bearer resolution, CSRF double-submit
@@ -151,10 +151,10 @@ the CSRF discussion on slide 11.
 ## Slide 5 — Database Design
 
 **Key points**
-- **32 application tables**, normalized to **3NF**, in MySQL 8.4 / InnoDB, utf8mb4.
-- **55 foreign keys**, **20 unique constraints**, **31 CHECK constraints**, 33 primary keys,
-  113 indexes; live check found **0 orphan rows** and rejected 7 orphan-child inserts (MySQL 1452).
-- **Flyway V1–V12**; `schema.sql`/`seed.sql` snapshots are checked against migrations by the 19
+- **33 application tables**, normalized to **3NF**, in MySQL 8.4 / InnoDB, utf8mb4.
+- **59 foreign keys**, **21 unique constraints**, **33 CHECK constraints**, 33 primary keys,
+  118 indexes; live check found **0 orphan rows** and rejected 7 orphan-child inserts (MySQL 1452).
+- **Flyway V1–V16**; `schema.sql`/`seed.sql` snapshots are checked against migrations by the 19
   database contract tests.
 - **ERD overview:** users/roles → reports (`item_reports` + kind-specific `lost_report_details` /
   `found_report_details`) → photos, status/recovery/state histories → claims + evidence + responses
@@ -167,12 +167,12 @@ the CSRF discussion on slide 11.
 **Suggested visual:** slide-native ERD overview (grouped boxes); optional screenshot
 `07-admin-match-breakdown.png` to show normalized seven-factor snapshot rows rendered in the UI.
 
-**Speaker notes (0:35):** "The schema is 32 tables in third normal form. The key design idea is that
+**Speaker notes (0:35):** "The schema is 33 tables in third normal form. The key design idea is that
 different concerns have different state owners: publication status, lost recovery, found
 availability, claim status, custody events, and handovers are separate tables with their own
-history. MySQL enforces the important invariants itself: 55 foreign keys, 20 unique constraints
-including generated keys for one active handover and one current match snapshot, and 31 check
-constraints. Flyway migrations one to twelve build it from empty."
+history. MySQL enforces the important invariants itself: 59 foreign keys, 21 unique constraints
+including generated keys for one active handover and one current match snapshot, and 33 check
+constraints. Flyway migrations one to sixteen build it from empty."
 
 **Demo / Q&A hint:** Likely question: "How do you prevent two completed handovers?" Answer:
 generated nullable unique key + row locks, tested under concurrency (FT-25).
@@ -396,7 +396,7 @@ localStorage, CSRF, BCrypt).
   tables and empty states instead of blank canvases.
 - **Display:** score format (integer when whole, one decimal otherwise), strongest factor chips
   first, photo provenance labels, responsive desktop/tablet/phone layouts.
-- **Verification:** 45 Vitest tests, `vue-tsc --noEmit`, Vite production build, 21 fresh screenshots.
+- **Verification:** 53 Vitest tests, `vue-tsc --noEmit`, Vite production build, 21 fresh screenshots.
 
 **Suggested visual:** `17-user-match-drawer.png` (accessible match drawer) plus a small strip of
 `15-user-desk-welcome.png`, `19-report-create-top.png`, `03-admin-analytics-charts.png`.
@@ -407,7 +407,7 @@ subtle motion with reduced-motion support. Under the visuals we fixed real UX bu
 form now preserves the exact instant across timezones, cancelled admin prompts no longer send
 requests, partial photo batches keep successes, and a 401 clears the session. Drawers are real
 dialogs with focus management, charts always have a readable data table, and the whole thing is
-covered by 45 Vitest tests plus type-check and production build."
+covered by 53 Vitest tests plus type-check and production build."
 
 **Demo / Q&A hint:** If showing the app, open the user Matches page and the admin match drawer;
 press Escape to show focus behaviour.
@@ -417,22 +417,22 @@ press Escape to show focus behaviour.
 ## Slide 13 — Testing & Verification
 
 **Key points**
-- **Backend:** **115 tests, 0 failures, 0 errors, 0 skipped - BUILD SUCCESS** on isolated
-  `lost_found_test` (MySQL 8.4, Maven/Java 21 in Docker): **73 integration across 14
-  `@SpringBootTest` classes + 42 unit across 5 classes**.
-- **Database:** **19** migration/design checks; live structural verification — 32 tables, 33 PKs,
-  55 FKs, 113 indexes, 20 unique, 31 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12;
+- **Backend:** **120 tests, 0 failures, 0 errors, 0 skipped - BUILD SUCCESS** on isolated
+  `lost_found_test` (MySQL 8.4, Maven/Java 21 in Docker): **77 integration across 15
+  `@SpringBootTest` classes + 43 unit across 5 classes**.
+- **Database:** **23** migration/design checks; live structural verification — 33 tables, 33 PKs,
+  59 FKs, 118 indexes, 21 unique, 33 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V16;
   7 orphan-child inserts rejected (1452).
-- **Frontend:** **45 Vitest tests** in 9 files; `npm run typecheck` passes; `npm run build` passes.
-- **API docs:** generated OpenAPI 3.1 (`/v3/api-docs`, 94 operations across 76 paths) and Swagger UI
+- **Frontend:** **53 Vitest tests** in 12 files; `npm run typecheck` passes; `npm run build` passes.
+- **API docs:** generated OpenAPI 3.1 (`/v3/api-docs`, 97 operations across 79 paths) and Swagger UI
   (`/swagger-ui/index.html`); `OpenApiDocumentationIntegrationTest` (2) verifies both and API security.
 - **Live E2E:** **72 passed, 0 failed** (21 Dec 2026) against a fresh isolated `lost_found_e2e`
-  database (V1–V12 + demo seed) through the Vite proxy; refreshes CSRF from the rotated cookie and
+  database (V1–V16 + demo seed) through the Vite proxy; refreshes CSRF from the rotated cookie and
   polls for async matching.
 - **Browser (Chromium, 21 Dec 2026):** guest home clean (only expected 401 `/users/me` probe); admin
   login/logout; mark-all-read 200 via Axios + CSRF guard; analytics 8 cards / 5 canvases / 5 data
   tables / 0 empty; match drawer dialog semantics + Escape; user desk pages; **21 screenshots**.
-- **Production bundle (local simulation):** image build, fresh volume, Flyway V1–V12, `/`, SPA
+- **Production bundle (local simulation):** image build, fresh volume, Flyway V1–V16, `/`, SPA
   route, `/healthz` 200, `/users/me` 401, bootstrap 201, login 200, POST without XSRF 403, report
   201, photo 201, image 200, publish 204, persistence across restart.
 
@@ -536,10 +536,10 @@ authorization.
 ## Slide 16 — Conclusion & Roadmap
 
 **Key points**
-- **Delivered:** full-stack Found Desk — 32-table MySQL schema (V1–V12), Spring Boot 4.2 API
+- **Delivered:** full-stack Found Desk — 32-table MySQL schema (V1–V16), Spring Boot 4.2 API
   (80 REST routes + STOMP), Vue 3 SPA (22 views / 24 routes), explainable seven-factor matching
   with async reliability, private claims/custody/handover, notifications, analytics, audit,
-  single-image HTTPS deployment bundle, 115 backend + 19 DB + 45 frontend tests, 72/72 live E2E,
+  single-image HTTPS deployment bundle, 120 backend + 23 DB + 53 frontend tests, previous 72/72 live E2E (script updated),
   21 screenshots.
 - **Limitations (honest):** public cloud deployment pending; duplicate detection is byte-identical
   SHA-256 only; matching is a heuristic (edge false positives/negatives); frontend tests are
@@ -571,7 +571,7 @@ Thank you — we are happy to take questions."
 | Topic | Short answer to give | Evidence to point to |
 |---|---|---|
 | **Architecture** | Vue 3 SPA (same origin) → Spring Boot 4.2 REST `/api/v1` + STOMP `/api/v1/ws` → MySQL 8.4/InnoDB + private file stores; async matching worker after commit. | Slide 4; `docs/system-design/DESIGN_REPORT.md` |
-| **Database keys & constraints** | 32 tables in 3NF; 33 PKs, 55 FKs, 20 unique constraints (incl. generated nullable keys: one active handover per item, one current match snapshot per pair, one active claim per claimant/item), 31 CHECKs, 113 indexes; 0 orphan rows; V1–V12. | Slide 5; §6 of `TEST_REPORT.md`; `database/migrations/` |
+| **Database keys & constraints** | 33 tables in 3NF; 33 PKs, 59 FKs, 21 unique constraints (incl. generated nullable keys: one active handover per item, one current match snapshot per pair, one active claim per claimant/item), 33 CHECKs, 118 indexes; 0 orphan rows; V1–V16. | Slide 5; §6 of `TEST_REPORT.md`; `database/migrations/` |
 | **JWT in cookies vs localStorage** | HttpOnly, SameSite=Strict (Secure in production), 15-minute TTL: JavaScript cannot read it, so XSS cannot exfiltrate the token; logout revokes the token ID server-side. Bearer tokens remain for non-browser clients. CSRF is the trade-off, handled with the double-submit guard. | Slide 11; `SecurityConfiguration.java`, `AuthIntegrationTest` |
 | **CSRF & the bug found** | Double-submit cookie (`XSRF-TOKEN` → `X-XSRF-TOKEN`, constant-time compare) enforced by `CookieCsrfGuardFilter` before Spring's `CsrfFilter`; found that Spring Security 7's resource-server matcher exempted cookie-authenticated requests via the bearer resolver, so authenticated browser writes skipped CSRF; fixed + regression test; cookie rotates per authenticated response (Axios reads the latest). | BUG-16/FT-52; `AuthIntegrationTest.authenticatedCookieMutationsAlsoRequireCsrfToken` |
 | **BCrypt** | Passwords stored only as BCrypt hashes; generic login errors prevent account enumeration; no hash/token ever serialized. | `UserAccountServiceTest`, `AuthIntegrationTest` |
@@ -581,7 +581,7 @@ Thank you — we are happy to take questions."
 | **Async recompute & reconciliation** | Post-commit work on a bounded worker in a fresh `READ_COMMITTED` transaction; max 3 attempts with 1.5 s delay; failures kept in a repair set retried every 5 minutes; queued work deduped; reading matches checks a settings signature and reconciles thresholds/weights before returning results. | `MatchingRecomputeSchedulerTest`, `MatchingIntegrationTest` threshold/weight tests, E2E polling |
 | **Uploads & limits** | Report photos PNG/JPEG/WebP by content, 5 files × 5 MiB; claim evidence PNG/JPEG/PDF 5 × 5 MiB; private evidence store with owner/admin-only `no-store` downloads; images over 36M pixels or 12,000 px/side rejected before decode; corrupt files skipped; LRU cache of 512 without caching failures. | `ReportIntegrationTest`, `ClaimAndSafekeepingIntegrationTest`, `ImageFeatureExtractorTest`, `ImageFeatureServiceTest` |
 | **Concurrency** | Report row lock for photo uploads, claim/handover row locks and generated unique keys for one active claim, one non-cancelled handover, one completed handover, one current match snapshot; concurrent publish tested for one suggestion and one notification per owner. | `ReportIntegrationTest.concurrentPhotoUploadsCannotExceedTheFivePhotoLimit`, `HandoverIntegrationTest`, `MatchingIntegrationTest` |
-| **Tests & evidence** | 115 backend (73 integration + 42 unit), 19 DB checks, 45 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
+| **Tests & evidence** | 120 backend (77 integration + 43 unit), 23 DB checks, 53 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec), Chromium browser checks, 21 screenshots, production bundle local smoke. | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/` |
 | **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 18 finalization commits by Chaima under local `chaimae101` (74 commits on `main` at hand-off; final tree pushed to `origin/final-submission`). `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
 | **Deployment status** | Single Docker image (SPA + API), `compose.prod.yaml` + Caddy HTTPS, named volumes, `/healthz`, env secrets; locally verified incl. restart persistence. Public cloud deployment not performed (no provider credentials); no public URL claimed. | Slide 14; §10 of `TEST_REPORT.md`; `Dockerfile`, `compose.prod.yaml` |
 
@@ -592,7 +592,14 @@ Thank you — we are happy to take questions."
   explicit authorization.
 - Say "heuristic" for matching, "byte-identical" for duplicate detection, and "API-level script +
   manual Chromium checks" for browser/E2E evidence (the npm suite is unit/component).
-- Quote the final numbers only: **115** backend tests (73 integration + 42 unit), **19** DB checks,
+- Quote the final numbers only: **120** backend tests (77 integration + 43 unit), **23** DB checks,
   **45** Vitest, **72/72** E2E (21 Dec), **21** fresh screenshots.
 - The final ZIP is being prepared per the instructor's naming convention; team size 4 vs the
   two-StudentID pattern is to confirm with the instructor.
+
+## Post-delivery improvements (22 December 2026)
+
+- New migrations V13–V16: explicit unknown event location (`event_location_unknown` + CHECK), `claim_declarations`, custody `previous_*` state columns with backfill, natural-wording cleanup for reserved sample rows.
+- Admin review context endpoints (`/admin/reports/{id}/review-context`, `/admin/claims/{id}/context`) power richer moderation/claim/handover drawers: actual uploaded photos, reporter/claimant profiles, signed declaration, matching information, custody/availability history and publish/decision checks. Publishing blocks incomplete reports with `409 REPORT_INCOMPLETE`.
+- Claimants accept a versioned declaration and sign by typing their full account name; the snapshot is stored with the claim. Reports can mark location as unknown (shown as "Location not known"; zero `LOCATION` match points, `LOCATION_UNKNOWN`). Custody can be updated during an active claim with previous-to-new audit history, without editing report details or breaking claims/handovers; the shared custody panel explains availability transitions and restrictions.
+- Refreshed verification counts: backend 120/120 tests (77 integration + 43 unit), database checks 23/23, frontend 53/53 plus typecheck/build; V13–V16 validated on a clone of the development database with user rows preserved. Existing diagrams/docs (ERD, UML class, use case, state, activity, sequence, SRS, API, DB, test, tracker) updated accordingly.

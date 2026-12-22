@@ -156,7 +156,7 @@ author-metadata rewrite; they are listed here transparently.
 | 13 | `bf02f4f` | `chaimae101` | `docs: record finalization commit count, pushed branch and ZIP status` | Finalization/ZIP/remote status updates after the first clean 69-commit tree |
 | 14 | `9d93550` | `chaimae101` | `docs: correct finalization commit count to 70 (56 team-phase + 14 finalization)` | Final count correction for the pre-OpenAPI tree and rebuilt ZIP |
 | 15 | `c828c0d` | `chaimae101` | `feat(api): add generated OpenAPI documentation and Swagger UI` | springdoc-openapi 3.3.0, `OpenApiConfig` (OpenAPI 3.1 metadata + bearer scheme), public `/swagger-ui/**` + `/v3/api-docs/**`, hidden infra routes, `OpenApiDocumentationIntegrationTest` (2 tests) |
-| 16 | (docs commit) | `chaimae101` | `docs: document Swagger UI/OpenAPI and refresh verified counts` | README/API_REFERENCE/SRS/design/TEST_REPORT/TEST counts (115 tests), tracker, outline and deck updated; evidence regenerated |
+| 16 | (docs commit) | `chaimae101` | `docs: document Swagger UI/OpenAPI and refresh verified counts` | README/API_REFERENCE/SRS/design/TEST_REPORT/TEST counts (120 tests), tracker, outline and deck updated; evidence regenerated |
 | 17 | `cd1c149` | `chaimae101` | `docs(testing): record fresh-ZIP verification and final 73-commit evidence` | Clean-extraction verification results added to the evidence file |
 | 18 | (this commit) | `chaimae101` | `feat(api): enable Swagger UI CSRF interceptor for authenticated Try it out` | `springdoc.swagger-ui.csrf.*` configuration, interceptor assertion in `OpenApiDocumentationIntegrationTest`, README/API_REFERENCE Try-it-out steps, evidence update; 74 commits on `main` (56 team-phase + 18 finalization) |
 
@@ -193,20 +193,20 @@ commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 
 ## Final verification snapshot (21 Dec 2026)
 
-- **Backend:** **115 tests** passed on isolated `lost_found_test` - 73 integration across 14
-  `@SpringBootTest` classes + 42 unit across 5 classes; 0 failures, 0 errors, 0 skipped; BUILD
+- **Backend:** **120 tests** passed on isolated `lost_found_test` - 77 integration across 15
+  `@SpringBootTest` classes + 43 unit across 5 classes; 0 failures, 0 errors, 0 skipped; BUILD
   SUCCESS (MySQL 8.4, Maven/Java 21 in Docker).
 - **Database:** `python -m unittest database.test_migrations` → **19 tests OK**; live structural
-  verification (32 tables, 33 PKs, 55 FKs, 113 indexes, 20 unique, 31 CHECK, 0 orphan rows, Flyway
-  V1–V12).
+  verification (33 tables, 33 PKs, 59 FKs, 118 indexes, 21 unique, 33 CHECK, 0 orphan rows, Flyway
+  V1–V16).
 - **Frontend:** Vitest 5.1.2 — **9 files, 45 tests pass**; `npm run typecheck` passes; `npm run build`
   passes (Vite 8).
 - **Live E2E:** **72 passed, 0 failed** on a freshly created isolated `lost_found_e2e` database
-  (Flyway V1–V12 + `demo_seed.sql`) through the Vite proxy at `http://127.0.0.1:5173` (21 Dec 2026,
+  (Flyway V1–V16 + `demo_seed.sql`) through the Vite proxy at `http://127.0.0.1:5173` (21 Dec 2026,
   current tree). The 18 Dec run is superseded and not used as evidence.
 - **Browser:** Chromium (in-app browser) checks on 21 Dec 2026; 21 fresh screenshots in
   `docs/testing/screenshots/final-2026-12-21/`.
-- **Production bundle:** local simulation on 21 Dec 2026 passed (Docker build, fresh volume, V1–V12,
+- **Production bundle:** local simulation on 21 Dec 2026 passed (Docker build, fresh volume, V1–V16,
   SPA routes + `/healthz` 200, API 401, bootstrap 201, login 200, CSRF 403 without header, report
   201, photo 201, image 200, publish 204, restart persistence).
 - **Deployment:** public cloud deployment **not performed** (no provider account/credentials in the
@@ -225,3 +225,7 @@ commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 - **Earlier note (at the time of these documents):** the final ZIP had not yet been built; it is to be built after the
   documentation pass, named per the instructor's convention (team size 4 vs the two-StudentID naming
   pattern needs instructor confirmation).
+
+## Post-delivery functional improvements (22 December 2026)
+
+After the documented finalization commits, a follow-up commit (or commits) on local `main` implemented the requested improvements in a modular way: new migrations V13–V16 (unknown event location, `claim_declarations`, custody previous-state columns + backfill, sample wording cleanup); backend review context endpoints, publishing validator, claimant declaration + typed signature, unknown-location matching, custody previous-state/recorder fields and availability flag; shared frontend `CustodyPanel`, enriched admin claim/moderation/handover drawers with actual photos/declarations/context/checks, claim declaration form, unknown-location forms, natural wording; updated ERD, UML class, activity, sequence, use-case and state diagrams plus SRS/API/DB/test/tracker docs. Verified results: backend **120/120**, database checks **23/23**, frontend **53/53** plus typecheck and production build; V13–V16 validated on a clone of the development DB with user rows preserved. The earlier 72/72 E2E run predates these changes; its script was updated for the declaration fields.

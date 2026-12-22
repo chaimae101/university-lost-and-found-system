@@ -1,8 +1,8 @@
 # Database and DFD Revision Proposal
 
-**Status:** Approved database design; MySQL migrations V1–V12 verified on a clean MySQL 8.4 schema
-(32 application tables, 33 primary-key constraints, 55 foreign keys, 113 indexes, 20 unique
-constraints, 31 CHECK constraints; 19/19 database checks passing; schema snapshot aligned; 7 orphan
+**Status:** Approved database design; MySQL migrations V1–V16 verified on a clean MySQL 8.4 schema
+(33 application tables, 33 primary-key constraints, 59 foreign keys, 118 indexes, 21 unique
+constraints, 33 CHECK constraints; 23/23 database checks passing; schema snapshot aligned; 7 orphan
 foreign-key probes rejected with MySQL 1452).
 **Database choice:** MySQL/InnoDB, in line with the student's preference.
 **Source diagrams:** The original diagrams in `software.zip` are preserved unchanged. The diagrams below are the updated design views for the affected flows.
@@ -54,26 +54,32 @@ Additional rules:
 16. **Image provenance.** `item_images.image_origin` is `VARCHAR(20) NOT NULL DEFAULT 'USER_UPLOAD'` with a CHECK limiting values to `USER_UPLOAD` and `DEFAULT`; index `ix_item_images_report_origin (report_id, image_origin, uploaded_at)` supports display and matching lookups. Only `USER_UPLOAD` rows are genuine photos eligible for matching. Default placeholder illustrations are derived from category/title at read time, never stored in SQL or the file store, and reported as origin `DEFAULT` (or `NONE` when no illustration applies); `DEFAULT` rows, if present, never earn matching points.
 17. **Access tokens and CSRF.** Browser sessions use a 15-minute HS256 JWT in the HttpOnly cookie `LF_ACCESS` scoped to `/api/v1` (`SameSite=Strict`, `Secure` when `COOKIE_SECURE=true`), with revocation stored by `jti` in `revoked_tokens`. Because the bearer resolver also reads that cookie, `CookieCsrfGuardFilter` runs before Spring Security's `CsrfFilter` and enforces `XSRF-TOKEN` cookie == `X-XSRF-TOKEN` header on unsafe requests that lack an explicit `Authorization` header, closing the Spring Security 7 OAuth2 resource-server default exemption. CORS allows a single configured origin.
 
+18. **Unknown event location.** `item_reports.event_location_unknown` is an explicit boolean flag. When it is `TRUE`, `event_location_id` and `event_location_description` must both be `NULL`; when it is `FALSE`, a non-blank location description is required. The CHECK constraint `chk_reports_event_location` enforces this in MySQL. Unknown locations are displayed as "Location not known", are valid for lost and found reports, and never earn `LOCATION` matching points (explanation `LOCATION_UNKNOWN`); known-location matching is unchanged.
+19. **Claimant declaration.** Every new claim stores an accepted, versioned declaration in `claim_declarations` (one row per claim): claimant identity, declaration version and full text snapshot, typed signature (the claimant's full display name, matched case-insensitively after whitespace normalization), and acceptance timestamp. The declaration wording describes the university lost-and-found service conditions and is not presented as a legally binding contract. Administrators can read the signed declaration from the claim review context and the handover drawer. Claims created before V14 keep a null declaration and the review screen reports that explicitly.
+20. **Custody during active claims.** Original report details remain locked for owners while a found item has an active claim, reservation, or completed handover, but administrators can always record a physical custody change until the item is `RETURNED`. Each `custody_events` row also stores `previous_arrangement_id`, `previous_storage_location_id`, `previous_custodian_user_id` (backfilled by V15 using the preceding event, and set on every new event), together with `recorded_by` and `notes`, so the audit history reads as previous state to new state. Transferring an item never changes its availability, claim status, or handover records; `RESERVED_FOR_COLLECTION` items accept transfers only.
+21. **Availability rules and explanations.** Availability remains owned by the workflow: recording a deposit for an `AWAITING_STORAGE` item makes it `AVAILABLE`; approving a claim reserves it (`RESERVED_FOR_COLLECTION`); completing the handover returns it (`RETURNED`). Administrators may only toggle between `AWAITING_STORAGE` and `AVAILABLE` with a reason, and cannot suspend availability while any claim is active. The safekeeping screen explains the current state, why manual changes are unavailable, and how availability differs from physical custody.
+22. **Administrative review context and publishing checks.** `GET /api/v1/admin/reports/{reportId}/review-context` and `GET /api/v1/admin/claims/{claimId}/context` assemble the complete report, uploaded-photo metadata, reporter/claimant profile, declaration, private identifiers, status history, claims, matches, custody/availability history, and publish/decision checks for staff and administrators. Publishing (`PUBLISHED`) is rejected with `409 REPORT_INCOMPLETE` when blocking checks fail (missing name/description/category/date/location, or a found item without a valid active arrangement, required storage location/custodian, or non-terminal availability). A missing photo is a warning, not a blocker, because photos remain optional.
+
 ## 3. Proposed normalized relational model
 
-The model separates account, role, category, location, report, image, claim, match, custody, and notification facts. One-to-one detail tables hold fields specific to lost or found reports. Foreign keys prevent orphaned records; status histories and audit events retain changes. The migrated schema contains **32 application tables**, **33 primary-key constraints**, **55 foreign keys**, **113 indexes**, **20 unique constraints**, and **31 CHECK constraints**, all InnoDB/utf8mb4.
+The model separates account, role, category, location, report, image, claim, match, custody, and notification facts. One-to-one detail tables hold fields specific to lost or found reports. Foreign keys prevent orphaned records; status histories and audit events retain changes. The migrated schema contains **33 application tables**, **33 primary-key constraints**, **59 foreign keys**, **118 indexes**, **21 unique constraints**, and **33 CHECK constraints**, all InnoDB/utf8mb4.
 
 | Table | Main purpose and key constraints |
 |---|---|
 | `users` | Account/profile data; unique normalized email and nullable unique university ID; BCrypt password hash only; affiliation type/status, department, verification note/actor/time, account status (`ACTIVE`/`SUSPENDED`/`CLOSED`), CHECK constraints. |
 | `roles`, `user_roles` | Extensible roles (`USER`, `STAFF`, `ADMIN`) and a many-to-many user-role assignment with assigner and timestamp. |
 | `categories`, `campus_locations` | Configurable categories and campus places; campus locations carry verification status (`VERIFIED`/`UNVERIFIED`/`PENDING`) and notes. |
-| `item_reports` | Common report identity, kind, reporter, category, optional canonical event location, reporter-entered location description/date, public title/description, publication status, timestamps and optional expiry; fulltext index over public text and location description. |
+| `item_reports` | Common report identity, kind, reporter, category, optional canonical event location, explicit `event_location_unknown` flag, nullable reporter-entered location description/date, public title/description, publication status, timestamps and optional expiry; `chk_reports_event_location` enforces either an unknown location (no location fields) or a non-blank description; fulltext index over public text and location description. |
 | `lost_report_details`, `lost_recovery_history` | Lost-report private identifiers and current recovery status; append-only recovery transitions with actor, reason, and timestamp. |
 | `found_report_details` | Found-item availability status, valuable-item flag, and private identifying details. |
 | `report_status_history`, `item_state_history`, `lost_recovery_history` | Append-only publication, found-item availability, and lost-item recovery transitions with actor, reason, and timestamp. |
-| `storage_arrangements`, `storage_locations`, `staff_storage_locations`, `custody_events` | Configurable arrangement types and locations, staff storage assignments, and append-only custody, deposit, transfer, release, and collection events; current custody derives from the latest event. |
+| `storage_arrangements`, `storage_locations`, `staff_storage_locations`, `custody_events` | Configurable arrangement types and locations, staff storage assignments, and append-only custody, deposit, transfer, release, and collection events. Each event stores the new arrangement/location/custodian plus `previous_arrangement_id`, `previous_storage_location_id`, `previous_custodian_user_id`, `recorded_by`, `notes`, and timestamps; current custody derives from the latest event. |
 | `item_images` | Report image metadata and provenance; columns `image_id`, `report_id`, `uploaded_by`, `image_origin` (`VARCHAR(20) NOT NULL DEFAULT 'USER_UPLOAD'`, CHECK in `USER_UPLOAD`/`DEFAULT`), unique `object_key` (opaque 32-hex key), `media_type`, `size_bytes` (CHECK > 0), `sha256_hex`, `alt_text`, `uploaded_at`; index `ix_item_images_report_origin (report_id, image_origin, uploaded_at)`. No image binary in SQL; default placeholders are derived, never stored, and `DEFAULT` rows are excluded from matching. |
 | `match_suggestions` | Immutable score snapshot for a lost/found pair, `algorithm_version` (`rules-v3`), public-input `source_fingerprint`, current-snapshot flag, generated `current_pair_key` unique for current rows, score, and separate review status (`PENDING`/`CONFIRMED`/`DISMISSED`) with reviewer metadata. Unique pair/version/fingerprint prevents duplicates while allowing re-evaluation after edits. |
 | `match_factor_types`, `match_factors` | Seven factor type names (`IMAGE`, `CATEGORY`, `NAME`, `DESCRIPTION`, `CHARACTERISTICS`, `DATE`, `LOCATION`) and one row per suggestion factor with `contribution_points` and `explanation_code`. |
 | `match_dismissals` | User-specific dismissal of a suggestion; unique `(suggestion_id, user_id)`. |
 | `match_review_history` | Append-only administrator/staff confirmation or dismissal history with actor, reason, and time. |
-| `claims`, `claim_evidence`, `claim_status_history`, `claimant_responses` | Claim submissions, private evidence metadata (`object_key`, media type, size, SHA-256), decision actor/reason/history, and append-only claimant replies. A generated nullable key enforces one active claim per claimant and item. |
+| `claims`, `claim_declarations`, `claim_evidence`, `claim_status_history`, `claimant_responses` | Claim submissions, one accepted declaration per claim (`claim_declarations`: version, full text snapshot, typed signature with non-blank CHECK, acceptance timestamp, claimant reference), private evidence metadata (`object_key`, media type, size, SHA-256), decision actor/reason/history, and append-only claimant replies. A generated nullable key enforces one active claim per claimant and item. |
 | `handover_records`, `handover_status_history` | Scheduled/cancelled/completed collection attempts; generated unique keys enforce at most one non-cancelled and at most one completed handover per item. Status history records each transition and reason. |
 | `notifications` | In-app notifications scoped to one recipient and exactly one report, claim, or suggestion, with a per-recipient `dedupe_key` unique index on `(recipient_id, dedupe_key)` preventing duplicate records. |
 | `revoked_tokens` | JWT identifier (`jti`), owning user, and expiry for server-side logout/revocation. The JWT itself and signing secret are never stored. |
@@ -141,7 +147,8 @@ erDiagram
         bigint reporter_id FK
         bigint category_id FK
         bigint event_location_id FK
-        varchar event_location_description
+        boolean event_location_unknown "explicit unknown flag"
+        varchar event_location_description "nullable"
         varchar title
         text public_description
         varchar publication_status
@@ -209,11 +216,16 @@ erDiagram
         bigint custody_event_id PK
         bigint found_report_id FK
         bigint arrangement_id FK
+        bigint previous_arrangement_id FK "nullable"
         bigint storage_location_id FK
+        bigint previous_storage_location_id FK "nullable"
         bigint custodian_user_id FK
+        bigint previous_custodian_user_id FK "nullable"
         bigint recorded_by FK
         varchar event_type
+        text notes
         datetime occurred_at
+        datetime recorded_at
     }
     ITEM_IMAGES {
         bigint image_id PK
@@ -299,6 +311,15 @@ erDiagram
         bigint claimant_id FK
         text response_text
         datetime created_at
+    }
+    CLAIM_DECLARATIONS {
+        bigint declaration_id PK
+        bigint claim_id FK, UK
+        bigint claimant_id FK
+        varchar declaration_version
+        text declaration_text
+        varchar typed_signature "CHECK non-blank"
+        datetime accepted_at
     }
     HANDOVER_RECORDS {
         bigint handover_id PK
@@ -394,6 +415,11 @@ erDiagram
     CLAIMS ||--o{ CLAIM_EVIDENCE : supported_by
     CLAIMS ||--o{ CLAIM_STATUS_HISTORY : has
     CLAIMS ||--o{ CLAIMANT_RESPONSES : receives
+    CLAIMS ||--o| CLAIM_DECLARATIONS : signed_by_claimant
+    USERS ||--o{ CLAIM_DECLARATIONS : signs
+    STORAGE_ARRANGEMENTS o|--o{ CUSTODY_EVENTS : previous_arrangement
+    STORAGE_LOCATIONS o|--o{ CUSTODY_EVENTS : previous_location
+    USERS o|--o{ CUSTODY_EVENTS : previous_custodian
     FOUND_REPORT_DETAILS ||--o{ HANDOVER_RECORDS : handover_history
     CLAIMS ||--o{ HANDOVER_RECORDS : authorizes
     HANDOVER_RECORDS ||--o{ HANDOVER_STATUS_HISTORY : has
@@ -414,8 +440,8 @@ The Level 0 context diagram has no internal stores, so its external actors and f
 - **Level 1:** D8 Match Suggestions Database stores versioned `rules-v3` snapshots. F09 writes suggestions to D8; F49 reads stored suggestions and dismissal state from D8 to Process 3.0. D2 holds report/publication data and image metadata (not raw image bytes), D3 holds found-item operational state and custody history, and D7 holds categories and matching settings. F50 passes every new found report to Process 5.0 so storage workflow is initialized (finder-held, unattended, or designated office). F52 supplies availability filtering to Process 3.0.
 - **Level 2B:** D2 contains report content and publication/moderation state, not custody or storage-transfer state. On a validated found report, Process 2.0 also sends F50 (report reference and reported arrangement) to Process 5.0 for operational registration. Optional photo uploads validate the file signature, enforce the 5 MiB and 5-photo limits under a report row lock, store bytes in the report-image store, and record `USER_UPLOAD` metadata in D2.
 - **Level 2C:** F09 writes to D8 and F49 reads from D8 to Process 3.0. D2 provides report candidates and image metadata; the report-image store provides only `USER_UPLOAD` files for content-based comparison; D3 provides found-item availability; D7 provides `rules-v3` weights and thresholds; none of D2/D3 contains generated match rows. After-commit work, retries, the 5-minute repair task, and configuration-signature reconciliation keep D8 current without duplicates.
-- **Level 2E:** Process 5.0 receives F50 from report management and F19 staff deposits/updates. D3 contains found-item availability, storage arrangement, custodian, custody events, and handover records. The latest custody event determines current location/custodian.
-- **Level 2D:** D4 remains the claim/evidence store (metadata in SQL; private bytes in the separate evidence directory); claim status is separate from found-item state and physical handover.
+- **Level 2E:** Process 5.0 receives F50 from report management and F19 staff deposits/updates/transfers, including transfers while a claim is pending or approved. D3 contains found-item availability, storage arrangement, custodian, custody events (with previous-to-new state for auditing), and handover records. The latest custody event determines current location/custodian, while availability transitions remain separate in `item_state_history`.
+- **Level 2D:** D4 remains the claim/evidence store (metadata in SQL; private bytes in the separate evidence directory); claim status is separate from found-item state and physical handover. Each new claim stores its accepted claimant declaration (version, statement snapshot, typed signature, timestamp) and duplicates the claimant identity through the claim reference. Claim review context joins D2 report details, uploaded-photo metadata, D4 declaration/evidence, D3 custody history and D8 match suggestions for staff/administrator decisions.
 - **Account/authentication views:** D1 includes password hashes, role assignments, and revoked JWT identifiers. Logout validates the presented token and records only its `jti`/expiry; protected requests reject revoked identifiers. Browser mutations also pass `CookieCsrfGuardFilter` and `CsrfFilter` before reaching protected endpoints.
 
 ### Authentication/logout data flow
@@ -479,7 +505,7 @@ flowchart LR
     Suggest -->|"notification event"| Notifications[(D5 Notifications)]
 ```
 
-Search result reads can still use D2 directly through the search process. D8 contains only derived suggestion records and explanations; it is not the source of public item data or proof of ownership. Only `item_images` rows with `image_origin='USER_UPLOAD'` are read from the report-image store; generated default placeholders (`DEFAULT`) are never stored and never earn image points. Byte-identical uploads (same SHA-256) are capped at 0.50 similarity with explanation `IMAGE_DUPLICATE_UPLOAD`, and a pair with no usable photo on either side redistributes the image weight over the other factors with explanation `IMAGE_NOT_PROVIDED`. The image feature cache is a bounded LRU map (default 512) and failures are not cached.
+Search result reads can still use D2 directly through the search process. D8 contains only derived suggestion records and explanations; it is not the source of public item data or proof of ownership. Only `item_images` rows with `image_origin='USER_UPLOAD'` are read from the report-image store; generated default placeholders (`DEFAULT`) are never stored and never earn image points. Reports marked `event_location_unknown = TRUE` provide no location signal, receive zero `LOCATION` points, and are explained as `LOCATION_UNKNOWN`; known locations keep the existing same-location and shared-term scoring. Byte-identical uploads (same SHA-256) are capped at 0.50 similarity with explanation `IMAGE_DUPLICATE_UPLOAD`, and a pair with no usable photo on either side redistributes the image weight over the other factors with explanation `IMAGE_NOT_PROVIDED`. The image feature cache is a bounded LRU map (default 512) and failures are not cached.
 
 ### Revised Level 2B report-registration flow
 
@@ -523,7 +549,7 @@ flowchart LR
     Complete -->|"status / handover notification"| Notifications[(D5 Notifications)]
 ```
 
-The diagrams above reflect the implemented schema and API: migrations V1–V12 are the source of truth, `database/test_migrations.py` checks that every migration table appears in the ER diagram above, and the matching flows align with the `rules-v3` implementation, the asynchronous worker, and settings reconciliation.
+The diagrams above reflect the implemented schema and API: migrations V1–V16 are the source of truth, `database/test_migrations.py` checks that every migration table appears in the ER diagram above, and the matching flows align with the `rules-v3` implementation, the asynchronous worker, and settings reconciliation.
 
 ## 6. Initial administrator provisioning
 
@@ -532,7 +558,7 @@ The teacher's README requirement is retained as **initial administrator credenti
 1. During first installation, an authorized operator sets a unique per-install `BOOTSTRAP_ADMIN_SECRET` in the environment or deployment secret manager.
 2. The operator first calls `GET /api/v1/auth/csrf` to obtain the `XSRF-TOKEN` cookie, then sends `POST /api/v1/admin/bootstrap` with the matching `X-XSRF-TOKEN` header, the `X-Admin-Bootstrap-Secret` header, and JSON fields `email`, `displayName`, and a privately chosen password.
 3. The server validates the bootstrap secret, stores only a BCrypt password hash (cost 12), grants `USER` and `ADMIN`, records the bootstrap event in `admin_bootstrap_state`, and locks the singleton row in one transaction.
-4. The README explains these steps and where the first credentials come from. It explicitly states that no default production password exists; only the opt-in demo profile publishes demonstration accounts.
+4. The README explains these steps and where the first credentials come from. It explicitly states that no default production password exists; only the opt-in demo profile publishes sample accounts.
 5. Tests verify that bootstrap cannot create a second initial administrator after setup is locked, and the separate configuration/bootstrap secret is never committed, logged, or stored in SQL.
 
 The secret and chosen password are operator-provided for each installation; neither is a published or hardcoded credential.

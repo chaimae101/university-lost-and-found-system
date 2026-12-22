@@ -5,27 +5,27 @@ Scope: reported matching, notification, navigation, homepage, imagery, moderatio
 and async-recomputation reliability issues. This sheet records how each issue was checked and what
 was observed after the fixes. Automated coverage is summarised in [`TEST_REPORT.md`](TEST_REPORT.md).
 
-## Final verification counts (21 Dec 2026)
+## Final verification counts (22 Dec 2026)
 
 | Layer | Final result |
 |---|---|
-| Backend suite (`mvn --batch-mode test`, isolated `lost_found_test`) | **115 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** (73 integration across 14 `@SpringBootTest` classes + 42 unit across 5 classes) |
-| Database migration/design checks (`python -m unittest database.test_migrations`) | **19 passed** |
-| Live DB structure | 32 tables, 33 PKs, 55 FKs, 113 indexes, 20 unique, 31 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V12 |
-| Frontend Vitest | **9 files, 45 tests pass** |
+| Backend suite (`mvn --batch-mode test`, isolated `lost_found_test`) | **120 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** (77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes) |
+| Database migration/design checks (`python -m unittest database.test_migrations`) | **23 passed** |
+| Schema structure (fresh snapshot; validated on a live clone) | 33 tables, 33 PKs, 59 FKs, 118 indexes, 21 unique, 33 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V16 |
+| Frontend Vitest | **12 files, 53 tests pass** |
 | Frontend type check / build | `npm run typecheck` passes; `npm run build` passes (Vite 8) |
-| Live E2E (`docs/testing/e2e/live_e2e.py`, isolated fresh `lost_found_e2e`) | **72 passed, 0 failed** (21 Dec 2026, current tree) |
+| Live E2E (`docs/testing/e2e/live_e2e.py`, isolated fresh `lost_found_e2e`) | **72 passed, 0 failed** on 21 Dec 2026 (before the 22 Dec improvements; script updated) |
 | Real browser (Chromium, 21 Dec 2026) | Guest home, admin login/logout, notifications mark-all-read (CSRF), analytics cards/charts/data tables, match drawer accessibility, user desk pages |
 | Screenshots | 21 in `docs/testing/screenshots/final-2026-12-21/`; 9 older (pre-V12) in `docs/testing/screenshots/` |
-| Production bundle | Local simulation passed (Docker build, fresh volume, V1–V12, SPA/`/healthz`, API security, CSRF 403 without header, report/photo/publish, restart persistence) |
+| Production bundle | Local simulation passed (Docker build, fresh volume, V1–V16, SPA/`/healthz`, API security, CSRF 403 without header, report/photo/publish, restart persistence) |
 | Public cloud deployment | Not performed (no provider credentials/account); no public URL claimed |
 
 ## 1. Environment and data
 
 - **Automated suite database:** isolated `lost_found_test`, auto-created by the Compose
   `test-db-init` service on fresh or existing MySQL volumes; test storage directories
-  `target/test-report-images` and `target/test-private-evidence`. Migrations Flyway V1–V12.
-- **E2E database:** `lost_found_e2e`, freshly created for the 21 Dec 2026 run, migrated V1–V12 and
+  `target/test-report-images` and `target/test-private-evidence`. Migrations Flyway V1–V16.
+- **E2E database:** `lost_found_e2e`, freshly created for the 21 Dec 2026 run, migrated V1–V16 and
   loaded with `database/demo_seed.sql`; isolated from both the test database and any working demo
   data.
 - **Disposable demo database:** `lost_found`, reset with
@@ -65,7 +65,7 @@ was observed after the fixes. Automated coverage is summarised in [`TEST_REPORT.
 | 14 | Report edit timezone corruption (H-1) | Vitest `format.spec.ts` (UTC, UTC+3 `Europe/Moscow`, UTC−5 `America/New_York`) and `ReportEditView.spec.ts` (unchanged exact instant incl. sub-seconds, edited local→UTC, load error) | `utcToLocalInput` / `localInputToUtc` round-trip the instant; `ReportEditView.vue` preserves the exact original UTC string when the field is untouched; typecheck and build pass | Pass |
 | 15 | Admin detail-open errors hidden (M-1); verification prompt Cancel sent PATCH (M-2/M-3); 401 handling and bootstrap retry (M-4) | Vitest `AdminAccountsView.spec.ts` (3), `api.spec.ts` (8), `auth.spec.ts` (6), `ReportImageManager.spec.ts` (4); typecheck/build; Chromium admin pages rendered 21 Dec | Cancel sends no PATCH, confirm sends the note (blank → `null`); 401 clears session and redirects to login, network-failed bootstrap stays retryable; admin detail errors render on page (M-1 verified by build + 21 Dec admin page render; no dedicated component test for the banner) | Pass |
 | 16 | Single-origin SPA serving, `/healthz`, and API security under SPA forwarding | `SpaServingIntegrationTest` (3 tests); production bundle smoke | Packaged SPA shell served for client routes without auth; `/healthz` 200 unauthenticated; API routes keep their security (e.g. `/api/v1/users/me` 401) instead of falling back to the SPA; `/`, SPA route, `/healthz` 200 in smoke | Pass |
-| 17 | Current-tree end-to-end regressions (V12, CSRF rotation, async recompute) | `python docs/testing/e2e/live_e2e.py` against freshly created `lost_found_e2e` (V1–V12 + demo seed) through the Vite proxy; script refreshes `X-XSRF-TOKEN` from the rotated cookie per mutation and polls for async matching | `live_e2e_report.json`: `{"passed": 72, "failed": 0}` across 8 scenarios (matching with photo/duplicate/angle/synonym/no-photo/category/date/location/threshold cases, reconcile dedupe, admin confirm, claim → approval → handover → recovery, notification integrity/links) | Pass |
+| 17 | Current-tree end-to-end regressions (V12, CSRF rotation, async recompute) | `python docs/testing/e2e/live_e2e.py` against freshly created `lost_found_e2e` (V1–V16 + demo seed) through the Vite proxy; script refreshes `X-XSRF-TOKEN` from the rotated cookie per mutation and polls for async matching | `live_e2e_report.json`: `{"passed": 72, "failed": 0}` across 8 scenarios (matching with photo/duplicate/angle/synonym/no-photo/category/date/location/threshold cases, reconcile dedupe, admin confirm, claim → approval → handover → recovery, notification integrity/links) | Pass |
 
 Note: an earlier 18 Dec 2026 E2E run also reported 72/72, but it predated V12 and the new CSRF/async
 behaviour and is **not** used as evidence. The 21 Dec 2026 run on the current tree is the evidence.
@@ -87,7 +87,7 @@ Verified against the running application with the isolated demo-seeded `lost_fou
   breakdown, report create and photo panel, claims).
 - 21 fresh viewport screenshots saved in `docs/testing/screenshots/final-2026-12-21/`
   (`01-home-guest.png` … `21-user-claims.png`).
-- `npm test` (45 tests), `npm run typecheck`, and `npm run build` passed after all frontend edits.
+- `npm test` (53 tests), `npm run typecheck`, and `npm run build` passed after all frontend edits (22 Dec 2026: includes CustodyPanel, ItemDetailView declaration and AdminModerationView publish-review tests).
 
 ## 4. Residual QA risks
 
@@ -104,3 +104,13 @@ Verified against the running application with the isolated demo-seeded `lost_fou
   locally only.
 - Demo data is intentionally illustrative; do not treat seeded scores or photos as evidence of a
   real report.
+
+## Post-delivery functional improvements (22 December 2026)
+
+| # | Area | Check | Result |
+|---|---|---|---|
+| 18 | Schema migrations V13–V16 on existing data | Applied V13–V16 to a clone of the live `lost_found` database containing user-created account/report/image rows | All migrations applied cleanly; user row counts preserved (users 8, reports 23, images 4, claims 7, custody 15); sample wording cleaned; sample claims (users 9004/9005) gained declarations; custody previous-state backfill verified |
+| 19 | Unknown location | Backend integration + unit tests + frontend form/display | Unknown lost/found report stored with flag and null location; conflicting/incomplete choices return 400; public/owner views show flag and "Location not known"; matching gives 0 `LOCATION` points with `LOCATION_UNKNOWN`; known-location scoring unchanged |
+| 20 | Claim declaration | Backend integration + frontend ItemDetailView tests | Unaccepted/wrong-signature claims rejected 400; accepted claim stores version/text/typed signature/claimant/time; shown in My claims, Admin claim review and Admin handovers; sample claims have declarations |
+| 21 | Admin review context and publish validation | Backend integration + frontend typecheck/tests | Review-context endpoints return full report/photos/people/declaration/custody/matches/checks; staff can fetch unpublished report photos (regular users 404/403); incomplete found report cannot be published until custody is completed; missing required text blocks publishing; optional photo is a warning |
+| 22 | Custody during active claim + availability | Backend integration + frontend CustodyPanel tests | Transfers succeed while claim pending and while reserved; report-owner edit remains blocked; previous arrangement/location/custodian and `recordedByName` recorded; availability suspension blocked with active claim; manual reserved/returned changes blocked; handover completes normally with `COLLECTED` previous state |

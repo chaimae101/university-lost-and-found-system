@@ -40,7 +40,7 @@ flowchart LR
 
   subgraph AppTier["Spring Boot 4.2 / Java 21 application"]
     Security["Security filter chain<br/>CookieCsrfGuardFilter then CsrfFilter<br/>JWT cookie or bearer · CORS · RBAC"]
-    REST["REST controllers<br/>94 mappings under /api/v1 · 19 controllers<br/>GET /healthz · SpaForwardController"]
+    REST["REST controllers<br/>97 mappings under /api/v1 → 20 controllers<br/>GET /healthz · SpaForwardController"]
     Services["Domain services<br/>reports · images · matching · claims<br/>safekeeping · handovers · notifications"]
     Analytics["Analytics and audit<br/>read-only SQL aggregates"]
     Broker["Simple STOMP broker<br/>/api/v1/ws"]
@@ -49,7 +49,7 @@ flowchart LR
   end
 
   subgraph DataTier["Data and files"]
-    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1-V12 · 32 tables")]
+    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1–V16 · 33 tables")]
     ReportFiles[("Report image store<br/>opaque 32-hex keys")]
     EvidenceFiles[("Private claim evidence store<br/>separate directory · no-store downloads")]
   end
@@ -117,17 +117,17 @@ flowchart LR
 | `audit` | Filterable admin timeline over `audit_logs` |
 | `web` | `GET /healthz` liveness endpoint and `SpaForwardController` SPA shell forwarding |
 
-Controllers validate transport concerns and HTTP mappings (94 REST endpoint mappings under
-`/api/v1` across 19 controllers); services own transaction boundaries, state machines, permissions,
+Controllers validate transport concerns and HTTP mappings (97 REST endpoint mappings under
+`/api/v1` across 20 controllers); services own transaction boundaries, state machines, permissions,
 and audit writes; repositories use Spring `JdbcTemplate` with explicit SQL and batched queries for
 match lists/details. Flyway migrations bundled from `database/migrations` are the schema source of
 truth.
 
 ### 2.3 Data tier
 
-MySQL 8.4/InnoDB, utf8mb4, UTC connection semantics. Flyway migrations V1–V12 are the schema source
-of truth: 32 application tables, 33 primary-key constraints, 55 foreign keys, 113 indexes, 20 unique
-constraints, and 31 CHECK constraints. `database/schema.sql` is a generated snapshot aligned with
+MySQL 8.4/InnoDB, utf8mb4, UTC connection semantics. Flyway migrations V1–V16 are the schema source
+of truth: 33 application tables, 33 primary-key constraints, 59 foreign keys, 118 indexes, 21 unique
+constraints, and 33 CHECK constraints. `database/schema.sql` is a generated snapshot aligned with
 the migrations; `database/seed.sql` is the V2 reference snapshot. Private evidence bytes live
 outside MySQL and the public web root in a separate directory; report image bytes live in a separate
 report-image store, and the database stores opaque keys, hashes, and validated metadata.
@@ -136,11 +136,11 @@ report-image store, and the database stores opaque keys, hashes, and validated m
 
 ## 3. Relational model
 
-Fresh V1–V12 schema: **32 application tables**. V9 adds university affiliation/verification,
+Fresh V1–V16 schema: **33 application tables**. V9 adds university affiliation/verification,
 campus-location verification metadata, the valuable-item flag, and staff storage assignments; V10
 adds notification dedupe keys, one-current-snapshot uniqueness, the characteristics factor, and the
 reconciliation setting; V11 adds visual/contextual matching (`rules-v3`, `IMAGE` factor, new
-weights); V12 adds `item_images.image_origin` provenance and `ix_item_images_report_origin`.
+weights); V12 adds `item_images.image_origin` provenance and `ix_item_images_report_origin`; V13 adds the explicit unknown-location flag/CHECK and nullable location description; V14 adds `claim_declarations`; V15 adds previous-state columns to `custody_events` and backfills them; V16 replaces artificial sample-data wording in reserved demo rows without touching user-created rows.
 
 ```mermaid
 erDiagram
@@ -216,7 +216,8 @@ erDiagram
         bigint reporter_id FK
         bigint category_id FK
         bigint event_location_id FK
-        varchar event_location_description
+        boolean event_location_unknown "explicit unknown flag"
+        varchar event_location_description "nullable"
         varchar title
         text public_description
         datetime occurred_at
@@ -267,8 +268,11 @@ erDiagram
         bigint custody_event_id PK
         bigint found_report_id FK
         bigint arrangement_id FK
+        bigint previous_arrangement_id FK "nullable"
         bigint storage_location_id FK
+        bigint previous_storage_location_id FK "nullable"
         bigint custodian_user_id FK
+        bigint previous_custodian_user_id FK "nullable"
         bigint recorded_by FK
         varchar event_type
         varchar notes
@@ -360,6 +364,15 @@ erDiagram
         bigint claimant_id FK
         text response_text
         datetime created_at
+    }
+    CLAIM_DECLARATIONS {
+        bigint declaration_id PK
+        bigint claim_id FK, UK
+        bigint claimant_id FK
+        varchar declaration_version
+        text declaration_text
+        varchar typed_signature "CHECK non-blank"
+        datetime accepted_at
     }
     HANDOVER_RECORDS {
         bigint handover_id PK
@@ -462,6 +475,11 @@ erDiagram
     CLAIMS ||--o{ CLAIM_EVIDENCE : evidence
     USERS ||--o{ CLAIM_EVIDENCE : uploads
     CLAIMS ||--o{ CLAIMANT_RESPONSES : responses
+    CLAIMS ||--o| CLAIM_DECLARATIONS : signed_by_claimant
+    USERS ||--o{ CLAIM_DECLARATIONS : signs
+    STORAGE_ARRANGEMENTS o|--o{ CUSTODY_EVENTS : previous_arrangement
+    STORAGE_LOCATIONS o|--o{ CUSTODY_EVENTS : previous_location
+    USERS o|--o{ CUSTODY_EVENTS : previous_custodian
     CLAIMS ||--o{ HANDOVER_RECORDS : authorizes
     FOUND_REPORT_DETAILS ||--o{ HANDOVER_RECORDS : handovers
     USERS ||--o{ HANDOVER_RECORDS : records
@@ -499,8 +517,8 @@ erDiagram
   and unique `(recipient_id, dedupe_key)` prevents duplicate inbox rows.
 - **Append-only histories:** report status, item state, lost recovery, custody, claim status,
   claimant responses, match review, handover status, and audit.
-- **Schema breadth:** 32 tables, 33 primary-key constraints, 55 foreign keys, 113 indexes, 20 unique
-  constraints, and 31 CHECK constraints, all InnoDB/utf8mb4.
+- **Schema breadth:** 33 tables, 33 primary-key constraints, 59 foreign keys, 118 indexes, 21 unique
+  constraints, and 33 CHECK constraints, all InnoDB/utf8mb4.
 
 ### 3.2 Separate state machines
 
@@ -550,6 +568,171 @@ stateDiagram-v2
 Report publication, item availability, claim review, custody, and handover are separate. Approval
 reserves but does not return; only completed handover sets `RETURNED`.
 
+### 3.3 Claim declaration, custody, publishing, and availability flows
+
+**Activity: report publishing with validation.** The moderation drawer loads the review context
+(report, uploaded photos, reporter, private identifiers, matching, custody and checks). Saving
+`PUBLISHED` calls the same validator server-side; blocking issues return `409 REPORT_INCOMPLETE`.
+
+```mermaid
+flowchart TD
+    Start([Administrator opens report review]) --> Load[Load review context with photos and custody]
+    Load --> Checks[Evaluate publish checks]
+    Checks --> Blockers{Any blocker?}
+    Blockers -->|Yes: missing text/category/date/location or incomplete found custody| Hold[Show blockers; disable Publish; allow reject, review, or custody fix]
+    Blockers -->|No| Warn{Photo missing or item awaiting storage?}
+    Warn -->|Yes| ShowWarn[Show warning; Publish remains allowed]
+    Warn -->|No| Decide[Select Publish or Reject and add reason]
+    ShowWarn --> Decide
+    Hold --> Custody[Record custody event / deposit if needed]
+    Custody --> Load
+    Decide --> Server{Server re-checks blockers for PUBLISHED?}
+    Server -->|Blocked| Reject409[409 REPORT_INCOMPLETE; status unchanged]
+    Server -->|Allowed or other target| History[Update publication status, history and audit; notify reporter]
+    History --> Done([Queue refreshed])
+```
+
+**Activity / state: availability versus physical custody.** Availability and custody are separate
+state machines; a custody move never changes availability, reserves, or returns an item.
+
+```mermaid
+flowchart LR
+    subgraph Availability["Found-item availability (found_report_details)"]
+      AS[Awaiting storage] -->|"first deposit event with complete custody details"| AV[Available]
+      AV -->|"manual re-check with reason, no active claim"| AS
+      AV -->|"claim approved"| RC[Reserved for handover]
+      RC -->|"handover completed"| RT[Returned]
+    end
+    subgraph Custody["Physical custody (append-only custody_events)"]
+      C1[Reported / held by finder] -->|"deposit at office"| C2[Stored at office location + custodian]
+      C2 -->|"transfer to room or custodian (also allowed while pending/reserved)"| C3[New location + custodian, previous state recorded]
+      C3 -->|"handover completed: COLLECTED"| C4[Released to claimant]
+    end
+    Custody -. "does not modify report details or availability" .-> Availability
+```
+
+**Sequence: claim declaration and administrative claim review.**
+
+```mermaid
+sequenceDiagram
+    actor Claimant
+    participant API as Claim API / ClaimService
+    participant DB as MySQL
+    actor Admin as Staff or Administrator
+    Claimant->>API: GET /api/v1/claims/declaration
+    API-->>Claimant: version, title, paragraphs, declaration text
+    Claimant->>API: POST /api/v1/claims {foundReportId, privateSubmission, declarationAccepted: true, typedSignature}
+    API->>API: Validate item is published+AVAILABLE, declaration accepted, signature matches claimant display name
+    API->>DB: Insert claims (PENDING) + claim_declarations snapshot (text, version, signature, accepted_at) + history/audit
+    API-->>Claimant: ClaimDetailsResponse including declaration
+    Admin->>API: GET /api/v1/admin/claims/{id}/context
+    API->>DB: Read claim, declaration, report+photos, reporter, claimant, custody/availability, matches, other claims
+    API-->>Admin: Complete review context + decision checks
+    Admin->>API: PATCH /api/v1/admin/claims/{id}/status {APPROVED, reason}
+    API->>DB: Update claim + found item (RESERVED_FOR_COLLECTION) + histories + audit in one transaction
+    API-->>Admin: Updated ClaimDetailsResponse
+```
+
+**Sequence: custody update while a claim exists and handover completion.**
+
+```mermaid
+sequenceDiagram
+    actor Admin as Staff or Administrator
+    participant CustodyAPI as Safekeeping API
+    participant HandoverAPI as Handover API
+    participant DB as MySQL
+    Admin->>CustodyAPI: POST /admin/found-reports/{id}/safekeeping/events {TRANSFERRED, arrangement, location, custodian, notes, occurredAt}
+    CustodyAPI->>DB: Lock found item; read latest custody as previous state
+    CustodyAPI->>DB: Append custody_events with previous_* + new values + recorded_by; audit
+    Note over CustodyAPI,DB: Report details, claim status and item availability are unchanged
+    CustodyAPI-->>Admin: SafekeepingDetailsResponse with current custody and previous-to-new history
+    Admin->>HandoverAPI: PATCH /admin/handovers/{id}/complete {completedAt, completionNotes}
+    HandoverAPI->>DB: Validate claim APPROVED and item RESERVED; find latest custody
+    HandoverAPI->>DB: Complete handover, set item RETURNED, append COLLECTED custody event (previous = latest custody), histories, audit
+    HandoverAPI-->>Admin: HandoverDetailsResponse; item state history shows RESERVED -> RETURNED
+```
+
+**UML class view of the new and changed domain elements** (records/services in the backend packages;
+existing entities such as reports, claims, handovers and users are summarized).
+
+```mermaid
+classDiagram
+    class ReportService {
+      +createLost(reporterId, LostReportRequest) OwnedReportResponse
+      +createFound(reporterId, FoundReportRequest) OwnedReportResponse
+      +moderate(reportId, moderatorId, ModerationRequest)
+    }
+    class ReportPublishValidator {
+      +evaluate(reportId) ReportPublishEvaluation
+    }
+    class AdminReviewService {
+      +reportContext(reportId) ReportReviewContextResponse
+      +claimContext(claimId) ClaimReviewContextResponse
+    }
+    class ClaimService {
+      +currentDeclaration() ClaimDeclarationTemplateResponse
+      +submit(claimantId, ClaimSubmissionRequest) ClaimDetailsResponse
+      +decide(claimId, reviewerId, ClaimDecisionRequest) ClaimDetailsResponse
+    }
+    class ClaimDeclarationCatalog {
+      +VERSION = "2026-12-v1"
+      +current() ClaimDeclarationTemplateResponse
+      +text() String
+    }
+    class SafekeepingService {
+      +get(reportId) SafekeepingDetailsResponse
+      +recordCustodyEvent(reportId, actorId, CustodyEventRequest) SafekeepingDetailsResponse
+      +updateAvailability(reportId, actorId, FoundAvailabilityRequest) SafekeepingDetailsResponse
+    }
+    class HandoverService {
+      +create(adminId, CreateHandoverRequest) HandoverDetailsResponse
+      +complete(handoverId, adminId, CompleteHandoverRequest) HandoverDetailsResponse
+    }
+    class ClaimDeclaration {
+      <<record/table claim_declarations>>
+      +declarationId: long
+      +claimId: long
+      +claimantId: long
+      +declarationVersion: String
+      +declarationText: String
+      +typedSignature: String
+      +acceptedAt: LocalDateTime
+    }
+    class CustodyEvent {
+      <<record/table custody_events>>
+      +custodyEventId: long
+      +eventType: String
+      +arrangementId: long
+      +storageLocationId: Long
+      +custodianUserId: Long
+      +previousArrangementId: Long
+      +previousStorageLocationId: Long
+      +previousCustodianUserId: Long
+      +recordedBy: long
+      +notes: String
+      +occurredAt: LocalDateTime
+    }
+    class ReviewContext {
+      <<records review package>>
+      +report: OwnedReportResponse
+      +reporterOrClaimant: ReviewUserSummary
+      +safekeeping: SafekeepingDetailsResponse
+      +publishChecksOrDecisionChecks: List~ReportPublishCheck~
+      +matches: List~ReviewMatchResponse~
+    }
+    ClaimService ..> ClaimDeclarationCatalog : reads versioned wording
+    ClaimService ..> ClaimDeclaration : stores snapshot on submit
+    ClaimDeclaration "1" --> "1" Claim : records acceptance for
+    AdminReviewService ..> ReportPublishValidator : evaluates publish readiness
+    AdminReviewService ..> ClaimService : loads claim + declaration
+    AdminReviewService ..> SafekeepingService : assembles custody context
+    ReportService ..> ReportPublishValidator : enforces before PUBLISHED
+    SafekeepingService ..> CustodyEvent : appends previous-to-new events
+    HandoverService ..> CustodyEvent : appends COLLECTED event
+    ReviewContext ..> ClaimDeclaration : includes signed declaration
+    ReviewContext ..> CustodyEvent : includes current and full history
+```
+
 ## 4. Matching design
 
 ### 4.1 Algorithm `rules-v3` and factors
@@ -565,7 +748,7 @@ factors (all weights live in `system_settings`, default values shown):
 | `DESCRIPTION` | 15 | Normalized public-description terms |
 | `CHARACTERISTICS` | 15 | Distinguishing item characteristics (colour, material, condition, handwritten notes, etc.) |
 | `DATE` | 5 | Event-time proximity as a supporting signal |
-| `LOCATION` | 5 | Same campus location or shared location terms |
+| `LOCATION` | 5 | Same campus location or shared location terms; an explicit unknown location contributes 0 and is explained as `LOCATION_UNKNOWN` |
 
 - Default thresholds are minimum 45 and strong 75, configurable by an administrator; validation
   requires strong to exceed minimum. Only pairs scoring at or above the minimum threshold are
@@ -577,7 +760,9 @@ factors (all weights live in `system_settings`, default values shown):
   generic `OTHER` category is only partial evidence.
 - Every factor produces `contribution_points` plus a human-readable `explanation_code`, for example
   `CATEGORY_SAME`, `NAME_CLOSE`, `IMAGE_SIMILAR`, `IMAGE_NOT_PROVIDED`,
-  `IMAGE_DUPLICATE_UPLOAD`, `CHARACTERISTICS_CONFLICT`, `DATE_WITHIN_3_DAYS`, or `LOCATION_SAME`.
+  `IMAGE_DUPLICATE_UPLOAD`, `CHARACTERISTICS_CONFLICT`, `DATE_WITHIN_3_DAYS`, `LOCATION_SAME`, or
+  `LOCATION_UNKNOWN`. Unknown locations are never treated as a place and do not change any other
+  factor; known-location reports keep the same-location and shared-term scoring.
 
 ### 4.2 Content-based photo comparison
 
@@ -638,7 +823,7 @@ factors (all weights live in `system_settings`, default values shown):
 
 ## 5. API design summary
 
-94 REST endpoint mappings under `/api/v1` across 19 controllers, plus `GET /healthz` and SPA shell
+97 REST endpoint mappings under `/api/v1` across 20 controllers, plus `GET /healthz` and SPA shell
 forwarding (`SpaForwardController` in the `web` package) and the STOMP endpoint. Full
 request/response details are in `docs/api/API_REFERENCE.md`; the complete route list is in `README.md`
 and the tracker. Representative contracts:
@@ -661,10 +846,16 @@ and the tracker. Representative contracts:
 | GET | `/api/v1/admin/matching/settings` | Admin | Thresholds, weights, algorithm version |
 | PUT | `/api/v1/admin/matching/settings` | Admin + CSRF | Update thresholds; reconciles immediately |
 | POST | `/api/v1/admin/matching/settings/reconcile` | Admin + CSRF | Recompute eligible snapshots |
-| POST | `/api/v1/claims` | User + CSRF | Private ownership claim |
+| GET | `/api/v1/claims/declaration` | User | Current versioned claimant declaration text |
+| POST | `/api/v1/claims` | User + CSRF | Private ownership claim with accepted declaration + typed signature |
 | POST | `/api/v1/claims/{id}/evidence` | Claimant + CSRF | Upload private evidence (max 5 files) |
 | GET | `/api/v1/claims/{id}/evidence/{evidenceId}` | Claimant/Admin | Authorised `no-store` evidence download |
 | PATCH | `/api/v1/admin/claims/{id}/status` | Staff/Admin + CSRF | Reasoned claim decision |
+| GET | `/api/v1/admin/claims/{id}/context` | Staff/Admin | Complete review context (report, photos, people, declaration, custody, matches, checks) |
+| GET | `/api/v1/admin/reports/{id}/review-context` | Staff/Admin | Complete moderation report context with photos, history, claims, matches and publish blockers |
+| GET | `/api/v1/admin/found-reports/{id}/safekeeping` | Staff/Admin | Current custody, previous-to-new custody history, availability state/history |
+| POST | `/api/v1/admin/found-reports/{id}/safekeeping/events` | Staff/Admin + CSRF | Record a custody deposit or transfer (including during an active claim) |
+| PATCH | `/api/v1/admin/found-reports/{id}/safekeeping/availability` | Staff/Admin + CSRF | Reasoned Awaiting storage/Available change when no claim blocks it |
 | POST | `/api/v1/admin/handovers` | Staff/Admin + CSRF | Schedule collection |
 | PATCH | `/api/v1/admin/handovers/{id}/complete` | Staff/Admin + CSRF | Confirm physical return (not claimant/report owner) |
 | GET | `/api/v1/notifications` | User | Private inbox |
@@ -920,6 +1111,9 @@ use the 2026 editorial palette, rounded panels, local photography, and accessibl
   under 720 px.
 - Date/time: untouched values round-trip through `utcToLocalInput` / `localInputToUtc` to preserve
   the exact UTC instant.
+- Report forms offer an explicit "I don't know the location" checkbox that clears and disables the campus location and description fields; public cards show "Location not known".
+- Claim forms show the versioned declaration, acceptance checkbox and typed-signature field; My claims, Admin claim review and Admin handovers display the accepted declaration snapshot, signature and timestamp.
+- Admin claim, moderation and handover drawers show uploaded report photos inline (and private evidence image previews on claims), the complete report/reporter/claimant context, matching information, and the shared custody panel with previous-to-new custody history and plain-language availability/blocker explanations.
 
 ## 10. Deployment design
 
