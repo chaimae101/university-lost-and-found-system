@@ -10,7 +10,7 @@ import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
-import { formatDateTime, humanize } from '../lib/format'
+import { formatDateTime, humanize, locationLabel } from '../lib/format'
 import { formatScore } from '../lib/matches'
 import { useToastStore } from '../stores/toast'
 import type { AdminMatchDetails, AdminMatchSummary, Page } from '../types/api'
@@ -203,7 +203,7 @@ onMounted(fetchMatches)
             <article>
               <p class="eyebrow">Lost report</p>
               <h3>{{ selected.lostReport.title }}</h3>
-              <p class="muted">{{ selected.lostReport.categoryName }} · {{ selected.lostReport.eventLocationDescription }}</p>
+              <p class="muted">{{ selected.lostReport.categoryName }} · {{ locationLabel(selected.lostReport.eventLocationDescription, selected.lostReport.eventLocationUnknown) }}</p>
               <p>{{ selected.lostReport.publicDescription }}</p>
               <RouterLink class="card-link" :to="{ name: 'item-detail', params: { id: selected.lostReport.reportId } }">
                 View public report →
@@ -212,7 +212,7 @@ onMounted(fetchMatches)
             <article>
               <p class="eyebrow">Found report</p>
               <h3>{{ selected.foundReport.title }}</h3>
-              <p class="muted">{{ selected.foundReport.categoryName }} · {{ selected.foundReport.eventLocationDescription }}</p>
+              <p class="muted">{{ selected.foundReport.categoryName }} · {{ locationLabel(selected.foundReport.eventLocationDescription, selected.foundReport.eventLocationUnknown) }}</p>
               <p>{{ selected.foundReport.publicDescription }}</p>
               <RouterLink class="card-link" :to="{ name: 'item-detail', params: { id: selected.foundReport.reportId } }">
                 View public report →

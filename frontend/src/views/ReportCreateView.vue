@@ -38,6 +38,7 @@ const form = reactive({
   categoryId: '',
   eventLocationId: '',
   eventLocationDescription: '',
+  eventLocationUnknown: false,
   occurredAt: localNow(),
   privateIdentifiers: '',
   storageArrangementCode: '',
@@ -52,7 +53,7 @@ const canSubmit = computed(
     form.title.trim().length > 0 &&
     form.publicDescription.trim().length > 0 &&
     Boolean(form.categoryId) &&
-    form.eventLocationDescription.trim().length > 0 &&
+    (form.eventLocationUnknown || form.eventLocationDescription.trim().length > 0) &&
     Boolean(form.occurredAt) &&
     (kind.value === 'LOST' ||
       (Boolean(form.storageArrangementCode) &&
@@ -60,6 +61,7 @@ const canSubmit = computed(
 )
 
 function selectLocation(): void {
+  if (form.eventLocationUnknown) return
   const location = reference.locations.find(
     (entry) => String(entry.locationId) === form.eventLocationId,
   )
@@ -137,8 +139,12 @@ async function submit(): Promise<void> {
       title: form.title.trim(),
       publicDescription: form.publicDescription.trim(),
       categoryId: Number(form.categoryId),
-      eventLocationId: form.eventLocationId ? Number(form.eventLocationId) : null,
-      eventLocationDescription: form.eventLocationDescription.trim(),
+      eventLocationId:
+        form.eventLocationUnknown || !form.eventLocationId ? null : Number(form.eventLocationId),
+      eventLocationDescription: form.eventLocationUnknown
+        ? null
+        : form.eventLocationDescription.trim(),
+      eventLocationUnknown: form.eventLocationUnknown,
       occurredAt: localInputToUtc(form.occurredAt),
       privateIdentifiers: form.privateIdentifiers.trim() || null,
       valuable: kind.value === 'FOUND' ? form.valuable : null,
@@ -170,6 +176,16 @@ watch(
   () => form.storageArrangementCode,
   () => {
     if (!storageRequired.value) form.storageLocationId = ''
+  },
+)
+
+watch(
+  () => form.eventLocationUnknown,
+  (unknown) => {
+    if (unknown) {
+      form.eventLocationId = ''
+      form.eventLocationDescription = ''
+    }
   },
 )
 
@@ -296,10 +312,20 @@ onMounted(async () => {
               <input v-model="form.occurredAt" type="datetime-local" required />
             </label>
           </div>
+          <label class="check-row">
+            <input v-model="form.eventLocationUnknown" type="checkbox" />
+            <span>
+              I don't know the location
+              <small>
+                Select this if you do not remember where the item was lost or found. No location
+                match points will be given for this report.
+              </small>
+            </span>
+          </label>
           <div class="form-grid two">
             <label>
               <span>Campus location</span>
-              <select v-model="form.eventLocationId" @change="selectLocation">
+              <select v-model="form.eventLocationId" :disabled="form.eventLocationUnknown" @change="selectLocation">
                 <option value="">Not listed / other</option>
                 <option
                   v-for="location in reference.locations"
@@ -311,13 +337,14 @@ onMounted(async () => {
               </select>
             </label>
             <label>
-              <span>Location description <b aria-hidden="true">*</b></span>
+              <span>Location description <b v-if="!form.eventLocationUnknown" aria-hidden="true">*</b></span>
               <input
                 v-model="form.eventLocationDescription"
                 type="text"
                 maxlength="200"
-                placeholder="e.g. North Library, second floor"
-                required
+                :placeholder="form.eventLocationUnknown ? 'Location not known' : 'e.g. North Library, second floor'"
+                :disabled="form.eventLocationUnknown"
+                :required="!form.eventLocationUnknown"
               />
             </label>
           </div>

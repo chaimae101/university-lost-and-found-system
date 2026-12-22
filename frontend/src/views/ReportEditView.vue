@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Save, ShieldCheck } from '@lucide/vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
@@ -29,6 +29,7 @@ const form = reactive({
   categoryId: '',
   eventLocationId: '',
   eventLocationDescription: '',
+  eventLocationUnknown: false,
   occurredAt: '',
   privateIdentifiers: '',
   storageArrangementCode: '',
@@ -49,7 +50,8 @@ function fill(data: OwnedReport): void {
   form.publicDescription = data.publicDescription
   form.categoryId = String(data.categoryId)
   form.eventLocationId = data.eventLocationId ? String(data.eventLocationId) : ''
-  form.eventLocationDescription = data.eventLocationDescription
+  form.eventLocationDescription = data.eventLocationDescription ?? ''
+  form.eventLocationUnknown = data.eventLocationUnknown ?? false
   form.occurredAt = utcToLocalInput(data.occurredAt)
   originalOccurredAt.value = data.occurredAt ?? null
   originalOccurredAtInput.value = form.occurredAt
@@ -86,6 +88,10 @@ async function save(): Promise<void> {
     error.value = 'Please add a title, description, and category.'
     return
   }
+  if (!form.eventLocationUnknown && !form.eventLocationDescription.trim()) {
+    error.value = 'Add a location description or mark the location as unknown.'
+    return
+  }
   if (report.value.reportKind === 'FOUND' && storageRequired.value && !form.storageLocationId) {
     error.value = 'Choose a storage location for this arrangement.'
     return
@@ -96,8 +102,12 @@ async function save(): Promise<void> {
       title: form.title.trim(),
       publicDescription: form.publicDescription.trim(),
       categoryId: Number(form.categoryId),
-      eventLocationId: form.eventLocationId ? Number(form.eventLocationId) : null,
-      eventLocationDescription: form.eventLocationDescription.trim(),
+      eventLocationId:
+        form.eventLocationUnknown || !form.eventLocationId ? null : Number(form.eventLocationId),
+      eventLocationDescription: form.eventLocationUnknown
+        ? null
+        : form.eventLocationDescription.trim(),
+      eventLocationUnknown: form.eventLocationUnknown,
       occurredAt:
         form.occurredAt === originalOccurredAtInput.value && originalOccurredAt.value
           ? originalOccurredAt.value
@@ -117,6 +127,16 @@ async function save(): Promise<void> {
   }
 }
 
+watch(
+  () => form.eventLocationUnknown,
+  (unknown) => {
+    if (unknown) {
+      form.eventLocationId = ''
+      form.eventLocationDescription = ''
+    }
+  },
+)
+
 onMounted(async () => {
   await reference.load().catch(() => undefined)
   await load()
@@ -135,9 +155,9 @@ onMounted(async () => {
         <p class="eyebrow">Edit report no. {{ report.reportId }}</p>
         <h1>{{ report.title }}</h1>
         <p class="page-header-description">
-          You can update the public details and photos while the report can still be edited. A
-          found item cannot be edited once it has an active claim, a reservation, or a completed
-          handover.
+          You can update the public details and photos while the report can still be edited. Once a
+          found item has an active claim or handover, these report details are locked. The item's
+          physical custody location can still be updated by staff from the safekeeping screen.
         </p>
       </header>
 
@@ -170,17 +190,34 @@ onMounted(async () => {
               </label>
               <label><span>Date &amp; time</span><input v-model="form.occurredAt" type="datetime-local" step="1" required /></label>
             </div>
+            <label class="check-row">
+              <input v-model="form.eventLocationUnknown" type="checkbox" />
+              <span>
+                I don't know the location
+                <small>No location match points will be given for this report.</small>
+              </span>
+            </label>
             <div class="form-grid two">
               <label>
                 <span>Campus location</span>
-                <select v-model="form.eventLocationId">
+                <select v-model="form.eventLocationId" :disabled="form.eventLocationUnknown">
                   <option value="">Not listed / other</option>
                   <option v-for="location in reference.locations" :key="location.locationId" :value="String(location.locationId)">
                     {{ location.displayName }}
                   </option>
                 </select>
               </label>
-              <label><span>Location description</span><input v-model="form.eventLocationDescription" type="text" maxlength="200" required /></label>
+              <label>
+                <span>Location description</span>
+                <input
+                  v-model="form.eventLocationDescription"
+                  type="text"
+                  maxlength="200"
+                  :disabled="form.eventLocationUnknown"
+                  :required="!form.eventLocationUnknown"
+                  :placeholder="form.eventLocationUnknown ? 'Location not known' : ''"
+                />
+              </label>
             </div>
           </section>
 

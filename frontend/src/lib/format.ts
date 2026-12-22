@@ -82,6 +82,13 @@ export function humanize(value: string | null | undefined): string {
     RECOVERED: 'Recovered',
     RETURNED: 'Returned',
     ARCHIVED: 'Archived',
+    REPORTED: 'Reported',
+    DEPOSITED: 'Deposited',
+    TRANSFERRED: 'Transferred',
+    RELEASED: 'Released',
+    COLLECTED: 'Collected',
+    VERIFIED: 'Verified',
+    UNVERIFIED: 'Unverified',
   }
   if (labels[value.toUpperCase()]) return labels[value.toUpperCase()]
   return value
@@ -94,6 +101,16 @@ export function humanize(value: string | null | undefined): string {
 export function truncate(value: string, length = 150): string {
   if (value.length <= length) return value
   return `${value.slice(0, length - 1).trimEnd()}…`
+}
+
+/** Human-readable location; an unknown location never shows a generic placeholder as a place. */
+export function locationLabel(
+  description: string | null | undefined,
+  unknown?: boolean | null,
+): string {
+  if (unknown) return 'Location not known'
+  const text = (description ?? '').trim()
+  return text || 'Location not known'
 }
 
 export function reportKindLabel(kind: 'LOST' | 'FOUND' | string): string {

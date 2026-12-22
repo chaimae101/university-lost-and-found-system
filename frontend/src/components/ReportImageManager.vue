@@ -190,8 +190,8 @@ async function remove(imageId: number): Promise<void> {
       <figcaption>
         <span class="report-image-origin">Default illustration</span>
         <span>
-          No photo was uploaded. This is a category placeholder, not the actual item, and it is
-          not used for matching.
+          No photo was uploaded. This is a default illustration for the item category, not the
+          actual item, and it is not used for matching.
         </span>
       </figcaption>
     </figure>

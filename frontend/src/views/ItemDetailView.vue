@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, CalendarDays, Handshake, MapPin, ShieldCheck } from '@lucide/vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import LoadingBlock from '../components/LoadingBlock.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
-import { formatDate, reportKindLabel } from '../lib/format'
+import { formatDate, locationLabel, reportKindLabel } from '../lib/format'
 import { publicImageUrl, uploadedImages, usesDefaultImage } from '../lib/images'
 import { itemPhoto } from '../lib/photos'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
-import type { ClaimDetails, PublicItem } from '../types/api'
+import type { ClaimDeclarationTemplate, ClaimDetails, PublicItem } from '../types/api'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -25,6 +25,10 @@ const privateSubmission = ref('')
 const claimError = ref('')
 const claimLoading = ref(false)
 const submittedClaim = ref<ClaimDetails | null>(null)
+const declaration = ref<ClaimDeclarationTemplate | null>(null)
+const declarationLoading = ref(false)
+const declarationAccepted = ref(false)
+const typedSignature = ref('')
 const uploadedPhotos = computed(() => (item.value ? uploadedImages(item.value.images) : []))
 const showDefaultPhoto = computed(() => (item.value ? usesDefaultImage(item.value) : false))
 const fallbackPhoto = computed(() =>
@@ -60,6 +64,24 @@ async function fetchItem(): Promise<void> {
   }
 }
 
+function normalizeName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+async function loadDeclaration(): Promise<void> {
+  if (!auth.isAuthenticated || declaration.value || declarationLoading.value) return
+  declarationLoading.value = true
+  try {
+    const { data } = await api.get<ClaimDeclarationTemplate>('/api/v1/claims/declaration')
+    declaration.value = data
+  } catch {
+    // The declaration is requested again when the form is opened; failing to
+    // load it blocks submission with a clear message instead of silently skipping it.
+  } finally {
+    declarationLoading.value = false
+  }
+}
+
 async function submitClaim(): Promise<void> {
   if (!item.value) return
   claimError.value = ''
@@ -67,14 +89,36 @@ async function submitClaim(): Promise<void> {
     claimError.value = 'Please write at least 20 characters of private proof of ownership.'
     return
   }
+  if (!declaration.value) {
+    claimError.value = 'The claimant declaration could not be loaded. Refresh the page and try again.'
+    return
+  }
+  if (!declarationAccepted.value) {
+    claimError.value = 'Accept the claimant declaration before submitting your claim.'
+    return
+  }
+  const signature = typedSignature.value.trim().replace(/\s+/g, ' ')
+  if (!signature) {
+    claimError.value = 'Type your full name to sign the claimant declaration.'
+    return
+  }
+  if (normalizeName(signature) !== normalizeName(auth.user?.displayName ?? '')) {
+    claimError.value =
+      'Type your full name exactly as it appears on your account to sign the declaration.'
+    return
+  }
   claimLoading.value = true
   try {
     const { data } = await api.post<ClaimDetails>('/api/v1/claims', {
       foundReportId: item.value.reportId,
       privateSubmission: privateSubmission.value.trim(),
+      declarationAccepted: true,
+      typedSignature: signature,
     })
     submittedClaim.value = data
     privateSubmission.value = ''
+    declarationAccepted.value = false
+    typedSignature.value = ''
     toasts.push('Claim submitted. Staff will review it privately.', 'success')
   } catch (caught) {
     claimError.value = errorMessage(caught)
@@ -83,7 +127,17 @@ async function submitClaim(): Promise<void> {
   }
 }
 
-onMounted(fetchItem)
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) void loadDeclaration()
+  },
+)
+
+onMounted(async () => {
+  await fetchItem()
+  if (auth.isAuthenticated) await loadDeclaration()
+})
 </script>
 
 <template>
@@ -136,8 +190,8 @@ onMounted(fetchItem)
               aria-hidden="true"
             />
             <figcaption class="photo-origin-note">
-              Default illustration: the reporter did not upload a photo. This is a category
-              placeholder, not the actual item.
+              No photo was uploaded. This default illustration represents the item category and
+              is not the actual item.
             </figcaption>
           </figure>
           <p class="eyebrow">{{ item.categoryName }}</p>
@@ -158,7 +212,7 @@ onMounted(fetchItem)
             </div>
             <div>
               <dt><MapPin :size="17" aria-hidden="true" /> Place</dt>
-              <dd>{{ item.eventLocationDescription }}</dd>
+              <dd>{{ locationLabel(item.eventLocationDescription, item.eventLocationUnknown) }}</dd>
             </div>
             <div>
               <dt><ShieldCheck :size="17" aria-hidden="true" /> Status</dt>
@@ -210,6 +264,34 @@ onMounted(fetchItem)
                     placeholder="e.g. a scratch, an engraving, the contents inside…"
                   />
                   <small>{{ privateSubmission.length }} / 4000 · at least 20 characters</small>
+                </label>
+                <div v-if="declaration" class="declaration-box">
+                  <p class="eyebrow">{{ declaration.title }} · Version {{ declaration.version }}</p>
+                  <p v-for="(paragraph, index) in declaration.paragraphs" :key="index">
+                    {{ paragraph }}
+                  </p>
+                </div>
+                <p v-else-if="declarationLoading" class="muted">Loading the claimant declaration…</p>
+                <label class="check-row declaration-check">
+                  <input v-model="declarationAccepted" type="checkbox" />
+                  <span>
+                    I have read and accept the claimant declaration. I confirm that the information
+                    in this claim is true and accurate.
+                  </span>
+                </label>
+                <label>
+                  <span>Typed signature</span>
+                  <input
+                    v-model="typedSignature"
+                    type="text"
+                    maxlength="160"
+                    autocomplete="off"
+                    :placeholder="auth.user?.displayName || 'Your full name'"
+                  />
+                  <small>
+                    Type your full name as it appears on your account ({{ auth.user?.displayName }})
+                    to sign the declaration.
+                  </small>
                 </label>
                 <ErrorNotice v-if="claimError" :message="claimError" />
                 <button class="button button-primary" type="submit" :disabled="claimLoading">

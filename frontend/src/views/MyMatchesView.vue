@@ -11,7 +11,7 @@ import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
-import { formatDate, humanize } from '../lib/format'
+import { formatDate, humanize, locationLabel } from '../lib/format'
 import { formatScore, topFactors } from '../lib/matches'
 import { useToastStore } from '../stores/toast'
 import type { Page, UserMatch } from '../types/api'
@@ -128,7 +128,7 @@ watch(
     <PageHeader
       eyebrow="My desk"
       title="Possible matches"
-      description="Possible matches are based on details from public reports. A match is only a suggestion. It is not an approval, and it never changes a claim or a report by itself."
+      description="Possible matches are based on details from public reports. A match is a suggestion only; it does not approve a claim or change a report by itself."
     />
     <AccountTabs />
 
@@ -169,7 +169,7 @@ watch(
             <h2>{{ match.otherReport.title }}</h2>
             <p class="muted">
               {{ match.otherReport.categoryName }} · {{ formatDate(match.otherReport.occurredAt) }} ·
-              {{ match.otherReport.eventLocationDescription }}
+              {{ locationLabel(match.otherReport.eventLocationDescription, match.otherReport.eventLocationUnknown) }}
             </p>
             <p class="ledger-excerpt">{{ match.otherReport.publicDescription }}</p>
             <div class="factor-row">
@@ -226,7 +226,7 @@ watch(
             </div>
             <div>
               <dt>Place</dt>
-              <dd>{{ selected.otherReport.eventLocationDescription }}</dd>
+              <dd>{{ locationLabel(selected.otherReport.eventLocationDescription, selected.otherReport.eventLocationUnknown) }}</dd>
             </div>
           </dl>
           <h3 class="drawer-subheading">Score breakdown</h3>

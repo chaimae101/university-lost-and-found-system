@@ -107,7 +107,8 @@ export interface PublicItem {
   title: string
   publicDescription: string
   occurredAt: string | null
-  eventLocationDescription: string
+  eventLocationDescription: string | null
+  eventLocationUnknown?: boolean
   publicationStatus: string
   foundItemStatus: string | null
   recoveryStatus: string | null
@@ -126,7 +127,8 @@ export interface OwnedReport {
   publicDescription: string
   occurredAt: string | null
   eventLocationId: number | null
-  eventLocationDescription: string
+  eventLocationDescription: string | null
+  eventLocationUnknown?: boolean
   publicationStatus: string
   privateIdentifiers: string | null
   recoveryStatus: string | null
@@ -169,6 +171,24 @@ export interface ClaimEvidence {
   uploadedAt: string
 }
 
+export interface ClaimDeclaration {
+  declarationId: number
+  claimId: number
+  claimantId: number
+  claimantDisplayName: string
+  declarationVersion: string
+  declarationText: string
+  typedSignature: string
+  acceptedAt: string
+}
+
+export interface ClaimDeclarationTemplate {
+  version: string
+  title: string
+  paragraphs: string[]
+  text: string
+}
+
 export interface ClaimDetails extends ClaimSummary {
   claimantId: number
   claimantDisplayName: string
@@ -176,6 +196,7 @@ export interface ClaimDetails extends ClaimSummary {
   statusHistory: ClaimStatusHistory[]
   claimantResponses: ClaimantResponseEntry[]
   evidence: ClaimEvidence[]
+  declaration: ClaimDeclaration | null
 }
 
 export interface MatchReportPreview {
@@ -186,8 +207,9 @@ export interface MatchReportPreview {
   title: string
   publicDescription: string
   occurredAt: string | null
-  eventLocationDescription: string
+  eventLocationDescription: string | null
   foundItemStatus: string | null
+  eventLocationUnknown?: boolean
 }
 
 export interface MatchFactor {
@@ -384,6 +406,7 @@ export interface SafekeepingDetails {
     reason: string | null
     changedAt: string
   }[]
+  activeClaimExists?: boolean
 }
 
 export interface CustodyEvent {
@@ -400,4 +423,84 @@ export interface CustodyEvent {
   notes: string | null
   occurredAt: string
   recordedAt: string
+  arrangementId?: number
+  previousArrangementId?: number | null
+  previousArrangementCode?: string | null
+  previousArrangementName?: string | null
+  previousStorageLocationId?: number | null
+  previousStorageLocationCode?: string | null
+  previousStorageLocationName?: string | null
+  previousCustodianUserId?: number | null
+  previousCustodianDisplayName?: string | null
+  recordedByName?: string | null
+}
+
+export interface ReviewCheck {
+  code: string
+  label: string
+  severity: 'BLOCKER' | 'WARNING' | 'INFO' | string
+  passed: boolean
+  message: string
+}
+
+export interface ReviewUserSummary {
+  userId: number
+  displayName: string
+  email: string
+  universityId: string | null
+  affiliationType: string
+  department: string | null
+  affiliationStatus: string
+  accountStatus: string
+  roles: string[]
+}
+
+export interface ReportStatusHistoryEntry {
+  historyId: number
+  fromStatus: string | null
+  toStatus: string
+  changedBy: number | null
+  changedByName: string | null
+  reason: string | null
+  changedAt: string
+}
+
+export interface ReviewMatch {
+  suggestionId: number
+  lostReportId: number
+  lostTitle: string
+  foundReportId: number
+  foundTitle: string
+  score: number
+  strength: string
+  reviewStatus: string
+  currentSnapshot: boolean
+  createdAt: string
+}
+
+export interface ReportReviewContext {
+  report: OwnedReport
+  reporter: ReviewUserSummary | null
+  categoryName: string | null
+  locationName: string | null
+  statusHistory: ReportStatusHistoryEntry[]
+  safekeeping: SafekeepingDetails | null
+  claims: AdminClaimSummary[]
+  matches: ReviewMatch[]
+  publishAllowed: boolean
+  publishChecks: ReviewCheck[]
+  blockers: string[]
+  warnings: string[]
+}
+
+export interface ClaimReviewContext {
+  claim: ClaimDetails
+  claimant: ReviewUserSummary | null
+  report: ReportReviewContext
+  otherClaims: AdminClaimSummary[]
+  decisionOpen: boolean
+  approvalAllowed: boolean
+  decisionChecks: ReviewCheck[]
+  approvalBlockers: string[]
+  warnings: string[]
 }

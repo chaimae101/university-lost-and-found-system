@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { CalendarPlus, CheckCircle2, Eye, RefreshCw, XCircle } from '@lucide/vue'
 import AdminTabs from '../components/AdminTabs.vue'
+import CustodyPanel from '../components/CustodyPanel.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import LoadingBlock from '../components/LoadingBlock.vue'
@@ -10,19 +11,24 @@ import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
-import { formatDateTime, humanize, localInputToUtc } from '../lib/format'
+import { formatDateTime, humanize, localInputToUtc, locationLabel } from '../lib/format'
+import { ownerImageUrl } from '../lib/images'
 import { useToastStore } from '../stores/toast'
 import type {
   AdminClaimSummary,
+  ClaimReviewContext,
   HandoverDetails,
   HandoverSummary,
   Page,
+  ReviewUserSummary,
 } from '../types/api'
 
 const toasts = useToastStore()
 const handovers = ref<HandoverSummary[]>([])
 const approvedClaims = ref<AdminClaimSummary[]>([])
 const selected = ref<HandoverDetails | null>(null)
+const context = ref<ClaimReviewContext | null>(null)
+const contextLoading = ref(false)
 const drawerEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const detailLoading = ref(false)
@@ -82,18 +88,51 @@ async function fetchApprovedClaims(): Promise<void> {
   }
 }
 
+function declarationParagraphs(text: string): string[] {
+  return text.split(/\n{2,}/).filter((paragraph) => paragraph.trim().length > 0)
+}
+
+function userLine(user: ReviewUserSummary): string {
+  return [user.affiliationType, user.department].filter(Boolean).join(' · ')
+}
+
+async function loadContext(claimId: number): Promise<void> {
+  contextLoading.value = true
+  try {
+    const { data } = await api.get<ClaimReviewContext>(`/api/v1/admin/claims/${claimId}/context`)
+    context.value = data
+  } catch {
+    context.value = null
+  } finally {
+    contextLoading.value = false
+  }
+}
+
+function closeSelected(): void {
+  selected.value = null
+  context.value = null
+  detailError.value = ''
+}
+
+async function onCustodyUpdated(): Promise<void> {
+  if (context.value) await loadContext(context.value.claim.claimId)
+}
+
 async function openHandover(handoverId: number): Promise<void> {
   detailLoading.value = true
   detailError.value = ''
   cancelReason.value = ''
   completionNotes.value = ''
+  context.value = null
   try {
     const { data } = await api.get<HandoverDetails>(`/api/v1/admin/handovers/${handoverId}`)
     selected.value = data
     completeForm.completedAt = localNow()
+    await loadContext(data.claimId)
   } catch (caught) {
     // The drawer is not open when loading fails, so surface the error on the page.
     selected.value = null
+    context.value = null
     error.value = `Could not open handover #${handoverId}: ${errorMessage(caught)}`
   } finally {
     detailLoading.value = false
@@ -118,6 +157,7 @@ async function createHandover(): Promise<void> {
     createForm.claimId = ''
     createForm.collectionInstructions = ''
     selected.value = data
+    await loadContext(data.claimId)
     await fetchHandovers()
   } catch (caught) {
     detailError.value = errorMessage(caught)
@@ -177,9 +217,7 @@ async function completeHandover(): Promise<void> {
   }
 }
 
-useDrawerFocus(drawerEl, () => selected.value !== null, () => {
-  selected.value = null
-})
+useDrawerFocus(drawerEl, () => selected.value !== null, closeSelected)
 
 onMounted(async () => {
   await Promise.all([fetchHandovers(), fetchApprovedClaims()])
@@ -299,23 +337,109 @@ onMounted(async () => {
 
     <PaginationBar :page="page" :total-pages="totalPages" :total-items="totalItems" @change="page = $event; fetchHandovers()" />
 
-    <div v-if="selected" class="drawer-backdrop" @click.self="selected = null">
+    <div v-if="selected" class="drawer-backdrop" @click.self="closeSelected">
       <aside ref="drawerEl" class="detail-drawer drawer-wide" role="dialog" aria-modal="true" aria-label="Handover details" tabindex="-1">
         <div class="drawer-heading">
           <div>
             <p class="eyebrow">Handover no. {{ selected.handoverId }}</p>
             <h2>{{ selected.reportTitle }}</h2>
           </div>
-          <button class="icon-button" type="button" aria-label="Close handover details" @click="selected = null">✕</button>
+          <button class="icon-button" type="button" aria-label="Close handover details" @click="closeSelected">✕</button>
         </div>
         <LoadingBlock v-if="detailLoading" />
         <template v-else>
           <StatusBadge :status="selected.outcome" />
+
+          <section v-if="context" class="review-section">
+            <h3 class="drawer-subheading">Item and report</h3>
+            <div class="review-item-heading">
+              <span class="kind-stamp kind-found">Found</span>
+              <span class="ledger-ref">Report no. {{ context.report.report.reportId }}</span>
+              <StatusBadge :status="context.report.report.publicationStatus" />
+              <StatusBadge
+                v-if="context.report.report.foundItemStatus"
+                :status="context.report.report.foundItemStatus"
+                subtle
+              />
+            </div>
+            <h4 class="review-title">{{ context.report.report.title }}</h4>
+            <p class="review-description">{{ context.report.report.publicDescription }}</p>
+            <dl class="detail-list">
+              <div>
+                <dt>Category</dt>
+                <dd>{{ context.report.categoryName || context.report.report.categoryCode || 'Uncategorised' }}</dd>
+              </div>
+              <div>
+                <dt>Location</dt>
+                <dd>{{ locationLabel(context.report.report.eventLocationDescription, context.report.report.eventLocationUnknown) }}</dd>
+              </div>
+              <div>
+                <dt>Found at</dt>
+                <dd>{{ formatDateTime(context.report.report.occurredAt) }}</dd>
+              </div>
+              <div>
+                <dt>Private identifiers</dt>
+                <dd>{{ context.report.report.privateIdentifiers || 'None recorded' }}</dd>
+              </div>
+            </dl>
+            <div v-if="context.report.report.images.length" class="review-photo-grid">
+              <a
+                v-for="image in context.report.report.images"
+                :key="image.imageId"
+                :href="ownerImageUrl(context.report.report.reportId, image.imageId)"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <img
+                  :src="ownerImageUrl(context.report.report.reportId, image.imageId)"
+                  :alt="image.altText || context.report.report.title"
+                  loading="lazy"
+                />
+              </a>
+            </div>
+            <p v-else class="muted">No uploaded photo for this item.</p>
+          </section>
+
+          <section v-if="context" class="review-section">
+            <h3 class="drawer-subheading">Claimant declaration</h3>
+            <template v-if="context.claim.declaration">
+              <div class="declaration-box">
+                <p class="eyebrow">Version {{ context.claim.declaration.declarationVersion }}</p>
+                <p v-for="(paragraph, index) in declarationParagraphs(context.claim.declaration.declarationText)" :key="index">
+                  {{ paragraph }}
+                </p>
+              </div>
+              <dl class="detail-list">
+                <div>
+                  <dt>Typed signature</dt>
+                  <dd><strong>{{ context.claim.declaration.typedSignature }}</strong></dd>
+                </div>
+                <div>
+                  <dt>Accepted</dt>
+                  <dd>{{ formatDateTime(context.claim.declaration.acceptedAt) }}</dd>
+                </div>
+              </dl>
+            </template>
+            <p v-else class="notice notice-info">
+              No claimant declaration is stored for this claim. It was submitted before declarations were introduced.
+            </p>
+          </section>
+
           <dl class="detail-list">
             <div>
               <dt>Claim / claimant</dt>
               <dd>Claim #{{ selected.claimId }} · {{ selected.claimantDisplayName }}</dd>
             </div>
+            <template v-if="context?.claimant">
+              <div>
+                <dt>Claimant account</dt>
+                <dd>{{ context.claimant.email }} · {{ userLine(context.claimant) || context.claimant.affiliationType }}</dd>
+              </div>
+              <div>
+                <dt>Claimant verification</dt>
+                <dd>{{ context.claimant.affiliationStatus }} · {{ context.claimant.accountStatus }}</dd>
+              </div>
+            </template>
             <div>
               <dt>Scheduled</dt>
               <dd>{{ formatDateTime(selected.scheduledAt) }}</dd>
@@ -333,6 +457,11 @@ onMounted(async () => {
               <dd>{{ selected.completionNotes }}</dd>
             </div>
           </dl>
+
+          <section class="review-section">
+            <h3 class="drawer-subheading">Custody and safekeeping</h3>
+            <CustodyPanel :report-id="selected.foundReportId" @updated="onCustodyUpdated" />
+          </section>
 
           <h3 class="drawer-subheading">Status history</h3>
           <ol class="timeline">

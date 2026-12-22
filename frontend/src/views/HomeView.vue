@@ -23,7 +23,7 @@ import ErrorNotice from '../components/ErrorNotice.vue'
 import CountUp from '../components/CountUp.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { api, errorMessage } from '../lib/api'
-import { formatDate } from '../lib/format'
+import { formatDate, locationLabel } from '../lib/format'
 import { publicImageUrl, uploadedImages } from '../lib/images'
 import { categoryPhoto, itemPhoto } from '../lib/photos'
 import { useReferenceStore } from '../stores/reference'
@@ -553,7 +553,7 @@ onMounted(async () => {
             <div class="reunion-card-body">
               <StatusBadge :status="item.foundItemStatus ?? 'RETURNED'" subtle />
               <h3>{{ item.title }}</h3>
-              <p><CalendarDays :size="13" aria-hidden="true" /> {{ formatDate(item.occurredAt) }} · {{ item.eventLocationDescription }}</p>
+              <p><CalendarDays :size="13" aria-hidden="true" /> {{ formatDate(item.occurredAt) }} · {{ locationLabel(item.eventLocationDescription, item.eventLocationUnknown) }}</p>
               <RouterLink class="card-link" :to="{ name: 'item-detail', params: { id: item.reportId } }">
                 View the report <ArrowRight :size="14" aria-hidden="true" />
               </RouterLink>

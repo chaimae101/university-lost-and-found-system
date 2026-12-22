@@ -134,9 +134,7 @@ const categoryChart = computed<ChartData>(() => ({
 }))
 
 const locationChart = computed<ChartData>(() => ({
-  labels: locations.value.slice(0, 8).map((location) =>
-    location.locationName.replace(' (demonstration location)', ''),
-  ),
+  labels: locations.value.slice(0, 8).map((location) => location.locationName),
   datasets: [
     {
       label: 'Published reports',

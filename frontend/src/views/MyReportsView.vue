@@ -24,7 +24,7 @@ import ReportImageManager from '../components/ReportImageManager.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useDrawerFocus } from '../composables/useDrawerFocus'
 import { api, errorMessage } from '../lib/api'
-import { formatDate, humanize } from '../lib/format'
+import { formatDate, humanize, locationLabel } from '../lib/format'
 import {
   imageOriginAfterChange,
   ownerImageUrl,
@@ -330,7 +330,7 @@ watch(
             </div>
             <h2>{{ report.title }}</h2>
             <p class="muted">
-              {{ formatDate(report.occurredAt) }} · {{ report.eventLocationDescription }}
+              {{ formatDate(report.occurredAt) }} · {{ locationLabel(report.eventLocationDescription, report.eventLocationUnknown) }}
             </p>
             <p class="ledger-excerpt">{{ report.publicDescription }}</p>
           </div>
@@ -435,7 +435,7 @@ watch(
             </div>
             <div>
               <dt>Location</dt>
-              <dd>{{ selected.eventLocationDescription }}</dd>
+              <dd>{{ locationLabel(selected.eventLocationDescription, selected.eventLocationUnknown) }}</dd>
             </div>
             <div>
               <dt>Public description</dt>

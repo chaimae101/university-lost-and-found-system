@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { CalendarDays, MapPin } from '@lucide/vue'
 import type { PublicItem } from '../types/api'
-import { formatDate, reportKindLabel, truncate } from '../lib/format'
+import { formatDate, locationLabel, reportKindLabel, truncate } from '../lib/format'
 import { firstImage, publicImageUrl, usesDefaultImage } from '../lib/images'
 import { itemPhoto } from '../lib/photos'
 import StatusBadge from './StatusBadge.vue'
@@ -58,7 +58,7 @@ const unavailable = computed(
       </div>
       <div>
         <dt><MapPin :size="14" aria-hidden="true" /> Place</dt>
-        <dd>{{ item.eventLocationDescription }}</dd>
+        <dd>{{ locationLabel(item.eventLocationDescription, item.eventLocationUnknown) }}</dd>
       </div>
     </dl>
     <div class="item-card-footer">

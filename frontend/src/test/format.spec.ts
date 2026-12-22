@@ -6,6 +6,7 @@ import {
   formatDateTime,
   humanize,
   localInputToUtc,
+  locationLabel,
   reportKindLabel,
   truncate,
   utcToLocalInput,
@@ -86,5 +87,11 @@ describe('display formatting helpers', () => {
     expect(truncate('abcdef', 4)).toBe('abc…')
     expect(reportKindLabel('LOST')).toBe('Lost')
     expect(reportKindLabel('FOUND')).toBe('Found')
+    expect(locationLabel('Main Library', false)).toBe('Main Library')
+    expect(locationLabel(null, true)).toBe('Location not known')
+    expect(locationLabel('Main Library', true)).toBe('Location not known')
+    expect(locationLabel('   ', false)).toBe('Location not known')
+    expect(humanize('TRANSFERRED')).toBe('Transferred')
+    expect(humanize('COLLECTED')).toBe('Collected')
   })
 })

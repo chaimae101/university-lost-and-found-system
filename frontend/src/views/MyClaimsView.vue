@@ -93,6 +93,10 @@ async function openFromQuery(): Promise<void> {
   await openClaim(claimId)
 }
 
+function declarationParagraphs(text: string): string[] {
+  return text.split(/\n{2,}/).filter((paragraph) => paragraph.trim().length > 0)
+}
+
 async function cancelClaim(): Promise<void> {
   if (!selected.value) return
   if (!window.confirm('Cancel this claim? You cannot undo this.')) return
@@ -272,6 +276,29 @@ watch(
               <dd>{{ formatDateTime(selected.createdAt) }}</dd>
             </div>
           </dl>
+
+          <template v-if="selected.declaration">
+            <h3 class="drawer-subheading">Claimant declaration</h3>
+            <div class="declaration-box">
+              <p class="eyebrow">
+                Version {{ selected.declaration.declarationVersion }} · accepted
+                {{ formatDateTime(selected.declaration.acceptedAt) }}
+              </p>
+              <p v-for="(paragraph, index) in declarationParagraphs(selected.declaration.declarationText)" :key="index">
+                {{ paragraph }}
+              </p>
+            </div>
+            <dl class="detail-list">
+              <div>
+                <dt>Typed signature</dt>
+                <dd><strong>{{ selected.declaration.typedSignature }}</strong></dd>
+              </div>
+              <div>
+                <dt>Signed by</dt>
+                <dd>{{ selected.declaration.claimantDisplayName }}</dd>
+              </div>
+            </dl>
+          </template>
 
           <h3 class="drawer-subheading">Decision timeline</h3>
           <ol class="timeline">

@@ -192,7 +192,7 @@ onMounted(loadAll)
     <PageHeader
       eyebrow="Admin workspace"
       title="Locations and reference data"
-      description="Manage categories, campus locations, and storage locations. Demonstration locations are marked unverified until an admin confirms the official campus name."
+      description="Manage categories, campus locations, and storage locations. Campus locations stay marked unverified until an administrator confirms the official name."
     >
       <template #actions>
         <button class="button button-ghost button-compact" type="button" @click="loadAll">
