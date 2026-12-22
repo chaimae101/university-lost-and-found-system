@@ -58,8 +58,82 @@ class MigrationContractTests(unittest.TestCase):
                 "V10__reliability_matching_and_notification_constraints.sql",
                 "V11__visual_and_contextual_matching.sql",
                 "V12__image_origin_and_default_provenance.sql",
+                "V13__unknown_event_location.sql",
+                "V14__claim_declarations.sql",
+                "V15__custody_previous_state.sql",
+                "V16__clean_sample_data_wording.sql",
             ],
         )
+
+    def test_v13_supports_explicit_unknown_event_location(self):
+        migration = (MIGRATIONS / "V13__unknown_event_location.sql").read_text(encoding="utf-8")
+        for expected in (
+            "ADD COLUMN event_location_unknown BOOLEAN NOT NULL DEFAULT FALSE",
+            "MODIFY COLUMN event_location_description VARCHAR(200) NULL",
+            "chk_reports_event_location",
+            "event_location_unknown = TRUE",
+            "event_location_id IS NULL",
+            "event_location_description IS NULL",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotRegex(migration, r"(?i)(password|jwt_secret|bootstrap_secret)\s*=")
+
+    def test_v14_claim_declarations(self):
+        migration = (MIGRATIONS / "V14__claim_declarations.sql").read_text(encoding="utf-8")
+        for expected in (
+            "CREATE TABLE claim_declarations",
+            "claim_id BIGINT UNSIGNED NOT NULL",
+            "claimant_id BIGINT UNSIGNED NOT NULL",
+            "declaration_version VARCHAR(32) NOT NULL",
+            "declaration_text TEXT NOT NULL",
+            "typed_signature VARCHAR(160) NOT NULL",
+            "accepted_at DATETIME(6)",
+            "uq_claim_declarations_claim (claim_id)",
+            "FOREIGN KEY (claim_id, claimant_id)",
+            "REFERENCES claims (claim_id, claimant_id)",
+            "CHECK (CHAR_LENGTH(TRIM(typed_signature)) > 0)",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotRegex(migration, r"(?i)legally binding")
+
+    def test_v15_custody_previous_state_is_recorded_and_backfilled(self):
+        migration = (MIGRATIONS / "V15__custody_previous_state.sql").read_text(encoding="utf-8")
+        for expected in (
+            "previous_arrangement_id BIGINT UNSIGNED NULL",
+            "previous_storage_location_id BIGINT UNSIGNED NULL",
+            "previous_custodian_user_id BIGINT UNSIGNED NULL",
+            "fk_custody_previous_arrangement",
+            "fk_custody_previous_location",
+            "fk_custody_previous_custodian",
+            "LAG(arrangement_id) OVER",
+            "LAG(storage_location_id) OVER",
+            "LAG(custodian_user_id) OVER",
+        ):
+            self.assertIn(expected, migration)
+
+    def test_v16_cleans_sample_data_wording_without_touching_user_rows(self):
+        migration = (MIGRATIONS / "V16__clean_sample_data_wording.sql").read_text(encoding="utf-8")
+        for expected in (
+            "not a real person",
+            "WHERE user_id BETWEEN 9001 AND 9099",
+            "the demonstration library storage point",
+            "WHERE report_id BETWEEN 8001 AND 8099",
+            "WHERE claim_id BETWEEN 6001 AND 6099",
+            "INSERT INTO claim_declarations",
+            "NOT EXISTS (",
+        ):
+            self.assertIn(expected, migration)
+        self.assertIn("AND setting_value LIKE '%demonstration%';", migration)
+        self.assertIn("AND reason = 'Recovered through a completed demonstration handover.';", migration)
+        demo_seed = (ROOT / "demo_seed.sql").read_text(encoding="utf-8")
+        for phrase in (
+            "not a real person",
+            "Demonstration administrator account",
+            "DEMO PRIVATE",
+            "(demonstration location)",
+        ):
+            self.assertNotIn(phrase, demo_seed)
+        self.assertRegex(demo_seed, r"DELETE FROM claim_declarations")
 
     def test_v12_distinguishes_uploaded_images_from_default_placeholders(self):
         migration = (

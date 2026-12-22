@@ -1,18 +1,18 @@
--- Demonstration seed data for the University Lost and Found system.
+-- Sample data for the University Lost and Found system.
 --
 -- This file is intentionally NOT part of the Flyway migrations. Apply it only to a
--- disposable demonstration database (see README / docs/DEMO_DATA.md).
+-- disposable local or test database (see README / docs/DEMO_DATA.md).
 --
 -- Every row uses a reserved high identifier range:
 --   users 9001-9099, reports 8001-8099, matches 7001-7099,
 --   claims 6001-6099, handovers 5001-5099, notifications 3001-3099.
 -- The script is idempotent: it deletes only those ranges and recreates them.
 --
--- Demo credentials (bcrypt hashes below): every account uses the same demonstration
+-- Sample credentials (bcrypt hashes below): every account uses the same sample
 -- password. These are NOT production credentials and must never be reused outside
--- the disposable demo database.
+-- the disposable local database.
 --
--- Public demo password: DemoPass!2026
+-- Sample password: DemoPass!2026
 --
 -- | Email                            | Role        | Affiliation | Status    |
 -- |----------------------------------|-------------|-------------|-----------|
@@ -24,7 +24,7 @@
 -- | demo.suspended@demo.lostfound.test| USER       | STUDENT     | SUSPENDED |
 
 -- ---------------------------------------------------------------------------
--- Remove a previous run of the demonstration data (child rows first).
+-- Remove a previous run of the sample data (child rows first).
 -- ---------------------------------------------------------------------------
 DELETE FROM notifications
 WHERE recipient_id BETWEEN 9001 AND 9099
@@ -57,6 +57,9 @@ WHERE claim_id BETWEEN 6001 AND 6099 OR uploaded_by BETWEEN 9001 AND 9099;
 
 DELETE FROM claim_status_history
 WHERE claim_id BETWEEN 6001 AND 6099 OR changed_by BETWEEN 9001 AND 9099;
+
+DELETE FROM claim_declarations
+WHERE claim_id BETWEEN 6001 AND 6099 OR claimant_id BETWEEN 9001 AND 9099;
 
 DELETE FROM claims
 WHERE claim_id BETWEEN 6001 AND 6099
@@ -115,8 +118,7 @@ DELETE FROM revoked_tokens WHERE user_id BETWEEN 9001 AND 9099;
 DELETE FROM users WHERE user_id BETWEEN 9001 AND 9099;
 
 -- ---------------------------------------------------------------------------
--- Demonstration accounts. All hashes are bcrypt(12) of DemoPass!2026.
--- No real student, staff, or faculty identity is represented.
+-- Sample accounts for local development and testing. All hashes are bcrypt(12) of DemoPass!2026.
 -- ---------------------------------------------------------------------------
 INSERT INTO users (
     user_id, email, password_hash, display_name, university_id, affiliation_type,
@@ -126,32 +128,32 @@ INSERT INTO users (
     (9001, 'demo.admin@demo.lostfound.test',
      '$2b$12$gZO2HyE90RnvPkN1hMfsXOFPlaCaQf7ci.QwVZTfOdglz0TxgBekC',
      'Demo Administrator', 'DEMO-ADMIN-001', 'STAFF', 'Campus Services',
-     'VERIFIED', 'Demonstration administrator account; not a real person.', NULL, NULL,
+     'VERIFIED', 'Campus Services staff account.', NULL, NULL,
      'ACTIVE', DATE_SUB(NOW(6), INTERVAL 75 DAY)),
     (9002, 'demo.staff@demo.lostfound.test',
      '$2b$12$/PnNfl4uqmdc.mCuJcxTU.weiOMRML.Ip0LdEYl4riXFixgiSgZZq',
      'Demo Property Staff', 'DEMO-STAFF-001', 'STAFF', 'Campus Property Desk',
-     'VERIFIED', 'Demonstration staff account; not a real person.', NULL, NULL,
+     'VERIFIED', 'Campus Property Desk staff account.', NULL, NULL,
      'ACTIVE', DATE_SUB(NOW(6), INTERVAL 74 DAY)),
     (9003, 'demo.teacher@demo.lostfound.test',
      '$2b$12$9eziQ/n.4ev3s2I2rIePT.uu3m6H/YteIqoRd6T1GY7j0uaOzbtIu',
      'Demo Teacher', 'DEMO-TEACHER-001', 'TEACHER', 'School of Computer Science',
-     'VERIFIED', 'Demonstration teacher account; not a real person.', NULL, NULL,
+     'VERIFIED', 'School of Computer Science faculty account.', NULL, NULL,
      'ACTIVE', DATE_SUB(NOW(6), INTERVAL 72 DAY)),
     (9004, 'demo.student@demo.lostfound.test',
      '$2b$12$apMP9CZ10fs6EOSF82TjruDdou/e9RJziX8atbTVejGt4Em6jbpEy',
      'Demo Student', 'DEMO-STUDENT-001', 'STUDENT', 'Software Engineering',
-     'VERIFIED', 'Demonstration student account; not a real person.', NULL, NULL,
+     'VERIFIED', 'Software Engineering student account.', NULL, NULL,
      'ACTIVE', DATE_SUB(NOW(6), INTERVAL 70 DAY)),
     (9005, 'demo.student2@demo.lostfound.test',
      '$2b$12$HxHcJS5DlXe8txAH/7mCquPs5LlfxWd6Smu4tXN0m2WAwAnvQZVte',
      'Demo Student Two', 'DEMO-STUDENT-002', 'STUDENT', 'Business Administration',
-     'PENDING', 'University ID supplied for demonstration; awaiting administrator review.', NULL, NULL,
+     'PENDING', 'Student ID submitted; awaiting verification.', NULL, NULL,
      'ACTIVE', DATE_SUB(NOW(6), INTERVAL 69 DAY)),
     (9006, 'demo.suspended@demo.lostfound.test',
      '$2b$12$My8VQp2RHXRvuwXYDHHdvuftcRXcvdC0t/NGNN0y1UYuLHdb/QFFi',
      'Demo Suspended Account', 'DEMO-STUDENT-003', 'STUDENT', 'Art and Design',
-     'REJECTED', 'Demonstration suspended account; not a real person.', NULL, NULL,
+     'REJECTED', 'Account suspended pending review.', NULL, NULL,
      'SUSPENDED', DATE_SUB(NOW(6), INTERVAL 40 DAY));
 
 UPDATE users SET verified_by = 9001, verified_at = DATE_SUB(NOW(6), INTERVAL 60 DAY)
@@ -170,19 +172,19 @@ INSERT INTO user_roles (user_id, role_id, assigned_by, assigned_at) VALUES
     (9005, (SELECT role_id FROM roles WHERE role_code = 'USER'), NULL, DATE_SUB(NOW(6), INTERVAL 69 DAY)),
     (9006, (SELECT role_id FROM roles WHERE role_code = 'USER'), NULL, DATE_SUB(NOW(6), INTERVAL 40 DAY));
 
--- The demo administrator replaces the one-time bootstrap for this disposable database.
+-- The sample administrator replaces the one-time bootstrap for this local database.
 UPDATE admin_bootstrap_state
 SET completed_at = DATE_SUB(NOW(6), INTERVAL 75 DAY), completed_by = 9001
 WHERE singleton_id = 1;
 
--- Assign the demonstration staff member to the demonstration storage points.
+-- Assign the sample staff member to the storage points.
 INSERT INTO staff_storage_locations (user_id, storage_location_id, assigned_by, assigned_at)
 SELECT 9002, storage_location_id, 9001, DATE_SUB(NOW(6), INTERVAL 74 DAY)
 FROM storage_locations
 WHERE location_code IN ('DEMO_STORAGE_LIBRARY', 'DEMO_STORAGE_PROPERTY', 'DEMO_STORAGE_SELF_SERVICE');
 
 -- ---------------------------------------------------------------------------
--- Demonstration reports. Locations are the UNVERIFIED demonstration areas.
+-- Sample reports. The campus locations are generic areas marked UNVERIFIED until confirmed.
 -- ---------------------------------------------------------------------------
 INSERT INTO item_reports (
     report_id, report_kind, reporter_id, category_id, event_location_id,
@@ -214,7 +216,7 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_LIBRARY'),
      'Library entrance',
      'Student card holder with campus card',
-     'Small brown card holder with a campus card and a public-transport card. Held at the demonstration library storage point.',
+     'Small brown card holder with a campus card and a public-transport card. Held at the Main Library storage cabinet.',
      DATE_SUB(NOW(6), INTERVAL 36 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 54 DAY),
      DATE_SUB(NOW(6), INTERVAL 35 DAY), DATE_SUB(NOW(6), INTERVAL 35 DAY)),
     (8005, 'LOST', 9005, (SELECT category_id FROM categories WHERE category_code = 'ELECTRONICS'),
@@ -228,7 +230,7 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_PROPERTY_DESK'),
      'Campus property desk',
      'Black folding umbrella',
-     'Plain black folding umbrella with a wooden handle. Deposited at the demonstration property desk storage point.',
+     'Plain black folding umbrella with a wooden handle. Deposited at the Campus Property Desk storage room.',
      DATE_SUB(NOW(6), INTERVAL 9 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 81 DAY),
      DATE_SUB(NOW(6), INTERVAL 8 DAY), DATE_SUB(NOW(6), INTERVAL 8 DAY)),
     (8007, 'FOUND', 9003, (SELECT category_id FROM categories WHERE category_code = 'CLOTHING'),
@@ -256,14 +258,14 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_SPORTS'),
      'Sports field bleachers',
      'Wireless earbuds in a charging case',
-     'White wireless earbuds in a small charging case. Potentially valuable; submitted for moderation as a demonstration queue item.',
+     'White wireless earbuds in a small charging case. Flagged as potentially valuable and awaiting moderation.',
      DATE_SUB(NOW(6), INTERVAL 1 DAY), 'SUBMITTED', DATE_ADD(NOW(6), INTERVAL 89 DAY),
      DATE_SUB(NOW(6), INTERVAL 6 HOUR), DATE_SUB(NOW(6), INTERVAL 6 HOUR)),
     (8011, 'LOST', 9003, (SELECT category_id FROM categories WHERE category_code = 'CLOTHING'),
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_SPORTS'),
      'Sports field changing area',
      'Grey hoodie with a faculty logo',
-     'Grey hoodie with a small faculty logo on the chest. Rejected as a demonstration of moderation feedback.',
+     'Grey hoodie with a small faculty logo on the chest. Left in the changing area.',
      DATE_SUB(NOW(6), INTERVAL 10 DAY), 'REJECTED', DATE_ADD(NOW(6), INTERVAL 80 DAY),
      DATE_SUB(NOW(6), INTERVAL 9 DAY), DATE_SUB(NOW(6), INTERVAL 9 DAY)),
     (8012, 'FOUND', 9004, (SELECT category_id FROM categories WHERE category_code = 'OTHER'),
@@ -277,7 +279,7 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_CANTEEN'),
      'Campus canteen seating area',
      'Black leather wallet with an ID slot',
-     'Black leather wallet with a clear ID slot. It was flagged as potentially valuable and is held at the demonstration property desk.',
+     'Black leather wallet with a clear ID slot. Flagged as potentially valuable and held at the Campus Property Desk.',
      DATE_SUB(NOW(6), INTERVAL 5 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 85 DAY),
      DATE_SUB(NOW(6), INTERVAL 4 DAY), DATE_SUB(NOW(6), INTERVAL 4 DAY)),
     (8015, 'LOST', 9004, (SELECT category_id FROM categories WHERE category_code = 'BAGS'),
@@ -291,14 +293,14 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_TEACHING_B'),
      'Teaching Building B, computer lab',
      'USB drive with thesis files',
-     'Silver USB drive labelled with a small blue sticker. Deposited at the demonstration property desk and returned after verification.',
+     'Silver USB drive labelled with a small blue sticker. Deposited at the Campus Property Desk and returned after verification.',
      DATE_SUB(NOW(6), INTERVAL 18 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 72 DAY),
      DATE_SUB(NOW(6), INTERVAL 17 DAY), DATE_SUB(NOW(6), INTERVAL 17 DAY)),
     (8017, 'LOST', 9005, (SELECT category_id FROM categories WHERE category_code = 'ELECTRONICS'),
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_TEACHING_B'),
      'Teaching Building B, computer lab',
      'USB drive with thesis files',
-     'Silver USB drive with a blue sticker. Contains draft thesis files. Recovered after a handover at the demonstration property desk.',
+     'Silver USB drive with a blue sticker. Contains draft thesis files. Recovered after collection at the Campus Property Desk.',
      DATE_SUB(NOW(6), INTERVAL 19 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 71 DAY),
      DATE_SUB(NOW(6), INTERVAL 18 DAY), DATE_SUB(NOW(6), INTERVAL 18 DAY)),
     (8018, 'FOUND', 9003, (SELECT category_id FROM categories WHERE category_code = 'CLOTHING'),
@@ -312,7 +314,7 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_TEACHING_A'),
      'Teaching Building A, room 305',
      'Scientific calculator',
-     'Black scientific calculator with a sliding cover. Flagged as potentially valuable and deposited at the demonstration property desk.',
+     'Black scientific calculator with a sliding cover. Flagged as potentially valuable and deposited at the Campus Property Desk.',
      DATE_SUB(NOW(6), INTERVAL 3 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 87 DAY),
      DATE_SUB(NOW(6), INTERVAL 2 DAY), DATE_SUB(NOW(6), INTERVAL 2 DAY)),
     (8021, 'FOUND', 9004, (SELECT category_id FROM categories WHERE category_code = 'DOCUMENTS'),
@@ -326,51 +328,51 @@ INSERT INTO item_reports (
      (SELECT location_id FROM campus_locations WHERE location_code = 'DEMO_LIBRARY'),
      'Library reading room',
      'Brown leather wallet with a bus pass',
-     'Brown leather wallet with a bus pass and a library receipt. Recovered through the demonstration handover workflow.',
+     'Brown leather wallet with a bus pass and a library receipt. Recovered after collection at the Main Library.',
      DATE_SUB(NOW(6), INTERVAL 42 DAY), 'PUBLISHED', DATE_ADD(NOW(6), INTERVAL 48 DAY),
      DATE_SUB(NOW(6), INTERVAL 41 DAY), DATE_SUB(NOW(6), INTERVAL 41 DAY));
 
 INSERT INTO lost_report_details (report_id, recovery_status, private_identifiers) VALUES
-    (8001, 'OPEN', 'DEMO PRIVATE: green notebook and a blue laptop sticker.'),
-    (8003, 'RECOVERED', 'DEMO PRIVATE: campus card and a blue sticker on the back.'),
-    (8005, 'OPEN', 'DEMO PRIVATE: lock-screen photo of a mountain.'),
-    (8008, 'OPEN', 'DEMO PRIVATE: tag number starts with 4.'),
-    (8009, 'OPEN', 'DEMO PRIVATE: name written inside the front cover.'),
-    (8011, 'OPEN', 'DEMO PRIVATE: faculty logo stitched on the chest.'),
-    (8015, 'OPEN', 'DEMO PRIVATE: bank card in the middle slot.'),
-    (8017, 'RECOVERED', 'DEMO PRIVATE: thesis folder named draft-final.'),
-    (8022, 'RECOVERED', 'DEMO PRIVATE: library receipt dated last month.');
+    (8001, 'OPEN', 'Green notebook and a blue laptop sticker.'),
+    (8003, 'RECOVERED', 'Campus card and a blue sticker on the back.'),
+    (8005, 'OPEN', 'Lock-screen photo of a mountain.'),
+    (8008, 'OPEN', 'Tag number starts with 4.'),
+    (8009, 'OPEN', 'Name written inside the front cover.'),
+    (8011, 'OPEN', 'Faculty logo stitched on the chest.'),
+    (8015, 'OPEN', 'Bank card in the middle slot.'),
+    (8017, 'RECOVERED', 'Thesis folder named draft-final.'),
+    (8022, 'RECOVERED', 'Library receipt dated last month.');
 
 INSERT INTO found_report_details (report_id, found_item_status, private_identifiers, is_valuable) VALUES
-    (8002, 'AVAILABLE', 'DEMO PRIVATE: green notebook and a blue laptop sticker.', FALSE),
-    (8004, 'RETURNED', 'DEMO PRIVATE: campus card and a blue sticker on the back.', FALSE),
-    (8006, 'RESERVED_FOR_COLLECTION', 'DEMO PRIVATE: wooden handle, no name tag.', FALSE),
-    (8007, 'AVAILABLE', 'DEMO PRIVATE: handwritten letter on the case label.', FALSE),
-    (8010, 'AWAITING_STORAGE', 'DEMO PRIVATE: charging case has a small scratch.', TRUE),
-    (8012, 'AVAILABLE', 'DEMO PRIVATE: travel stickers include a mountain. ', FALSE),
-    (8014, 'AVAILABLE', 'DEMO PRIVATE: ID slot contains a demonstration card.', TRUE),
-    (8016, 'RETURNED', 'DEMO PRIVATE: blue sticker with initials.', FALSE),
-    (8018, 'AVAILABLE', 'DEMO PRIVATE: small ink mark on the left cuff.', FALSE),
-    (8020, 'AVAILABLE', 'DEMO PRIVATE: initials scratched on the back.', TRUE),
-    (8021, 'RETURNED', 'DEMO PRIVATE: library receipt inside the note compartment.', FALSE);
+    (8002, 'AVAILABLE', 'Green notebook and a blue laptop sticker.', FALSE),
+    (8004, 'RETURNED', 'Campus card and a blue sticker on the back.', FALSE),
+    (8006, 'RESERVED_FOR_COLLECTION', 'Wooden handle, no name tag.', FALSE),
+    (8007, 'AVAILABLE', 'Handwritten letter on the case label.', FALSE),
+    (8010, 'AWAITING_STORAGE', 'Charging case has a small scratch.', TRUE),
+    (8012, 'AVAILABLE', 'Travel stickers include a mountain.', FALSE),
+    (8014, 'AVAILABLE', 'ID slot contains a campus card.', TRUE),
+    (8016, 'RETURNED', 'Blue sticker with initials.', FALSE),
+    (8018, 'AVAILABLE', 'Small ink mark on the left cuff.', FALSE),
+    (8020, 'AVAILABLE', 'Initials scratched on the back.', TRUE),
+    (8021, 'RETURNED', 'Library receipt inside the note compartment.', FALSE);
 
 -- ---------------------------------------------------------------------------
 -- Status, recovery, custody, and item-state history for analytics screens.
 -- ---------------------------------------------------------------------------
 INSERT INTO report_status_history (report_id, from_status, to_status, changed_by, reason, changed_at)
-SELECT report_id, NULL, 'SUBMITTED', reporter_id, 'Demonstration report submitted.', created_at
+SELECT report_id, NULL, 'SUBMITTED', reporter_id, 'Report submitted.', created_at
 FROM item_reports
 WHERE report_id BETWEEN 8001 AND 8099;
 
 INSERT INTO report_status_history (report_id, from_status, to_status, changed_by, reason, changed_at)
-SELECT report_id, 'SUBMITTED', 'IN_REVIEW', 9002, 'Demonstration moderation started.',
+SELECT report_id, 'SUBMITTED', 'IN_REVIEW', 9002, 'Moderation review started.',
        DATE_ADD(created_at, INTERVAL 3 HOUR)
 FROM item_reports
 WHERE report_id BETWEEN 8001 AND 8099
   AND publication_status IN ('PUBLISHED', 'REJECTED');
 
 INSERT INTO report_status_history (report_id, from_status, to_status, changed_by, reason, changed_at)
-SELECT report_id, 'IN_REVIEW', 'PUBLISHED', 9001, 'Demonstration moderation approved.',
+SELECT report_id, 'IN_REVIEW', 'PUBLISHED', 9001, 'Report checked and published.',
        DATE_ADD(created_at, INTERVAL 1 DAY)
 FROM item_reports
 WHERE report_id BETWEEN 8001 AND 8099
@@ -378,30 +380,30 @@ WHERE report_id BETWEEN 8001 AND 8099
 
 INSERT INTO report_status_history (report_id, from_status, to_status, changed_by, reason, changed_at)
 VALUES (8011, 'IN_REVIEW', 'REJECTED', 9001,
-        'Demonstration rejection: public description needs a clearer item identifier.',
+        'Public description needs a clearer item identifier.',
         DATE_SUB(NOW(6), INTERVAL 8 DAY));
 
 INSERT INTO lost_recovery_history
     (lost_report_id, from_status, to_status, changed_by, reason, changed_at)
 VALUES
-    (8003, 'OPEN', 'RECOVERED', 9002, 'Recovered through a completed demonstration handover.',
+    (8003, 'OPEN', 'RECOVERED', 9002, 'Recovered after a completed handover.',
      DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (8017, 'OPEN', 'RECOVERED', 9002, 'Recovered through a completed demonstration handover.',
+    (8017, 'OPEN', 'RECOVERED', 9002, 'Recovered after a completed handover.',
      DATE_SUB(NOW(6), INTERVAL 8 DAY)),
-    (8022, 'OPEN', 'RECOVERED', 9002, 'Recovered through a completed demonstration handover.',
+    (8022, 'OPEN', 'RECOVERED', 9002, 'Recovered after a completed handover.',
      DATE_SUB(NOW(6), INTERVAL 30 DAY));
 
 INSERT INTO item_state_history
     (found_report_id, from_state, to_state, changed_by, reason, changed_at)
 SELECT f.report_id, NULL, 'AWAITING_STORAGE', r.reporter_id,
-       'Demonstration found report submitted.', r.created_at
+       'Found report submitted.', r.created_at
 FROM found_report_details f
 JOIN item_reports r ON r.report_id = f.report_id
 WHERE f.report_id BETWEEN 8001 AND 8099;
 
 INSERT INTO item_state_history
     (found_report_id, from_state, to_state, changed_by, reason, changed_at)
-SELECT f.report_id, 'AWAITING_STORAGE', 'AVAILABLE', 9002, 'Demonstration item checked in.',
+SELECT f.report_id, 'AWAITING_STORAGE', 'AVAILABLE', 9002, 'Item checked in and stored.',
        DATE_ADD(r.created_at, INTERVAL 4 HOUR)
 FROM found_report_details f
 JOIN item_reports r ON r.report_id = f.report_id
@@ -411,19 +413,19 @@ WHERE f.report_id BETWEEN 8001 AND 8099
 INSERT INTO item_state_history
     (found_report_id, from_state, to_state, changed_by, reason, changed_at)
 VALUES
-    (8004, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Demonstration claim approved.',
+    (8004, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Claim approved.',
      DATE_SUB(NOW(6), INTERVAL 32 DAY)),
-    (8004, 'RESERVED_FOR_COLLECTION', 'RETURNED', 9002, 'Demonstration handover completed.',
+    (8004, 'RESERVED_FOR_COLLECTION', 'RETURNED', 9002, 'Handover completed.',
      DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (8006, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Demonstration claim approved.',
+    (8006, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Claim approved.',
      DATE_SUB(NOW(6), INTERVAL 2 DAY)),
-    (8016, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Demonstration claim approved.',
+    (8016, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Claim approved.',
      DATE_SUB(NOW(6), INTERVAL 9 DAY)),
-    (8016, 'RESERVED_FOR_COLLECTION', 'RETURNED', 9002, 'Demonstration handover completed.',
+    (8016, 'RESERVED_FOR_COLLECTION', 'RETURNED', 9002, 'Handover completed.',
      DATE_SUB(NOW(6), INTERVAL 8 DAY)),
-    (8021, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Demonstration claim approved.',
+    (8021, 'AVAILABLE', 'RESERVED_FOR_COLLECTION', 9002, 'Claim approved.',
      DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (8021, 'RESERVED_FOR_COLLECTION', 'RETURNED', 9002, 'Demonstration handover completed.',
+    (8021, 'RESERVED_FOR_COLLECTION', 'RETURNED', 9002, 'Handover completed.',
      DATE_SUB(NOW(6), INTERVAL 30 DAY));
 
 INSERT INTO custody_events
@@ -438,11 +440,11 @@ VALUES
      DATE_SUB(NOW(6), INTERVAL 35 DAY), DATE_SUB(NOW(6), INTERVAL 35 DAY)),
     (8004, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'),
      (SELECT storage_location_id FROM storage_locations WHERE location_code = 'DEMO_STORAGE_LIBRARY'),
-     9002, 9002, 'DEPOSITED', 'Deposited at the demonstration library storage point.',
+     9002, 9002, 'DEPOSITED', 'Deposited at the Main Library storage cabinet.',
      DATE_SUB(NOW(6), INTERVAL 34 DAY), DATE_SUB(NOW(6), INTERVAL 34 DAY)),
     (8006, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'),
      (SELECT storage_location_id FROM storage_locations WHERE location_code = 'DEMO_STORAGE_PROPERTY'),
-     9002, 9002, 'DEPOSITED', 'Deposited at the demonstration property desk.',
+     9002, 9002, 'DEPOSITED', 'Deposited at the Campus Property Desk storage room.',
      DATE_SUB(NOW(6), INTERVAL 8 DAY), DATE_SUB(NOW(6), INTERVAL 8 DAY)),
     (8007, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'FINDER_HELD'),
      NULL, 9003, 9003, 'REPORTED', 'Finder keeps the glasses temporarily.',
@@ -455,22 +457,22 @@ VALUES
      DATE_SUB(NOW(6), INTERVAL 3 DAY), DATE_SUB(NOW(6), INTERVAL 3 DAY)),
     (8014, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'),
      (SELECT storage_location_id FROM storage_locations WHERE location_code = 'DEMO_STORAGE_PROPERTY'),
-     9002, 9002, 'DEPOSITED', 'Deposited at the demonstration property desk as a valuable item.',
+     9002, 9002, 'DEPOSITED', 'Deposited at the Campus Property Desk storage room as a valuable item.',
      DATE_SUB(NOW(6), INTERVAL 4 DAY), DATE_SUB(NOW(6), INTERVAL 4 DAY)),
     (8016, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'),
      (SELECT storage_location_id FROM storage_locations WHERE location_code = 'DEMO_STORAGE_PROPERTY'),
-     9002, 9002, 'DEPOSITED', 'Deposited at the demonstration property desk.',
+     9002, 9002, 'DEPOSITED', 'Deposited at the Campus Property Desk storage room.',
      DATE_SUB(NOW(6), INTERVAL 17 DAY), DATE_SUB(NOW(6), INTERVAL 17 DAY)),
     (8018, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'FINDER_HELD'),
      NULL, 9003, 9003, 'REPORTED', 'Finder keeps the jacket temporarily.',
      DATE_SUB(NOW(6), INTERVAL 11 DAY), DATE_SUB(NOW(6), INTERVAL 11 DAY)),
     (8020, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'),
      (SELECT storage_location_id FROM storage_locations WHERE location_code = 'DEMO_STORAGE_PROPERTY'),
-     9002, 9002, 'DEPOSITED', 'Deposited at the demonstration property desk as a valuable item.',
+     9002, 9002, 'DEPOSITED', 'Deposited at the Campus Property Desk storage room as a valuable item.',
      DATE_SUB(NOW(6), INTERVAL 2 DAY), DATE_SUB(NOW(6), INTERVAL 2 DAY)),
     (8021, (SELECT arrangement_id FROM storage_arrangements WHERE arrangement_code = 'DESIGNATED_OFFICE'),
      (SELECT storage_location_id FROM storage_locations WHERE location_code = 'DEMO_STORAGE_LIBRARY'),
-     9002, 9002, 'DEPOSITED', 'Deposited at the demonstration library storage point.',
+     9002, 9002, 'DEPOSITED', 'Deposited at the Main Library storage cabinet.',
      DATE_SUB(NOW(6), INTERVAL 40 DAY), DATE_SUB(NOW(6), INTERVAL 40 DAY));
 
 -- ---------------------------------------------------------------------------
@@ -558,45 +560,115 @@ VALUES
 
 INSERT INTO claims (claim_id, found_report_id, claimant_id, status, private_submission, created_at, updated_at) VALUES
     (6001, 8002, 9004, 'PENDING',
-     'DEMO PRIVATE CLAIM: The backpack contains a green notebook and a laptop with a blue sticker. I can describe the tear on the side pocket.',
+     'The backpack contains a green notebook and a laptop with a blue sticker. I can describe the tear on the side pocket.',
      DATE_SUB(NOW(6), INTERVAL 4 DAY), DATE_SUB(NOW(6), INTERVAL 4 DAY)),
     (6002, 8004, 9004, 'APPROVED',
-     'DEMO PRIVATE CLAIM: The card holder contains a campus card and a transport card, both with a blue sticker on the back.',
+     'The card holder contains a campus card and a transport card, both with a blue sticker on the back.',
      DATE_SUB(NOW(6), INTERVAL 33 DAY), DATE_SUB(NOW(6), INTERVAL 31 DAY)),
     (6003, 8006, 9005, 'APPROVED',
-     'DEMO PRIVATE CLAIM: The umbrella has a wooden handle and a small repair mark near the tip.',
+     'The umbrella has a wooden handle and a small repair mark near the tip.',
      DATE_SUB(NOW(6), INTERVAL 4 DAY), DATE_SUB(NOW(6), INTERVAL 2 DAY)),
     (6004, 8014, 9004, 'REJECTED',
-     'DEMO PRIVATE CLAIM: I think this is my wallet. I cannot describe the contents yet.',
+     'I think this is my wallet. I cannot describe the contents yet.',
      DATE_SUB(NOW(6), INTERVAL 4 DAY), DATE_SUB(NOW(6), INTERVAL 3 DAY)),
     (6005, 8016, 9005, 'APPROVED',
-     'DEMO PRIVATE CLAIM: The USB drive has a blue sticker and contains a folder named draft-final.',
+     'The USB drive has a blue sticker and contains a folder named draft-final.',
      DATE_SUB(NOW(6), INTERVAL 12 DAY), DATE_SUB(NOW(6), INTERVAL 9 DAY)),
     (6006, 8021, 9005, 'APPROVED',
-     'DEMO PRIVATE CLAIM: The wallet contains a bus pass and a library receipt dated last month.',
+     'The wallet contains a bus pass and a library receipt dated last month.',
      DATE_SUB(NOW(6), INTERVAL 33 DAY), DATE_SUB(NOW(6), INTERVAL 31 DAY));
+
+INSERT INTO claim_declarations (
+    claim_id, claimant_id, declaration_version, declaration_text, typed_signature, accepted_at
+) VALUES
+    (6001, 9004, '2026-12-v1',
+     'I declare that the item described in this found-item report belongs to me, and that the information I have provided in this claim is true and accurate to the best of my knowledge.
+
+I understand that I am responsible for the accuracy of the ownership details and evidence I submit. Providing false or misleading information may lead to the claim being rejected and may be referred under the university''s student or staff conduct procedures.
+
+I acknowledge that the university will review this claim and that a match suggestion or claim approval does not transfer ownership of the item.
+
+If this claim is approved, I agree to collect the item in person at the arranged handover, to present valid identification when asked, and to follow the collection and safekeeping instructions given by university staff.
+
+I understand that this claim, the details I provided, my typed signature below, and the eventual handover (if any) will be recorded and retained by the university for the administration of the lost and found service.',
+     'Demo Student', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6002, 9004, '2026-12-v1',
+     'I declare that the item described in this found-item report belongs to me, and that the information I have provided in this claim is true and accurate to the best of my knowledge.
+
+I understand that I am responsible for the accuracy of the ownership details and evidence I submit. Providing false or misleading information may lead to the claim being rejected and may be referred under the university''s student or staff conduct procedures.
+
+I acknowledge that the university will review this claim and that a match suggestion or claim approval does not transfer ownership of the item.
+
+If this claim is approved, I agree to collect the item in person at the arranged handover, to present valid identification when asked, and to follow the collection and safekeeping instructions given by university staff.
+
+I understand that this claim, the details I provided, my typed signature below, and the eventual handover (if any) will be recorded and retained by the university for the administration of the lost and found service.',
+     'Demo Student', DATE_SUB(NOW(6), INTERVAL 33 DAY)),
+    (6003, 9005, '2026-12-v1',
+     'I declare that the item described in this found-item report belongs to me, and that the information I have provided in this claim is true and accurate to the best of my knowledge.
+
+I understand that I am responsible for the accuracy of the ownership details and evidence I submit. Providing false or misleading information may lead to the claim being rejected and may be referred under the university''s student or staff conduct procedures.
+
+I acknowledge that the university will review this claim and that a match suggestion or claim approval does not transfer ownership of the item.
+
+If this claim is approved, I agree to collect the item in person at the arranged handover, to present valid identification when asked, and to follow the collection and safekeeping instructions given by university staff.
+
+I understand that this claim, the details I provided, my typed signature below, and the eventual handover (if any) will be recorded and retained by the university for the administration of the lost and found service.',
+     'Demo Student Two', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6004, 9004, '2026-12-v1',
+     'I declare that the item described in this found-item report belongs to me, and that the information I have provided in this claim is true and accurate to the best of my knowledge.
+
+I understand that I am responsible for the accuracy of the ownership details and evidence I submit. Providing false or misleading information may lead to the claim being rejected and may be referred under the university''s student or staff conduct procedures.
+
+I acknowledge that the university will review this claim and that a match suggestion or claim approval does not transfer ownership of the item.
+
+If this claim is approved, I agree to collect the item in person at the arranged handover, to present valid identification when asked, and to follow the collection and safekeeping instructions given by university staff.
+
+I understand that this claim, the details I provided, my typed signature below, and the eventual handover (if any) will be recorded and retained by the university for the administration of the lost and found service.',
+     'Demo Student', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6005, 9005, '2026-12-v1',
+     'I declare that the item described in this found-item report belongs to me, and that the information I have provided in this claim is true and accurate to the best of my knowledge.
+
+I understand that I am responsible for the accuracy of the ownership details and evidence I submit. Providing false or misleading information may lead to the claim being rejected and may be referred under the university''s student or staff conduct procedures.
+
+I acknowledge that the university will review this claim and that a match suggestion or claim approval does not transfer ownership of the item.
+
+If this claim is approved, I agree to collect the item in person at the arranged handover, to present valid identification when asked, and to follow the collection and safekeeping instructions given by university staff.
+
+I understand that this claim, the details I provided, my typed signature below, and the eventual handover (if any) will be recorded and retained by the university for the administration of the lost and found service.',
+     'Demo Student Two', DATE_SUB(NOW(6), INTERVAL 12 DAY)),
+    (6006, 9005, '2026-12-v1',
+     'I declare that the item described in this found-item report belongs to me, and that the information I have provided in this claim is true and accurate to the best of my knowledge.
+
+I understand that I am responsible for the accuracy of the ownership details and evidence I submit. Providing false or misleading information may lead to the claim being rejected and may be referred under the university''s student or staff conduct procedures.
+
+I acknowledge that the university will review this claim and that a match suggestion or claim approval does not transfer ownership of the item.
+
+If this claim is approved, I agree to collect the item in person at the arranged handover, to present valid identification when asked, and to follow the collection and safekeeping instructions given by university staff.
+
+I understand that this claim, the details I provided, my typed signature below, and the eventual handover (if any) will be recorded and retained by the university for the administration of the lost and found service.',
+     'Demo Student Two', DATE_SUB(NOW(6), INTERVAL 33 DAY));
 
 INSERT INTO claim_status_history
     (claim_id, from_status, to_status, changed_by, decision_reason, changed_at)
 VALUES
-    (6001, NULL, 'PENDING', 9004, 'Demonstration claim submitted.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
-    (6002, NULL, 'PENDING', 9004, 'Demonstration claim submitted.', DATE_SUB(NOW(6), INTERVAL 33 DAY)),
-    (6002, 'PENDING', 'UNDER_REVIEW', 9002, 'Demonstration evidence review started.', DATE_SUB(NOW(6), INTERVAL 32 DAY)),
+    (6001, NULL, 'PENDING', 9004, 'Claim submitted.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6002, NULL, 'PENDING', 9004, 'Claim submitted.', DATE_SUB(NOW(6), INTERVAL 33 DAY)),
+    (6002, 'PENDING', 'UNDER_REVIEW', 9002, 'Evidence review started.', DATE_SUB(NOW(6), INTERVAL 32 DAY)),
     (6002, 'UNDER_REVIEW', 'APPROVED', 9002, 'Private details match the finder description.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (6003, NULL, 'PENDING', 9005, 'Demonstration claim submitted.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
-    (6003, 'PENDING', 'UNDER_REVIEW', 9002, 'Demonstration evidence review started.', DATE_SUB(NOW(6), INTERVAL 3 DAY)),
+    (6003, NULL, 'PENDING', 9005, 'Claim submitted.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6003, 'PENDING', 'UNDER_REVIEW', 9002, 'Evidence review started.', DATE_SUB(NOW(6), INTERVAL 3 DAY)),
     (6003, 'UNDER_REVIEW', 'APPROVED', 9002, 'Private details match the finder description.', DATE_SUB(NOW(6), INTERVAL 2 DAY)),
-    (6004, NULL, 'PENDING', 9004, 'Demonstration claim submitted.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
-    (6004, 'PENDING', 'UNDER_REVIEW', 9002, 'Demonstration evidence review started.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6004, NULL, 'PENDING', 9004, 'Claim submitted.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
+    (6004, 'PENDING', 'UNDER_REVIEW', 9002, 'Evidence review started.', DATE_SUB(NOW(6), INTERVAL 4 DAY)),
     (6004, 'UNDER_REVIEW', 'REJECTED', 9002, 'The private submission does not identify the wallet contents.', DATE_SUB(NOW(6), INTERVAL 3 DAY)),
-    (6005, NULL, 'PENDING', 9005, 'Demonstration claim submitted.', DATE_SUB(NOW(6), INTERVAL 12 DAY)),
+    (6005, NULL, 'PENDING', 9005, 'Claim submitted.', DATE_SUB(NOW(6), INTERVAL 12 DAY)),
     (6005, 'PENDING', 'APPROVED', 9002, 'Private details match the finder description.', DATE_SUB(NOW(6), INTERVAL 9 DAY)),
-    (6006, NULL, 'PENDING', 9005, 'Demonstration claim submitted.', DATE_SUB(NOW(6), INTERVAL 33 DAY)),
+    (6006, NULL, 'PENDING', 9005, 'Claim submitted.', DATE_SUB(NOW(6), INTERVAL 33 DAY)),
     (6006, 'PENDING', 'APPROVED', 9002, 'Private details match the finder description.', DATE_SUB(NOW(6), INTERVAL 31 DAY));
 
 INSERT INTO claimant_responses (claim_id, claimant_id, response_text, created_at)
 VALUES (6004, 9004,
-        'DEMO PRIVATE RESPONSE: I can provide the card issuer name and the wallet lining color if needed.',
+        'I can provide the card issuer name and the wallet lining color if needed.',
         DATE_SUB(NOW(6), INTERVAL 3 DAY));
 
 INSERT INTO handover_records (
@@ -605,34 +677,34 @@ INSERT INTO handover_records (
 ) VALUES
     (5001, 8004, 6002, 9002, 'COMPLETED',
      DATE_SUB(NOW(6), INTERVAL 32 DAY), DATE_SUB(NOW(6), INTERVAL 31 DAY),
-     'Collect from the demonstration property desk with photo identification.',
-     'Demonstration handover completed after affiliation verification.',
+     'Collect from the Campus Property Desk with photo identification.',
+     'Handover completed after affiliation verification.',
      DATE_SUB(NOW(6), INTERVAL 32 DAY)),
     (5002, 8006, 6003, 9002, 'SCHEDULED',
      DATE_ADD(NOW(6), INTERVAL 2 DAY), NULL,
-     'Collect from the demonstration property desk with photo identification.',
+     'Collect from the Campus Property Desk with photo identification.',
      NULL, DATE_SUB(NOW(6), INTERVAL 2 DAY)),
     (5003, 8016, 6005, 9002, 'COMPLETED',
      DATE_SUB(NOW(6), INTERVAL 9 DAY), DATE_SUB(NOW(6), INTERVAL 8 DAY),
-     'Collect from the demonstration property desk with photo identification.',
-     'Demonstration handover completed after the claimant described the file folder.',
+     'Collect from the Campus Property Desk with photo identification.',
+     'Handover completed after the claimant described the file folder.',
      DATE_SUB(NOW(6), INTERVAL 9 DAY)),
     (5004, 8021, 6006, 9002, 'COMPLETED',
      DATE_SUB(NOW(6), INTERVAL 31 DAY), DATE_SUB(NOW(6), INTERVAL 30 DAY),
-     'Collect from the demonstration library storage point with photo identification.',
-     'Demonstration handover completed after the claimant described the wallet contents.',
+     'Collect from the Main Library storage cabinet with photo identification.',
+     'Handover completed after the claimant described the wallet contents.',
      DATE_SUB(NOW(6), INTERVAL 31 DAY));
 
 INSERT INTO handover_status_history
     (handover_id, from_outcome, to_outcome, changed_by, reason, changed_at)
 VALUES
-    (5001, NULL, 'SCHEDULED', 9002, 'Demonstration handover scheduled.', DATE_SUB(NOW(6), INTERVAL 32 DAY)),
-    (5001, 'SCHEDULED', 'COMPLETED', 9002, 'Demonstration handover completed.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (5002, NULL, 'SCHEDULED', 9002, 'Demonstration handover scheduled.', DATE_SUB(NOW(6), INTERVAL 2 DAY)),
-    (5003, NULL, 'SCHEDULED', 9002, 'Demonstration handover scheduled.', DATE_SUB(NOW(6), INTERVAL 9 DAY)),
-    (5003, 'SCHEDULED', 'COMPLETED', 9002, 'Demonstration handover completed.', DATE_SUB(NOW(6), INTERVAL 8 DAY)),
-    (5004, NULL, 'SCHEDULED', 9002, 'Demonstration handover scheduled.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (5004, 'SCHEDULED', 'COMPLETED', 9002, 'Demonstration handover completed.', DATE_SUB(NOW(6), INTERVAL 30 DAY));
+    (5001, NULL, 'SCHEDULED', 9002, 'Handover scheduled.', DATE_SUB(NOW(6), INTERVAL 32 DAY)),
+    (5001, 'SCHEDULED', 'COMPLETED', 9002, 'Handover completed.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
+    (5002, NULL, 'SCHEDULED', 9002, 'Handover scheduled.', DATE_SUB(NOW(6), INTERVAL 2 DAY)),
+    (5003, NULL, 'SCHEDULED', 9002, 'Handover scheduled.', DATE_SUB(NOW(6), INTERVAL 9 DAY)),
+    (5003, 'SCHEDULED', 'COMPLETED', 9002, 'Handover completed.', DATE_SUB(NOW(6), INTERVAL 8 DAY)),
+    (5004, NULL, 'SCHEDULED', 9002, 'Handover scheduled.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
+    (5004, 'SCHEDULED', 'COMPLETED', 9002, 'Handover completed.', DATE_SUB(NOW(6), INTERVAL 30 DAY));
 
 -- ---------------------------------------------------------------------------
 -- Inbox, audit, and administrative activity examples.
@@ -663,7 +735,7 @@ INSERT INTO notifications (
      'An admin confirmed a possible match for your report "Blue backpack with a laptop sleeve". Open the possible match to see the details.',
      NULL, NULL, 7001, 'match-confirmed:7001', DATE_SUB(NOW(6), INTERVAL 42 DAY), DATE_SUB(NOW(6), INTERVAL 43 DAY)),
     (3008, 9003, 'REPORT_MODERATED', 'Report rejected',
-     'Your report "Grey hoodie with a faculty logo" was rejected. Reason: Demonstration rejection: public description needs a clearer item identifier.',
+     'Your report "Grey hoodie with a faculty logo" was rejected. Reason: Public description needs a clearer item identifier.',
      8011, NULL, NULL, 'seed:3008', DATE_SUB(NOW(6), INTERVAL 8 DAY), DATE_SUB(NOW(6), INTERVAL 8 DAY)),
     (3009, 9001, 'CLAIM_SUBMITTED_REVIEW', 'New claim needs review',
      'Someone submitted a private claim for "Blue backpack with a laptop sleeve".',
@@ -676,18 +748,18 @@ INSERT INTO notifications (
      8010, NULL, NULL, 'seed:3011', NULL, DATE_SUB(NOW(6), INTERVAL 6 HOUR));
 
 INSERT INTO audit_logs (actor_id, action_code, resource_type, resource_id, event_summary, occurred_at) VALUES
-    (9001, 'ACCOUNT_VERIFIED', 'USER', 9002, 'Demonstration staff affiliation verified.', DATE_SUB(NOW(6), INTERVAL 60 DAY)),
-    (9001, 'STAFF_PRIVILEGE_GRANTED', 'USER', 9002, 'Demonstration staff privilege granted.', DATE_SUB(NOW(6), INTERVAL 59 DAY)),
-    (9001, 'ACCOUNT_VERIFIED', 'USER', 9003, 'Demonstration teacher affiliation verified.', DATE_SUB(NOW(6), INTERVAL 60 DAY)),
-    (9001, 'ACCOUNT_VERIFIED', 'USER', 9004, 'Demonstration student affiliation verified.', DATE_SUB(NOW(6), INTERVAL 60 DAY)),
-    (9002, 'REPORT_PUBLISHED', 'REPORT', 8001, 'Demonstration report published after moderation.', DATE_SUB(NOW(6), INTERVAL 44 DAY)),
-    (9002, 'REPORT_PUBLISHED', 'REPORT', 8002, 'Demonstration report published after moderation.', DATE_SUB(NOW(6), INTERVAL 43 DAY)),
-    (9001, 'MATCH_CONFIRMED', 'MATCH', 7001, 'Demonstration match confirmed.', DATE_SUB(NOW(6), INTERVAL 43 DAY)),
-    (9002, 'CLAIM_APPROVED', 'CLAIM', 6002, 'Demonstration claim approved.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (9002, 'HANDOVER_COMPLETED', 'HANDOVER', 5001, 'Demonstration handover completed.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
-    (9001, 'REPORT_REJECTED', 'REPORT', 8011, 'Demonstration report rejected with feedback.', DATE_SUB(NOW(6), INTERVAL 8 DAY)),
-    (9002, 'CLAIM_REJECTED', 'CLAIM', 6004, 'Demonstration claim rejected.', DATE_SUB(NOW(6), INTERVAL 3 DAY)),
-    (9002, 'HANDOVER_SCHEDULED', 'HANDOVER', 5002, 'Demonstration handover scheduled.', DATE_SUB(NOW(6), INTERVAL 2 DAY));
+    (9001, 'ACCOUNT_VERIFIED', 'USER', 9002, 'Staff affiliation verified.', DATE_SUB(NOW(6), INTERVAL 60 DAY)),
+    (9001, 'STAFF_PRIVILEGE_GRANTED', 'USER', 9002, 'Staff privilege granted.', DATE_SUB(NOW(6), INTERVAL 59 DAY)),
+    (9001, 'ACCOUNT_VERIFIED', 'USER', 9003, 'Teacher affiliation verified.', DATE_SUB(NOW(6), INTERVAL 60 DAY)),
+    (9001, 'ACCOUNT_VERIFIED', 'USER', 9004, 'Student affiliation verified.', DATE_SUB(NOW(6), INTERVAL 60 DAY)),
+    (9002, 'REPORT_PUBLISHED', 'REPORT', 8001, 'Report published after moderation.', DATE_SUB(NOW(6), INTERVAL 44 DAY)),
+    (9002, 'REPORT_PUBLISHED', 'REPORT', 8002, 'Report published after moderation.', DATE_SUB(NOW(6), INTERVAL 43 DAY)),
+    (9001, 'MATCH_CONFIRMED', 'MATCH', 7001, 'Possible match confirmed.', DATE_SUB(NOW(6), INTERVAL 43 DAY)),
+    (9002, 'CLAIM_APPROVED', 'CLAIM', 6002, 'Claim approved.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
+    (9002, 'HANDOVER_COMPLETED', 'HANDOVER', 5001, 'Handover completed.', DATE_SUB(NOW(6), INTERVAL 31 DAY)),
+    (9001, 'REPORT_REJECTED', 'REPORT', 8011, 'Report rejected with feedback.', DATE_SUB(NOW(6), INTERVAL 8 DAY)),
+    (9002, 'CLAIM_REJECTED', 'CLAIM', 6004, 'Claim rejected.', DATE_SUB(NOW(6), INTERVAL 3 DAY)),
+    (9002, 'HANDOVER_SCHEDULED', 'HANDOVER', 5002, 'Handover scheduled.', DATE_SUB(NOW(6), INTERVAL 2 DAY));
 
 -- The curated snapshots above already reflect the current matching version, so
 -- startup reconciliation should not replace them on first boot.
