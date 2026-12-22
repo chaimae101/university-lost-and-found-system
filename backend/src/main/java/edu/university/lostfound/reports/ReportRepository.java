@@ -295,7 +295,14 @@ public class ReportRepository {
                                    WHERE ce.found_report_id = r.report_id
                                    ORDER BY ce.occurred_at DESC, ce.custody_event_id DESC
                                    LIMIT 1
-                               ) AS storage_arrangement_code
+                               ) AS storage_arrangement_code,
+                               (
+                                   SELECT ce.storage_location_id
+                                   FROM custody_events ce
+                                   WHERE ce.found_report_id = r.report_id
+                                   ORDER BY ce.occurred_at DESC, ce.custody_event_id DESC
+                                   LIMIT 1
+                               ) AS storage_location_id
                         FROM item_reports r
                         JOIN categories c ON c.category_id = r.category_id
                         LEFT JOIN lost_report_details l ON l.report_id = r.report_id
@@ -328,7 +335,14 @@ public class ReportRepository {
                                    WHERE ce.found_report_id = r.report_id
                                    ORDER BY ce.occurred_at DESC, ce.custody_event_id DESC
                                    LIMIT 1
-                               ) AS storage_arrangement_code
+                               ) AS storage_arrangement_code,
+                               (
+                                   SELECT ce.storage_location_id
+                                   FROM custody_events ce
+                                   WHERE ce.found_report_id = r.report_id
+                                   ORDER BY ce.occurred_at DESC, ce.custody_event_id DESC
+                                   LIMIT 1
+                               ) AS storage_location_id
                         FROM item_reports r
                         JOIN categories c ON c.category_id = r.category_id
                         LEFT JOIN lost_report_details l ON l.report_id = r.report_id
@@ -359,7 +373,14 @@ public class ReportRepository {
                            WHERE ce.found_report_id = r.report_id
                            ORDER BY ce.occurred_at DESC, ce.custody_event_id DESC
                            LIMIT 1
-                       ) AS storage_arrangement_code
+                       ) AS storage_arrangement_code,
+                       (
+                           SELECT ce.storage_location_id
+                           FROM custody_events ce
+                           WHERE ce.found_report_id = r.report_id
+                           ORDER BY ce.occurred_at DESC, ce.custody_event_id DESC
+                           LIMIT 1
+                       ) AS storage_location_id
                 FROM item_reports r
                 JOIN categories c ON c.category_id = r.category_id
                 LEFT JOIN lost_report_details l ON l.report_id = r.report_id
@@ -697,6 +718,7 @@ public class ReportRepository {
                 resultSet.getString("recovery_status"),
                 resultSet.getString("found_item_status"),
                 resultSet.getString("storage_arrangement_code"),
+                nullableLong(resultSet, "storage_location_id"),
                 resultSet.getBoolean("is_valuable"),
                 images,
                 defaultImages.originFor(images, title, categoryCode),
@@ -871,6 +893,141 @@ public class ReportRepository {
         }
     }
 
+    /**
+     * A public-field or photo edit on an approved report sends it back to moderation.
+     * Returns true only when the report actually moved from PUBLISHED to IN_REVIEW.
+     */
+    public boolean returnPublishedReportToReview(long reportId, long actorId, String reason) {
+        int changed = jdbc.update(
+                """
+                UPDATE item_reports
+                SET publication_status = 'IN_REVIEW'
+                WHERE report_id = ? AND publication_status = 'PUBLISHED'
+                """,
+                reportId);
+        if (changed != 1) {
+            return false;
+        }
+        createReportStatusHistory(reportId, "PUBLISHED", "IN_REVIEW", actorId, reason);
+        return true;
+    }
+
+    public Optional<String> findSetting(String key) {
+        return jdbc.query(
+                        "SELECT setting_value FROM system_settings WHERE setting_key = ?",
+                        (resultSet, rowNumber) -> resultSet.getString("setting_value"),
+                        key)
+                .stream()
+                .findFirst();
+    }
+
+    /** Sets the default expiry on first publish (or when the previous expiry already passed). */
+    public void applyExpiryOnPublish(long reportId, LocalDateTime now, LocalDateTime expiresAt) {
+        jdbc.update(
+                """
+                UPDATE item_reports
+                SET expires_at = ?, expiry_warning_sent_at = NULL
+                WHERE report_id = ? AND (expires_at IS NULL OR expires_at <= ?)
+                """,
+                Timestamp.valueOf(expiresAt),
+                reportId,
+                Timestamp.valueOf(now));
+    }
+
+    public List<ExpiringReport> findReportsNeedingExpiryWarning(LocalDateTime now, LocalDateTime cutoff) {
+        return jdbc.query(
+                """
+                SELECT r.report_id, r.reporter_id, r.title, r.expires_at
+                FROM item_reports r
+                WHERE r.publication_status = 'PUBLISHED'
+                  AND r.expires_at IS NOT NULL
+                  AND r.expires_at > ?
+                  AND r.expires_at <= ?
+                  AND r.expiry_warning_sent_at IS NULL
+                ORDER BY r.report_id
+                """,
+                (resultSet, rowNumber) -> new ExpiringReport(
+                        resultSet.getLong("report_id"),
+                        resultSet.getLong("reporter_id"),
+                        resultSet.getString("title"),
+                        nullableDateTime(resultSet, "expires_at")),
+                Timestamp.valueOf(now),
+                Timestamp.valueOf(cutoff));
+    }
+
+    public boolean markExpiryWarningSent(long reportId, LocalDateTime now) {
+        return jdbc.update(
+                """
+                UPDATE item_reports
+                SET expiry_warning_sent_at = ?
+                WHERE report_id = ? AND publication_status = 'PUBLISHED'
+                  AND expiry_warning_sent_at IS NULL
+                """,
+                Timestamp.valueOf(now),
+                reportId) == 1;
+    }
+
+    /**
+     * Reports past their expiry date that are safe to archive: no open or approved
+     * claim, no scheduled handover, and no found item awaiting storage, reserved or
+     * already returned.
+     */
+    public List<ExpiredReport> findArchivableExpiredReports(LocalDateTime now) {
+        return jdbc.query(
+                """
+                SELECT r.report_id, r.reporter_id, r.title
+                FROM item_reports r
+                LEFT JOIN found_report_details f ON f.report_id = r.report_id
+                WHERE r.publication_status = 'PUBLISHED'
+                  AND r.expires_at IS NOT NULL
+                  AND r.expires_at <= ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM claims c
+                      WHERE c.found_report_id = r.report_id
+                        AND c.status IN ('PENDING', 'UNDER_REVIEW', 'ADDITIONAL_INFO_REQUESTED', 'APPROVED')
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM handover_records h
+                      WHERE h.found_report_id = r.report_id AND h.outcome = 'SCHEDULED'
+                  )
+                  AND (f.report_id IS NULL OR f.found_item_status NOT IN (
+                      'AWAITING_STORAGE', 'RESERVED_FOR_COLLECTION', 'RETURNED'
+                  ))
+                ORDER BY r.report_id
+                """,
+                (resultSet, rowNumber) -> new ExpiredReport(
+                        resultSet.getLong("report_id"),
+                        resultSet.getLong("reporter_id"),
+                        resultSet.getString("title")),
+                Timestamp.valueOf(now));
+    }
+
+    public boolean archiveExpiredReport(long reportId, LocalDateTime now) {
+        int changed = jdbc.update(
+                """
+                UPDATE item_reports
+                SET publication_status = 'ARCHIVED'
+                WHERE report_id = ? AND publication_status = 'PUBLISHED'
+                  AND expires_at IS NOT NULL AND expires_at <= ?
+                """,
+                reportId,
+                Timestamp.valueOf(now));
+        if (changed != 1) {
+            return false;
+        }
+        createReportStatusHistory(
+                reportId,
+                "PUBLISHED",
+                "ARCHIVED",
+                null,
+                "Automatically archived after the configured expiry period");
+        auditSystem(
+                "REPORT_ARCHIVED_AUTOMATICALLY",
+                reportId,
+                "Report archived automatically after its expiry date");
+        return true;
+    }
+
     public void audit(long actorId, String action, long reportId, String summary) {
         jdbc.update(
                 """
@@ -881,6 +1038,23 @@ public class ReportRepository {
                 action,
                 reportId,
                 summary);
+    }
+
+    public void auditSystem(String action, long reportId, String summary) {
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_id, action_code, resource_type, resource_id, event_summary)
+                VALUES (NULL, ?, 'REPORT', ?, ?)
+                """,
+                action,
+                reportId,
+                summary);
+    }
+
+    public record ExpiringReport(long reportId, long reporterId, String title, LocalDateTime expiresAt) {
+    }
+
+    public record ExpiredReport(long reportId, long reporterId, String title) {
     }
 
     public record StorageArrangementPolicy(

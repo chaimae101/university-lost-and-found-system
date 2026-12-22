@@ -332,6 +332,14 @@ class MatchingIntegrationTest {
                 null);
         assertEquals(200, updated.statusCode(), updated.body());
         awaitMatching();
+        assertEquals("IN_REVIEW", jdbc.queryForObject(
+                "SELECT publication_status FROM item_reports WHERE report_id = ?",
+                String.class,
+                lostId));
+        assertEquals(0, objectMapper.readTree(get(lostOwner, "/api/v1/matches").body())
+                .path("totalItems").asInt());
+        // Re-approval restores matching with a fresh snapshot and no duplicate current pair.
+        publish(lostId);
 
         long currentSuggestion = firstSuggestion(lostOwner);
         assertTrue(currentSuggestion != originalSuggestion);
@@ -620,6 +628,13 @@ class MatchingIntegrationTest {
         uploadPhoto(lostOwner, lostId, watch);
         byte[] secondWatch = pngBytes(watchPhoto(320, 240, 14.0, 0.72, new Color(104, 78, 58), false));
         uploadPhoto(foundOwner, foundId, secondWatch);
+        // Genuine uploads on published reports must be re-approved before matching again.
+        assertEquals("IN_REVIEW", jdbc.queryForObject(
+                "SELECT publication_status FROM item_reports WHERE report_id = ?",
+                String.class,
+                lostId));
+        publish(lostId);
+        publish(foundId);
 
         JsonNode uploadedMatch = latestMatch(lostOwner, lostId, foundId);
         double imagePoints = factor(uploadedMatch, "IMAGE").path("contributionPoints").asDouble();
@@ -977,6 +992,11 @@ class MatchingIntegrationTest {
 
         byte[] watch = pngBytes(watchPhoto(320, 240, 0.0, 1.0, new Color(236, 231, 222), false));
         uploadPhoto(lostOwner, lostId, watch);
+        assertEquals("IN_REVIEW", jdbc.queryForObject(
+                "SELECT publication_status FROM item_reports WHERE report_id = ?",
+                String.class,
+                lostId));
+        publish(lostId);
 
         JsonNode onlyLostHasPhoto = latestMatch(lostOwner, lostId, foundId);
         long onlyLostPhotoSuggestion = onlyLostHasPhoto.path("suggestionId").asLong();
@@ -988,6 +1008,7 @@ class MatchingIntegrationTest {
 
         byte[] bottle = pngBytes(waterBottlePhoto(320, 240));
         uploadPhoto(foundOwner, foundId, bottle);
+        publish(foundId);
         JsonNode bottleMatch = latestMatch(lostOwner, lostId, foundId);
         double bottleScore = bottleMatch.path("score").asDouble();
         double bottleImagePoints = factor(bottleMatch, "IMAGE").path("contributionPoints").asDouble();
@@ -1001,6 +1022,7 @@ class MatchingIntegrationTest {
 
         byte[] secondWatch = pngBytes(watchPhoto(320, 240, 14.0, 0.72, new Color(104, 78, 58), false));
         long secondWatchId = uploadPhoto(foundOwner, foundId, secondWatch);
+        publish(foundId);
         JsonNode bestPairMatch = latestMatch(lostOwner, lostId, foundId);
         double bestPairScore = bestPairMatch.path("score").asDouble();
         double bestPairImagePoints = factor(bestPairMatch, "IMAGE").path("contributionPoints").asDouble();
@@ -1021,11 +1043,13 @@ class MatchingIntegrationTest {
                 Long.class,
                 foundId);
         deletePhoto(foundOwner, foundId, bottleImageId);
+        publish(foundId);
         JsonNode afterBottleDelete = latestMatch(lostOwner, lostId, foundId);
         assertEquals(bestPairScore, afterBottleDelete.path("score").asDouble(), 0.01);
         assertEquals(1, currentSuggestionCount(lostId, foundId));
 
         deletePhoto(foundOwner, foundId, secondWatchId);
+        publish(foundId);
         JsonNode afterAllDeletes = latestMatch(lostOwner, lostId, foundId);
         assertEquals(100.0, afterAllDeletes.path("score").asDouble(), 0.01);
         assertEquals(0.0, factor(afterAllDeletes, "IMAGE").path("contributionPoints").asDouble(), 0.01);

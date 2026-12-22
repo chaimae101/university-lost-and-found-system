@@ -3,8 +3,12 @@ package edu.university.lostfound.reports;
 import java.net.URI;
 import java.util.List;
 
+import edu.university.lostfound.auth.AuthApiException;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,22 +39,27 @@ public class AdminReferenceDataController {
     }
 
     @PostMapping("/categories")
-    public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest request) {
-        CategoryResponse created = referenceData.createCategory(request);
+    public ResponseEntity<CategoryResponse> createCategory(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CategoryRequest request) {
+        CategoryResponse created = referenceData.createCategory(request, userId(jwt));
         return ResponseEntity.created(URI.create("/api/v1/admin/categories/" + created.categoryId()))
                 .body(created);
     }
 
     @PutMapping("/categories/{id}")
     public CategoryResponse updateCategory(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable long id,
             @Valid @RequestBody CategoryRequest request) {
-        return referenceData.updateCategory(id, request);
+        return referenceData.updateCategory(id, request, userId(jwt));
     }
 
     @DeleteMapping("/categories/{id}")
-    public ResponseEntity<Void> deleteCategory(@PathVariable long id) {
-        referenceData.deleteCategory(id);
+    public ResponseEntity<Void> deleteCategory(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id) {
+        referenceData.deleteCategory(id, userId(jwt));
         return ResponseEntity.noContent().build();
     }
 
@@ -65,22 +74,27 @@ public class AdminReferenceDataController {
     }
 
     @PostMapping("/locations")
-    public ResponseEntity<CampusLocationResponse> createLocation(@Valid @RequestBody LocationRequest request) {
-        CampusLocationResponse created = referenceData.createLocation(request);
+    public ResponseEntity<CampusLocationResponse> createLocation(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody LocationRequest request) {
+        CampusLocationResponse created = referenceData.createLocation(request, userId(jwt));
         return ResponseEntity.created(URI.create("/api/v1/admin/locations/" + created.locationId()))
                 .body(created);
     }
 
     @PutMapping("/locations/{id}")
     public CampusLocationResponse updateLocation(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable long id,
             @Valid @RequestBody LocationRequest request) {
-        return referenceData.updateLocation(id, request);
+        return referenceData.updateLocation(id, request, userId(jwt));
     }
 
     @DeleteMapping("/locations/{id}")
-    public ResponseEntity<Void> deleteLocation(@PathVariable long id) {
-        referenceData.deleteLocation(id);
+    public ResponseEntity<Void> deleteLocation(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id) {
+        referenceData.deleteLocation(id, userId(jwt));
         return ResponseEntity.noContent().build();
     }
 
@@ -96,22 +110,34 @@ public class AdminReferenceDataController {
 
     @PostMapping("/storage-locations")
     public ResponseEntity<StorageLocationResponse> createStorageLocation(
+            @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody StorageLocationRequest request) {
-        StorageLocationResponse created = referenceData.createStorageLocation(request);
+        StorageLocationResponse created = referenceData.createStorageLocation(request, userId(jwt));
         return ResponseEntity.created(URI.create("/api/v1/admin/storage-locations/" + created.storageLocationId()))
                 .body(created);
     }
 
     @PutMapping("/storage-locations/{id}")
     public StorageLocationResponse updateStorageLocation(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable long id,
             @Valid @RequestBody StorageLocationRequest request) {
-        return referenceData.updateStorageLocation(id, request);
+        return referenceData.updateStorageLocation(id, request, userId(jwt));
     }
 
     @DeleteMapping("/storage-locations/{id}")
-    public ResponseEntity<Void> deleteStorageLocation(@PathVariable long id) {
-        referenceData.deleteStorageLocation(id);
+    public ResponseEntity<Void> deleteStorageLocation(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id) {
+        referenceData.deleteStorageLocation(id, userId(jwt));
         return ResponseEntity.noContent().build();
+    }
+
+    private long userId(Jwt jwt) {
+        try {
+            return Long.parseLong(jwt.getSubject());
+        } catch (RuntimeException exception) {
+            throw new AuthApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Authentication is required.");
+        }
     }
 }

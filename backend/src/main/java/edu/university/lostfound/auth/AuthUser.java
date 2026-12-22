@@ -16,5 +16,6 @@ public record AuthUser(
         Long verifiedBy,
         LocalDateTime verifiedAt,
         String accountStatus,
+        int authVersion,
         List<String> roles) {
 }

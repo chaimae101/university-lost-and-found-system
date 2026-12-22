@@ -3,6 +3,7 @@ package edu.university.lostfound.reports;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.CookieManager;
@@ -45,7 +46,10 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.storage.report-image-directory=target/test-report-images")
+        properties = {
+            "app.storage.report-image-directory=target/test-report-images",
+            "app.reports.expiry-check-initial-delay-ms=3600000"
+        })
 class ReportIntegrationTest {
 
     private static final String TEST_PASSWORD = "Report Test Password 62!";
@@ -68,6 +72,9 @@ class ReportIntegrationTest {
     @Autowired
     private JwtTokenService jwtTokens;
 
+    @Autowired
+    private ReportExpiryService reportExpiryService;
+
     private String emailPrefix;
     private final List<String> testEmails = new ArrayList<>();
     private BrowserSession reporter;
@@ -79,6 +86,8 @@ class ReportIntegrationTest {
     private long storageLocationId;
     private final List<Long> createdCategoryIds = new ArrayList<>();
     private final List<Long> createdCampusLocationIds = new ArrayList<>();
+    private final List<Long> createdStorageLocationIds = new ArrayList<>();
+    private long adminId;
 
     @BeforeEach
     void createReportActorsAndLocations() throws Exception {
@@ -103,7 +112,7 @@ class ReportIntegrationTest {
                 null).statusCode());
 
         String adminEmail = newEmail("moderator");
-        long adminId = users.create(
+        adminId = users.create(
                 adminEmail,
                 passwordEncoder.encode(TEST_PASSWORD),
                 "Report Test Moderator");
@@ -212,6 +221,10 @@ class ReportIntegrationTest {
             jdbc.update("DELETE FROM campus_locations WHERE location_id = ?", locationId);
         }
         createdCampusLocationIds.clear();
+        for (Long storageId : createdStorageLocationIds) {
+            jdbc.update("DELETE FROM storage_locations WHERE storage_location_id = ?", storageId);
+        }
+        createdStorageLocationIds.clear();
         jdbc.update("DELETE FROM storage_locations WHERE storage_location_id = ?", storageLocationId);
         jdbc.update("DELETE FROM campus_locations WHERE location_id = ?", campusLocationId);
     }
@@ -267,6 +280,27 @@ class ReportIntegrationTest {
                 admin,
                 "/api/v1/admin/categories/999999999",
                 adminBearer).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'CATEGORY_CREATED' AND resource_type = 'CATEGORY'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, category.categoryId(), adminId));
+        assertEquals(2, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'CATEGORY_UPDATED' AND resource_type = 'CATEGORY'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, category.categoryId(), adminId));
+        assertEquals(2, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'CATEGORY_DEACTIVATED' AND resource_type = 'CATEGORY'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, category.categoryId(), adminId));
 
         HttpResponse<String> locationCreated = postJson(
                 admin,
@@ -309,6 +343,71 @@ class ReportIntegrationTest {
                 adminBearer).statusCode());
         assertFalse(get(newBrowser(), "/api/v1/locations").body().contains("Updated Integration Building"));
         assertEquals(404, get(admin, "/api/v1/admin/locations/999999999", adminBearer).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'CAMPUS_LOCATION_CREATED' AND resource_type = 'CAMPUS_LOCATION'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, location.locationId(), adminId));
+        assertEquals(2, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'CAMPUS_LOCATION_UPDATED' AND resource_type = 'CAMPUS_LOCATION'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, location.locationId(), adminId));
+        assertEquals(2, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'CAMPUS_LOCATION_DEACTIVATED' AND resource_type = 'CAMPUS_LOCATION'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, location.locationId(), adminId));
+
+        HttpResponse<String> storageCreated = postJson(
+                admin,
+                "/api/v1/admin/storage-locations",
+                fetchCsrf(admin),
+                new StorageLocationRequest("it_store_" + suffix, "Integration Storage", campusLocationId, true),
+                adminBearer);
+        assertEquals(201, storageCreated.statusCode(), storageCreated.body());
+        StorageLocationResponse createdStorage = objectMapper.readValue(
+                storageCreated.body(), StorageLocationResponse.class);
+        createdStorageLocationIds.add(createdStorage.storageLocationId());
+        assertEquals(200, putJson(
+                admin,
+                "/api/v1/admin/storage-locations/" + createdStorage.storageLocationId(),
+                fetchCsrf(admin),
+                new StorageLocationRequest(
+                        "it_store_" + suffix, "Updated Integration Storage", campusLocationId, true),
+                adminBearer).statusCode());
+        assertEquals(204, delete(
+                admin,
+                "/api/v1/admin/storage-locations/" + createdStorage.storageLocationId(),
+                fetchCsrf(admin),
+                adminBearer).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'STORAGE_LOCATION_CREATED' AND resource_type = 'STORAGE_LOCATION'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, createdStorage.storageLocationId(), adminId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'STORAGE_LOCATION_UPDATED' AND resource_type = 'STORAGE_LOCATION'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, createdStorage.storageLocationId(), adminId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'STORAGE_LOCATION_DEACTIVATED' AND resource_type = 'STORAGE_LOCATION'
+                  AND resource_id = ? AND actor_id = ?
+                """,
+                Integer.class, createdStorage.storageLocationId(), adminId));
 
         HttpResponse<String> profile = get(reporter, "/api/v1/users/me");
         assertEquals(200, profile.statusCode(), profile.body());
@@ -524,6 +623,7 @@ class ReportIntegrationTest {
         OwnedReportResponse finderReport = objectMapper.readValue(finderCreated.body(), OwnedReportResponse.class);
         assertEquals("AVAILABLE", finderReport.foundItemStatus());
         assertEquals("FINDER_HELD", finderReport.storageArrangementCode());
+        assertNull(finderReport.storageLocationId());
 
         FoundReportRequest tableHeld = foundRequest(
                 "Red notebook",
@@ -544,6 +644,7 @@ class ReportIntegrationTest {
         OwnedReportResponse tableReport = objectMapper.readValue(tableCreated.body(), OwnedReportResponse.class);
         assertEquals("AVAILABLE", tableReport.foundItemStatus());
         assertEquals("UNATTENDED_COLLECTION_POINT", tableReport.storageArrangementCode());
+        assertEquals(storageLocationId, tableReport.storageLocationId());
 
         FoundReportRequest officeAwaiting = foundRequest(
                 "Black umbrella",
@@ -564,6 +665,7 @@ class ReportIntegrationTest {
         OwnedReportResponse officeReport = objectMapper.readValue(officeCreated.body(), OwnedReportResponse.class);
         assertEquals("AWAITING_STORAGE", officeReport.foundItemStatus());
         assertEquals("DESIGNATED_OFFICE", officeReport.storageArrangementCode());
+        assertEquals(storageLocationId, officeReport.storageLocationId());
 
         HttpResponse<String> published = patchJson(
                 admin,
@@ -722,12 +824,20 @@ class ReportIntegrationTest {
                 png,
                 "image/png",
                 "too-many.png").statusCode());
+        // Uploading photos on a published report returns it to moderation first.
+        assertEquals("IN_REVIEW", publicationStatus(report.reportId()));
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + report.reportId()).statusCode());
+        runModeration(report.reportId(), "PUBLISHED");
+        assertEquals("PUBLISHED", publicationStatus(report.reportId()));
 
         assertEquals(204, delete(
                 reporter,
                 "/api/v1/reports/" + report.reportId() + "/images/" + imageId,
                 fetchCsrf(reporter)).statusCode());
+        assertEquals("IN_REVIEW", publicationStatus(report.reportId()));
+        runModeration(report.reportId(), "PUBLISHED");
         HttpResponse<String> afterDelete = get(newBrowser(), "/api/v1/items/" + report.reportId());
+        assertEquals(200, afterDelete.statusCode(), afterDelete.body());
         assertEquals(4, objectMapper.readTree(afterDelete.body()).path("images").size());
     }
 
@@ -919,6 +1029,344 @@ class ReportIntegrationTest {
                 "SELECT COUNT(*) FROM item_reports WHERE report_id = ? AND publication_status = 'WITHDRAWN'",
                 Integer.class,
                 report.reportId()));
+    }
+
+    @Test
+    void editingPublicDetailsOfPublishedReportReturnsItToModeration() throws Exception {
+        OwnedReportResponse report = createAndPublishLost(
+                "Blue umbrella",
+                "Blue folding umbrella with a wooden handle.",
+                categoryOther,
+                "North Library lobby",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(2).withNano(0));
+        long reportId = report.reportId();
+        assertEquals("PUBLISHED", publicationStatus(reportId));
+        assertEquals(200, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+
+        // Changing only private identifiers keeps an approved report published.
+        HttpResponse<String> privateOnly = putJson(
+                reporter,
+                "/api/v1/reports/" + reportId,
+                fetchCsrf(reporter),
+                new UpdateReportRequest(
+                        report.title(),
+                        report.publicDescription(),
+                        report.categoryId(),
+                        report.eventLocationId(),
+                        report.eventLocationDescription(),
+                        report.occurredAt(),
+                        "Updated private identifier only",
+                        null,
+                        null),
+                null);
+        assertEquals(200, privateOnly.statusCode(), privateOnly.body());
+        assertEquals(
+                "PUBLISHED",
+                objectMapper.readTree(privateOnly.body()).path("publicationStatus").asText());
+        assertEquals(200, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM report_status_history
+                WHERE report_id = ? AND from_status = 'PUBLISHED'
+                """,
+                Integer.class,
+                reportId));
+
+        // A public-facing change on a published report sends it back to moderation.
+        HttpResponse<String> publicEdit = putJson(
+                reporter,
+                "/api/v1/reports/" + reportId,
+                fetchCsrf(reporter),
+                new UpdateReportRequest(
+                        "Red umbrella with wooden handle",
+                        "Red folding umbrella with a wooden handle and a small tear.",
+                        report.categoryId(),
+                        report.eventLocationId(),
+                        report.eventLocationDescription(),
+                        report.occurredAt(),
+                        "Updated private identifier only",
+                        null,
+                        null),
+                null);
+        assertEquals(200, publicEdit.statusCode(), publicEdit.body());
+        assertEquals(
+                "IN_REVIEW",
+                objectMapper.readTree(publicEdit.body()).path("publicationStatus").asText());
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM report_status_history
+                WHERE report_id = ? AND from_status = 'PUBLISHED' AND to_status = 'IN_REVIEW'
+                  AND changed_by = (SELECT reporter_id FROM item_reports WHERE report_id = ?)
+                """,
+                Integer.class,
+                reportId,
+                reportId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'REPORT_RESUBMITTED_FOR_REVIEW'
+                  AND resource_type = 'REPORT' AND resource_id = ?
+                """,
+                Integer.class,
+                reportId));
+
+        // An administrator re-approves the edited report through the normal moderation flow.
+        runModeration(reportId, "PUBLISHED");
+        assertEquals("PUBLISHED", publicationStatus(reportId));
+        HttpResponse<String> publicAgain = get(newBrowser(), "/api/v1/items/" + reportId);
+        assertEquals(200, publicAgain.statusCode(), publicAgain.body());
+        assertTrue(publicAgain.body().contains("Red umbrella with wooden handle"));
+        assertFalse(publicAgain.body().contains("Updated private identifier only"));
+    }
+
+    @Test
+    void photoChangesOnPublishedReportReturnItToModeration() throws Exception {
+        OwnedReportResponse report = createAndPublishLost(
+                "Black laptop sleeve",
+                "Black neoprene laptop sleeve with a zipper.",
+                categoryOther,
+                "North Library lobby",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(1));
+        long reportId = report.reportId();
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=");
+
+        HttpResponse<String> uploaded = postMultipart(
+                reporter,
+                "/api/v1/reports/" + reportId + "/images",
+                fetchCsrf(reporter),
+                png,
+                "image/png",
+                "sleeve.png");
+        assertEquals(201, uploaded.statusCode(), uploaded.body());
+        long imageId = objectMapper.readTree(uploaded.body()).path("imageId").asLong();
+        assertEquals("IN_REVIEW", publicationStatus(reportId));
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+        runModeration(reportId, "PUBLISHED");
+        assertEquals(200, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+
+        HttpResponse<String> replaced = putMultipart(
+                reporter,
+                "/api/v1/reports/" + reportId + "/images/" + imageId,
+                fetchCsrf(reporter),
+                png,
+                "image/png",
+                "sleeve-replacement.png");
+        assertEquals(200, replaced.statusCode(), replaced.body());
+        assertEquals("IN_REVIEW", publicationStatus(reportId));
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+        runModeration(reportId, "PUBLISHED");
+        assertEquals(200, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+
+        assertEquals(204, delete(
+                reporter,
+                "/api/v1/reports/" + reportId + "/images/" + imageId,
+                fetchCsrf(reporter)).statusCode());
+        assertEquals("IN_REVIEW", publicationStatus(reportId));
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+        runModeration(reportId, "PUBLISHED");
+        assertEquals(200, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+
+        assertEquals(3, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM report_status_history
+                WHERE report_id = ? AND from_status = 'PUBLISHED' AND to_status = 'IN_REVIEW'
+                  AND reason LIKE 'Report photo changed%'
+                """,
+                Integer.class,
+                reportId));
+        assertEquals(3, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'REPORT_RESUBMITTED_FOR_REVIEW'
+                  AND resource_type = 'REPORT' AND resource_id = ?
+                """,
+                Integer.class,
+                reportId));
+    }
+
+    @Test
+    void expirySweepWarnsOnceAndArchivesExpiredReportsIdempotently() throws Exception {
+        OwnedReportResponse report = createAndPublishLost(
+                "Grey water bottle",
+                "Grey metal water bottle with a sticker.",
+                categoryOther,
+                "Sports Centre",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(3));
+        long reportId = report.reportId();
+        LocalDateTime expiresAt = jdbc.queryForObject(
+                "SELECT expires_at FROM item_reports WHERE report_id = ?",
+                LocalDateTime.class,
+                reportId);
+        assertNotNull(expiresAt);
+        long expiryDays = java.time.Duration.between(
+                LocalDateTime.now(ZoneOffset.UTC), expiresAt).toDays();
+        assertTrue(expiryDays >= 89 && expiryDays <= 90, "Unexpected default expiry: " + expiresAt);
+
+        // Inside the warning window (expires in two days).
+        jdbc.update(
+                """
+                UPDATE item_reports
+                SET expires_at = ?, expiry_warning_sent_at = NULL
+                WHERE report_id = ?
+                """,
+                java.sql.Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC).plusDays(2)),
+                reportId);
+        ReportExpiryService.SweepResult firstSweep = reportExpiryService.runSweep();
+        assertTrue(firstSweep.warningsSent() >= 1);
+        assertNotNull(jdbc.queryForObject(
+                "SELECT expiry_warning_sent_at FROM item_reports WHERE report_id = ?",
+                LocalDateTime.class,
+                reportId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE report_id = ? AND event_type = 'REPORT_EXPIRING'
+                  AND recipient_id = (SELECT reporter_id FROM item_reports WHERE report_id = ?)
+                """,
+                Integer.class,
+                reportId,
+                reportId));
+        ReportExpiryService.SweepResult secondSweep = reportExpiryService.runSweep();
+        assertEquals(0, secondSweep.warningsSent());
+        assertEquals(0, secondSweep.archived());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE report_id = ? AND event_type = 'REPORT_EXPIRING'
+                """,
+                Integer.class,
+                reportId));
+
+        // Expired report: archived once with history, audit and a notification.
+        jdbc.update(
+                "UPDATE item_reports SET expires_at = TIMESTAMPADD(MICROSECOND, 1, created_at) WHERE report_id = ?",
+                reportId);
+        ReportExpiryService.SweepResult thirdSweep = reportExpiryService.runSweep();
+        assertTrue(thirdSweep.archived() >= 1);
+        assertEquals("ARCHIVED", publicationStatus(reportId));
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + reportId).statusCode());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM report_status_history
+                WHERE report_id = ? AND from_status = 'PUBLISHED' AND to_status = 'ARCHIVED'
+                  AND changed_by IS NULL
+                """,
+                Integer.class,
+                reportId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action_code = 'REPORT_ARCHIVED_AUTOMATICALLY'
+                  AND resource_type = 'REPORT' AND resource_id = ?
+                """,
+                Integer.class,
+                reportId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE report_id = ? AND event_type = 'REPORT_ARCHIVED'
+                """,
+                Integer.class,
+                reportId));
+
+        ReportExpiryService.SweepResult fourthSweep = reportExpiryService.runSweep();
+        assertEquals(0, fourthSweep.archived());
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE report_id = ? AND event_type = 'REPORT_ARCHIVED'
+                """,
+                Integer.class,
+                reportId));
+    }
+
+    @Test
+    void expirySweepSkipsReportsWithActiveClaimsScheduledHandoversOrReservedItems() throws Exception {
+        BrowserSession expiryClaimant = registerAndLogin(newEmail("expiry-claimant"));
+        assertNotNull(expiryClaimant);
+        long claimantId = jdbc.queryForObject(
+                "SELECT user_id FROM users WHERE email = ?",
+                Long.class,
+                emailPrefix + "-expiry-claimant@example.test");
+
+        long claimedReportId = createAndPublishFound("Wallet with active claim");
+        long handoverReportId = createAndPublishFound("Wallet with scheduled handover");
+        long reservedReportId = createAndPublishFound("Wallet reserved for collection");
+
+        jdbc.update(
+                "INSERT INTO claims (found_report_id, claimant_id, status, private_submission) VALUES (?, ?, 'PENDING', ?)",
+                claimedReportId,
+                claimantId,
+                "Fixture claim");
+        jdbc.update(
+                "INSERT INTO claims (found_report_id, claimant_id, status, private_submission) VALUES (?, ?, 'CANCELLED', ?)",
+                handoverReportId,
+                claimantId,
+                "Cancelled fixture claim");
+        long handoverClaimId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        jdbc.update(
+                """
+                INSERT INTO handover_records
+                    (found_report_id, claim_id, recorded_by, outcome, scheduled_at)
+                VALUES (?, ?, ?, 'SCHEDULED', ?)
+                """,
+                handoverReportId,
+                handoverClaimId,
+                adminId,
+                java.sql.Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC).plusHours(1)));
+        jdbc.update(
+                "UPDATE found_report_details SET found_item_status = 'RESERVED_FOR_COLLECTION' WHERE report_id = ?",
+                reservedReportId);
+
+        for (long reportId : new long[] {claimedReportId, handoverReportId, reservedReportId}) {
+            jdbc.update(
+                    "UPDATE item_reports SET expires_at = TIMESTAMPADD(MICROSECOND, 1, created_at) WHERE report_id = ?",
+                    reportId);
+        }
+
+        ReportExpiryService.SweepResult sweep = reportExpiryService.runSweep();
+        assertEquals(0, sweep.archived());
+        for (long reportId : new long[] {claimedReportId, handoverReportId, reservedReportId}) {
+            assertEquals("PUBLISHED", publicationStatus(reportId));
+            assertEquals(0, jdbc.queryForObject(
+                    """
+                    SELECT COUNT(*) FROM notifications
+                    WHERE report_id = ? AND event_type = 'REPORT_ARCHIVED'
+                    """,
+                    Integer.class,
+                    reportId));
+        }
+    }
+
+    private long createAndPublishFound(String title) throws Exception {
+        FoundReportRequest request = foundRequest(
+                title,
+                "Black leather wallet found in the library with a silver clasp.",
+                categoryOther,
+                campusLocationId,
+                "Main Library",
+                "FINDER_HELD",
+                null,
+                "Private fixture detail");
+        HttpResponse<String> created = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                request,
+                null);
+        assertEquals(201, created.statusCode(), created.body());
+        long reportId = objectMapper.readTree(created.body()).path("reportId").asLong();
+        runModeration(reportId, "PUBLISHED");
+        return reportId;
+    }
+
+    private String publicationStatus(long reportId) {
+        return jdbc.queryForObject(
+                "SELECT publication_status FROM item_reports WHERE report_id = ?",
+                String.class,
+                reportId);
     }
 
     private OwnedReportResponse createLost(
@@ -1131,6 +1579,31 @@ class ReportIntegrationTest {
                 .header("X-XSRF-TOKEN", csrf)
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        return browser.client().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> putMultipart(
+            BrowserSession browser,
+            String path,
+            String csrf,
+            byte[] content,
+            String contentType,
+            String filename) throws Exception {
+        String boundary = "----lostfound-" + UUID.randomUUID();
+        byte[] prefix = ("--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n"
+                + "Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+        body.write(prefix);
+        body.write(content);
+        body.write(suffix);
+        HttpRequest request = HttpRequest.newBuilder(uri(path))
+                .header("Accept", "application/json")
+                .header("X-XSRF-TOKEN", csrf)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
                 .build();
         return browser.client().send(request, HttpResponse.BodyHandlers.ofString());
     }

@@ -254,6 +254,19 @@ public class ReferenceDataRepository {
                 storageLocationId);
     }
 
+    public void audit(long actorId, String actionCode, String resourceType, long resourceId, String summary) {
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_id, action_code, resource_type, resource_id, event_summary)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                actorId,
+                actionCode,
+                resourceType,
+                resourceId,
+                summary);
+    }
+
     private Long nullableLong(java.sql.ResultSet resultSet, String column) throws java.sql.SQLException {
         long value = resultSet.getLong(column);
         return resultSet.wasNull() ? null : value;

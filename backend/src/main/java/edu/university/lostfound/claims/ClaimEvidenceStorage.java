@@ -32,7 +32,7 @@ public class ClaimEvidenceStorage {
         }
         if (upload.getSize() > MAX_FILE_SIZE_BYTES) {
             throw new AuthApiException(
-                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    HttpStatus.CONTENT_TOO_LARGE,
                     "EVIDENCE_TOO_LARGE",
                     "Evidence files must not exceed 5 MiB.");
         }

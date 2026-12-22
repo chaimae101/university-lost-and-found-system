@@ -32,7 +32,7 @@ public class ReportImageStorage {
         }
         if (upload.getSize() > MAX_FILE_SIZE_BYTES) {
             throw new AuthApiException(
-                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    HttpStatus.CONTENT_TOO_LARGE,
                     "IMAGE_TOO_LARGE",
                     "Each photo must be 5 MiB or smaller.");
         }

@@ -88,7 +88,7 @@ public class NotificationService {
     }
 
     public void claimSubmittedToReviewers(long claimId, String reportTitle) {
-        for (Long reviewerId : users.findAdministratorIds()) {
+        for (Long reviewerId : users.findReviewerIds()) {
             create(
                     reviewerId,
                     "CLAIM_SUBMITTED_REVIEW",
@@ -170,6 +170,33 @@ public class NotificationService {
                 null,
                 null,
                 "report-moderated:" + reportId + ":" + status + ":" + shortHash(reason));
+    }
+
+    public void reportExpiring(long reporterId, long reportId, String reportTitle, LocalDateTime expiresAt) {
+        create(
+                reporterId,
+                "REPORT_EXPIRING",
+                "Report expiring soon",
+                "Your report \"" + reportTitle + "\" is due to expire on "
+                        + HANDOVER_TIME.format(expiresAt)
+                        + ". Contact staff if it still needs to be listed.",
+                reportId,
+                null,
+                null,
+                "report-expiring:" + reportId + ":" + expiresAt.toLocalDate());
+    }
+
+    public void reportArchivedAfterExpiry(long reporterId, long reportId, String reportTitle) {
+        create(
+                reporterId,
+                "REPORT_ARCHIVED",
+                "Report archived after expiry",
+                "Your report \"" + reportTitle
+                        + "\" passed its expiry date and was archived. Its history is preserved.",
+                reportId,
+                null,
+                null,
+                "report-archived:" + reportId);
     }
 
     public void handoverScheduled(

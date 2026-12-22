@@ -1,11 +1,11 @@
 # Database and migrations
 
-MySQL 8.4/InnoDB is the relational database. Flyway migration scripts in `migrations/` are the
-source of truth. They run in version order and must not be edited after they have been applied to a
+MySQL 8.4-compatible/InnoDB is the relational database (the Compose bundle uses MySQL 8.4;
+Railway provisioned MySQL 9.7). Flyway migration scripts in `migrations/` are the source of truth. They run in version order and must not be edited after they have been applied to a
 shared database; follow-up changes belong in a new migration.
 
-Current schema (Flyway **V1–V16**, verified 21 December 2026): **33 application tables**,
-**33 primary-key constraints**, **59 foreign keys**, **118 indexes**, **21 unique constraints**, and
+Current schema (Flyway **V1–V17**, verified 22 December 2026 on fresh MySQL 8.4/9.6 schemas): **33 application tables**,
+**33 primary-key constraints**, **59 foreign keys**, **119 indexes**, **21 unique constraints**, and
 **33 CHECK constraints**, all InnoDB and `utf8mb4`. The reference seed includes 15
 `system_settings` rows; the application writes `matching.applied_configuration` at startup/first
 reconcile (16 settings rows after the first app start).
@@ -28,6 +28,7 @@ reconcile (16 settings rows after the first app start).
 - `V14__claim_declarations.sql`: creates `claim_declarations` (one accepted declaration per claim with version, full text snapshot, typed signature non-blank CHECK, acceptance timestamp, composite FK to `claims (claim_id, claimant_id)`, unique `claim_id`).
 - `V15__custody_previous_state.sql`: adds `previous_arrangement_id`, `previous_storage_location_id`, and `previous_custodian_user_id` to `custody_events` (with indexes and FKs) and backfills them from the preceding event per found report using `LAG` window functions.
 - `V16__clean_sample_data_wording.sql`: replaces artificial wording in reserved sample rows (users 9001-9099, reports 8001-8099, claims 6001-6099, handovers 5001-5099, notifications 3001-3099, audit rows, campus/storage locations, safekeeping guidance) with natural text, and records the versioned declaration for the sample claims of users 9004/9005. User-created rows are untouched.
+- `V17__session_invalidation_and_report_expiry.sql`: adds `users.auth_version` (default 0; incremented on suspension/reactivation and STAFF grant/revoke to invalidate existing JWTs), `item_reports.expiry_warning_sent_at` (idempotent expiry warnings), and `ix_reports_expiry (publication_status, expires_at)`.
 - `schema.sql` and `seed.sql`: generated snapshots for the course deliverable. `schema.sql` combines all DDL migrations in numeric version order (V2 reference data excluded); `seed.sql` contains the V2 reference rows. Refresh both after editing migrations with:
 
   ```powershell
@@ -51,12 +52,12 @@ From the repository root:
 python -m unittest database.test_migrations
 ```
 
-This runs **23 checks** covering migration ordering, `schema.sql`/`seed.sql` snapshot alignment,
-V8–V16 additions (visual/contextual matching, image provenance, unknown location, claim
-declarations, custody previous state, sample-data wording cleanup, notification dedupe,
-claim/handover uniqueness), required tables/foreign keys, state separation, the ERD/DFD alignment,
-and orphan-FK rejection probes (7 probes rejected with MySQL error 1452 when run against MySQL).
-Verified 22 December 2026: 23/23 pass.
+This runs **24 checks** covering migration ordering, `schema.sql`/`seed.sql` snapshot alignment,
+V8–V17 additions (visual/contextual matching, image provenance, unknown location, claim
+declarations, custody previous state, sample-data wording cleanup, session invalidation and expiry
+tracking, notification dedupe, claim/handover uniqueness), required tables/foreign keys, state
+separation, the ERD/DFD alignment, and orphan-FK rejection probes (7 probes rejected with MySQL
+error 1452 when run against MySQL). Verified 22 December 2026: 24/24 pass.
 
 ### Backend integration tests against MySQL
 
@@ -64,10 +65,10 @@ Verified 22 December 2026: 23/23 pass.
 docker compose --profile test run --rm backend-test
 ```
 
-- The test profile includes a `test-db-init` service that runs before `backend-test` and executes
-  `CREATE DATABASE IF NOT EXISTS lost_found_test ...; GRANT ALL PRIVILEGES ON lost_found_test.* TO
-  '<MYSQL_USER>'@'%'; FLUSH PRIVILEGES;` against the MySQL service. This works on a fresh or
-  existing MySQL volume without manual database creation.
+- The test profile includes a `test-db-init` service that runs before `backend-test` and drops and
+  recreates the isolated test database (`DROP DATABASE IF EXISTS lost_found_test; CREATE DATABASE
+  lost_found_test ...; GRANT ALL PRIVILEGES ON lost_found_test.* TO '<MYSQL_USER>'@'%'; FLUSH
+  PRIVILEGES;`). Every Compose run starts clean even if a previous run was interrupted.
 - `backend-test` runs `mvn --batch-mode test` with
   `DB_URL=jdbc:mysql://mysql:3306/lost_found_test?...` and test-only storage directories
   `target/test-report-images` and `target/test-private-evidence`.
@@ -84,7 +85,7 @@ For a non-Docker run (Java 21 + Maven on the host), create `lost_found_test` fir
 running MySQL container:
 
 ```powershell
-docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS lost_found_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON lost_found_test.* TO 'lost_found_app'@'%'; FLUSH PRIVILEGES;"
+docker compose exec mysql mysql -uroot -p -e "DROP DATABASE IF EXISTS lost_found_test; CREATE DATABASE lost_found_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON lost_found_test.* TO 'lost_found_app'@'%'; FLUSH PRIVILEGES;"
 ```
 
 then run `mvn test` in `backend/` with `DB_URL` pointing at the test database, `DB_USERNAME`,

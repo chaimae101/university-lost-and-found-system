@@ -73,12 +73,20 @@ class DatabaseFoundationTest {
     void applicationConnectsToMySqlAndFlywayAppliedAllMigrations() {
         String version = jdbc.queryForObject("SELECT VERSION()", String.class);
         assertNotNull(version);
-        assertTrue(version.startsWith("8.4."), "Expected MySQL 8.4, got " + version);
+        // The Compose bundle targets MySQL 8.4, while the public Railway deployment
+        // runs MySQL 9.7; accept 8.4 or newer so the contract is not tied to one image.
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^(\\d+)\\.(\\d+)\\.").matcher(version);
+        assertTrue(matcher.find(), "Unexpected MySQL version format: " + version);
+        int major = Integer.parseInt(matcher.group(1));
+        int minor = Integer.parseInt(matcher.group(2));
+        assertTrue(
+                major > 9 || major == 9 || (major == 8 && minor >= 4),
+                "Expected MySQL 8.4 or newer, got " + version);
 
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(16, applied);
+        assertEquals(17, applied);
     }
 
     @Test
@@ -147,6 +155,9 @@ class DatabaseFoundationTest {
         assertIndexExists("custody_events", "ix_custody_previous_arrangement", "BTREE");
         assertIndexExists("custody_events", "ix_custody_previous_location", "BTREE");
         assertIndexExists("custody_events", "ix_custody_previous_custodian", "BTREE");
+        assertColumnExists("users", "auth_version");
+        assertColumnExists("item_reports", "expiry_warning_sent_at");
+        assertIndexExists("item_reports", "ix_reports_expiry", "BTREE");
     }
 
     @Test
@@ -177,7 +188,16 @@ class DatabaseFoundationTest {
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'matching.weight.characteristics'",
                 String.class));
         assertEquals(1, countRows("admin_bootstrap_state"));
-        assertEquals(2, countRows("users"), "Only this test's fixture users should exist");
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE user_id IN (?, ?)",
+                Integer.class,
+                fixture.reporterId(),
+                fixture.claimantId()),
+                "This test's fixture users should exist");
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE email LIKE '%@demo.lostfound.test'",
+                Integer.class),
+                "Flyway reference seeds must not create demonstration accounts");
         assertEquals(0, jdbc.queryForObject(
                 """
                 SELECT COUNT(*)

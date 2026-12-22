@@ -36,16 +36,16 @@ services:
         condition: service_healthy
 
   test-db-init:
-    # Creates the isolated test database on any MySQL volume (fresh or existing)
-    # so the backend test suite never has to share the development database.
+    # Recreates the isolated test database on every Compose test run, so
+    # leftover rows from an interrupted run can never pollute the next suite.
     image: mysql:8.4
     profiles: ["test"]
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -eu
-        mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS \`lost_found_test\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON \`lost_found_test\`.* TO '$$MYSQL_USER'@'%'; FLUSH PRIVILEGES;"
-        echo "Test database lost_found_test is ready."
+        mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS \`lost_found_test\`; CREATE DATABASE \`lost_found_test\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON \`lost_found_test\`.* TO '$$MYSQL_USER'@'%'; FLUSH PRIVILEGES;"
+        echo "Fresh test database lost_found_test is ready."
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_USER: ${MYSQL_USER:-lost_found_app}

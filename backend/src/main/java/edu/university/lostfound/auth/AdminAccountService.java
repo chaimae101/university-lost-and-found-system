@@ -53,9 +53,13 @@ public class AdminAccountService {
         UserRepository.AccountRow target = find(targetId);
         if (staff) {
             users.assignRole(targetId, "STAFF", actorId);
+            users.bumpAuthVersion(targetId);
             audit(actorId, "STAFF_PRIVILEGE_GRANTED", targetId, "Staff privilege granted");
         } else {
-            users.removeRole(targetId, "STAFF");
+            boolean removed = users.removeRole(targetId, "STAFF");
+            if (removed) {
+                users.bumpAuthVersion(targetId);
+            }
             audit(actorId, "STAFF_PRIVILEGE_REVOKED", targetId, "Staff privilege revoked");
         }
         return withRoles(users.findAccount(targetId).orElseThrow(() -> notFound()));
@@ -76,6 +80,9 @@ public class AdminAccountService {
                     "At least one active administrator must remain.");
         }
         users.updateAccountStatus(targetId, status);
+        // Invalidate existing sessions on both suspension and reactivation, so a
+        // token issued before a suspension can never become usable again.
+        users.bumpAuthVersion(targetId);
         audit(actorId, "SUSPENDED".equals(status) ? "ACCOUNT_SUSPENDED" : "ACCOUNT_REACTIVATED",
                 targetId, request.reason().trim());
         return withRoles(users.findAccount(targetId).orElseThrow(() -> notFound()));

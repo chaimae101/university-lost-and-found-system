@@ -41,6 +41,7 @@ public class JwtTokenService {
                 .expiresAt(expiresAt)
                 .id(tokenId)
                 .claim("roles", user.roles())
+                .claim("ver", Integer.toString(user.authVersion()))
                 .build();
 
         String token = encoder.encode(JwtEncoderParameters.from(

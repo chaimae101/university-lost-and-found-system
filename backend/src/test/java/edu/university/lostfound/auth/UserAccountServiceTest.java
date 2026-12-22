@@ -48,6 +48,7 @@ class UserAccountServiceTest {
                 null,
                 null,
                 "ACTIVE",
+                0,
                 List.of("USER"));
         when(users.findByEmail("student@example.test")).thenReturn(Optional.empty());
         when(users.create(anyString(), anyString(), anyString(), any(), any(), any())).thenReturn(17L);
@@ -156,6 +157,6 @@ class UserAccountServiceTest {
     private AuthUser account(String email, String passwordHash, String status) {
         return new AuthUser(
                 25L, email, passwordHash, "Student", null, "STUDENT", null,
-                "UNVERIFIED", null, null, null, status, List.of("USER"));
+                "UNVERIFIED", null, null, null, status, 0, List.of("USER"));
     }
 }

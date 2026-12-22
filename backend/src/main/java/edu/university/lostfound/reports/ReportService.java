@@ -235,11 +235,16 @@ public class ReportService {
                     "REPORT_RECOVERED_LOCKED",
                     "A recovered lost-item report can no longer be edited.");
         }
+        OwnedReportResponse before = reports.findOwnedReport(reportId, userId).orElseThrow(() -> notFound());
         LocationInput location = normalizeEventLocation(
                 request.eventLocationId(),
                 request.eventLocationDescription(),
                 request.eventLocationUnknown());
         validateReferenceData(request.categoryId(), location.eventLocationId());
+        boolean nextValuable = "LOST".equals(state.kind())
+                ? false
+                : request.valuable() == null ? before.valuable() : request.valuable();
+        boolean publicContentChanged = publicContentChanged(before, request, location, nextValuable);
 
         reports.updateCommonReport(
                 reportId,
@@ -257,6 +262,20 @@ public class ReportService {
             updateFoundDetails(reportId, userId, state, request);
         }
         reports.audit(userId, "REPORT_UPDATED", reportId, "Report details updated");
+        // Only public-facing changes on an approved report require a fresh moderation
+        // decision. Private identifiers and safekeeping-only edits stay published.
+        if (publicContentChanged
+                && "PUBLISHED".equals(state.publicationStatus())
+                && reports.returnPublishedReportToReview(
+                        reportId,
+                        userId,
+                        "Public report details edited by the owner; re-review required")) {
+            reports.audit(
+                    userId,
+                    "REPORT_RESUBMITTED_FOR_REVIEW",
+                    reportId,
+                    "Public report details changed; report returned to moderation");
+        }
         matchingRecompute.recomputeAfterCommit(reportId);
         return reports.findOwnedReport(reportId, userId).orElseThrow();
     }
@@ -383,6 +402,11 @@ public class ReportService {
                 reportId,
                 "Report moderation status changed from "
                         + state.publicationStatus() + " to " + target);
+        if ("PUBLISHED".equals(target)) {
+            LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+            int expiryDays = settingInt("reports.default_expiry_days", 90);
+            reports.applyExpiryOnPublish(reportId, now, now.plusDays(expiryDays));
+        }
         if (state.reporterId() != moderatorId) {
             String reportTitle = reports.findReportForModerator(reportId)
                     .map(OwnedReportResponse::title)
@@ -454,6 +478,41 @@ public class ReportService {
                 locationConfirmed && request.storageLocationId() != null ? "DEPOSITED" : "REPORTED",
                 "Safekeeping arrangement updated by report owner",
                 LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    private boolean publicContentChanged(
+            OwnedReportResponse before,
+            UpdateReportRequest request,
+            LocationInput location,
+            boolean nextValuable) {
+        return !sameText(before.title(), request.title().trim())
+                || !sameText(before.publicDescription(), request.publicDescription().trim())
+                || before.categoryId() != request.categoryId()
+                || !java.util.Objects.equals(before.occurredAt(), request.occurredAt())
+                || before.eventLocationUnknown() != location.unknown()
+                || !java.util.Objects.equals(before.eventLocationId(), location.eventLocationId())
+                || !sameText(before.eventLocationDescription(), location.description())
+                || before.valuable() != nextValuable;
+    }
+
+    private static boolean sameText(String left, String right) {
+        return java.util.Objects.equals(
+                left == null ? "" : left.trim(),
+                right == null ? "" : right.trim());
+    }
+
+    private int settingInt(String key, int fallback) {
+        return reports.findSetting(key)
+                .map(String::trim)
+                .map(value -> {
+                    try {
+                        int parsed = Integer.parseInt(value);
+                        return parsed > 0 ? parsed : fallback;
+                    } catch (NumberFormatException exception) {
+                        return fallback;
+                    }
+                })
+                .orElse(fallback);
     }
 
     private LocationInput normalizeEventLocation(

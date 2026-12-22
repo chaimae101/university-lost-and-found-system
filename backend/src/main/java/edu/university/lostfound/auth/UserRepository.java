@@ -20,7 +20,7 @@ public class UserRepository {
     private static final String USER_SELECT = """
             SELECT user_id, email, password_hash, display_name, university_id,
                    affiliation_type, department, affiliation_status, verification_note,
-                   verified_by, verified_at, account_status
+                   verified_by, verified_at, account_status, auth_version
             FROM users
             """;
 
@@ -256,21 +256,56 @@ public class UserRepository {
                 SELECT DISTINCT ur.user_id
                 FROM user_roles ur
                 JOIN roles r ON r.role_id = ur.role_id
-                WHERE r.role_code = 'ADMIN'
+                JOIN users u ON u.user_id = ur.user_id
+                WHERE r.role_code = 'ADMIN' AND u.account_status = 'ACTIVE'
                 """,
                 Long.class));
     }
 
+    /** Active administrators and staff members who review newly submitted claims. */
+    public Set<Long> findReviewerIds() {
+        return Set.copyOf(jdbc.queryForList(
+                """
+                SELECT DISTINCT ur.user_id
+                FROM user_roles ur
+                JOIN roles r ON r.role_id = ur.role_id
+                JOIN users u ON u.user_id = ur.user_id
+                WHERE r.role_code IN ('ADMIN', 'STAFF') AND u.account_status = 'ACTIVE'
+                """,
+                Long.class));
+    }
+
+    /** Only active administrators count for the last-administrator safeguard. */
     public int countAdministrators() {
         Integer count = jdbc.queryForObject(
                 """
                 SELECT COUNT(DISTINCT ur.user_id)
                 FROM user_roles ur
                 JOIN roles r ON r.role_id = ur.role_id
-                WHERE r.role_code = 'ADMIN'
+                JOIN users u ON u.user_id = ur.user_id
+                WHERE r.role_code = 'ADMIN' AND u.account_status = 'ACTIVE'
                 """,
                 Integer.class);
         return count == null ? 0 : count;
+    }
+
+    /** Session metadata checked on every JWT validation. */
+    public Optional<SessionState> findSessionState(long userId) {
+        return jdbc.query(
+                        "SELECT account_status, auth_version FROM users WHERE user_id = ?",
+                        (resultSet, rowNumber) -> new SessionState(
+                                resultSet.getString("account_status"),
+                                resultSet.getInt("auth_version")),
+                        userId)
+                .stream()
+                .findFirst();
+    }
+
+    /** Invalidate every JWT issued before a suspension, reactivation or role change. */
+    public boolean bumpAuthVersion(long userId) {
+        return jdbc.update(
+                "UPDATE users SET auth_version = auth_version + 1 WHERE user_id = ?",
+                userId) == 1;
     }
 
     public boolean updateAccountStatus(long userId, String status) {
@@ -354,6 +389,7 @@ public class UserRepository {
                 nullableLong(resultSet, "verified_by"),
                 localDateTime(resultSet.getTimestamp("verified_at")),
                 resultSet.getString("account_status"),
+                resultSet.getInt("auth_version"),
                 List.of());
     }
 
@@ -371,7 +407,11 @@ public class UserRepository {
                 user.verifiedBy(),
                 user.verifiedAt(),
                 user.accountStatus(),
+                user.authVersion(),
                 findRoleCodes(user.userId()));
+    }
+
+    public record SessionState(String accountStatus, int authVersion) {
     }
 
     private Long nullableLong(java.sql.ResultSet resultSet, String column) throws java.sql.SQLException {

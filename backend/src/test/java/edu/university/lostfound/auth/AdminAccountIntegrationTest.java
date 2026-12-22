@@ -105,6 +105,8 @@ class AdminAccountIntegrationTest {
                 null);
         assertEquals(200, granted.statusCode(), granted.body());
         assertTrue(granted.body().contains("STAFF"));
+        // The role change bumps the account's auth version: the pre-grant JWT is invalid immediately.
+        assertEquals(401, get(candidate, "/api/v1/admin/claims").statusCode());
 
         login(candidate, candidateEmail);
         assertEquals(200, get(candidate, "/api/v1/admin/claims").statusCode());
@@ -122,6 +124,8 @@ class AdminAccountIntegrationTest {
                 null);
         assertEquals(200, revoked.statusCode(), revoked.body());
         assertFalse(revoked.body().contains("STAFF"));
+        // Revoking the role also invalidates the existing STAFF session immediately.
+        assertEquals(401, get(candidate, "/api/v1/admin/claims").statusCode());
 
         login(candidate, candidateEmail);
         assertEquals(403, get(candidate, "/api/v1/admin/claims").statusCode());
@@ -227,6 +231,10 @@ class AdminAccountIntegrationTest {
                 null);
         assertEquals(200, suspended.statusCode(), suspended.body());
         assertEquals("SUSPENDED", objectMapper.readTree(suspended.body()).path("accountStatus").asText());
+        // A token issued before the suspension stops working immediately.
+        assertEquals(401, get(student, "/api/v1/users/me").statusCode());
+        assertEquals("SUSPENDED", jdbc.queryForObject(
+                "SELECT account_status FROM users WHERE user_id = ?", String.class, studentId));
         BrowserSession suspendedLogin = newBrowser();
         assertEquals(401, postJson(
                 suspendedLogin,
@@ -243,6 +251,8 @@ class AdminAccountIntegrationTest {
                 null);
         assertEquals(200, reactivated.statusCode(), reactivated.body());
         assertEquals("ACTIVE", objectMapper.readTree(reactivated.body()).path("accountStatus").asText());
+        // Reactivation does not revive any pre-suspension token; a fresh login is required.
+        assertEquals(401, get(student, "/api/v1/users/me").statusCode());
         BrowserSession reactivatedLogin = newBrowser();
         assertEquals(200, postJson(
                 reactivatedLogin,

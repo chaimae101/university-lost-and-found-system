@@ -345,6 +345,8 @@ class ReviewDeclarationAndCustodyIntegrationTest {
         OwnedReportResponse updatedReport = objectMapper.readValue(updated.body(), OwnedReportResponse.class);
         assertFalse(updatedReport.eventLocationUnknown());
         assertEquals("Main Library entrance", updatedReport.eventLocationDescription());
+        assertEquals("IN_REVIEW", updatedReport.publicationStatus());
+        assertEquals(404, get(newBrowser(), "/api/v1/items/" + lost.reportId()).statusCode());
 
         HttpResponse<String> badUpdate = putJson(
                 reporter,

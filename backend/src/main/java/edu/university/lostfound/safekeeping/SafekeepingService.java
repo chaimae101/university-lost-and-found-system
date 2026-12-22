@@ -35,6 +35,13 @@ public class SafekeepingService {
             long reportId,
             long actorId,
             CustodyEventRequest request) {
+        if (request.eventType() != CustodyEventType.DEPOSITED
+                && request.eventType() != CustodyEventType.TRANSFERRED) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_CUSTODY_EVENT_TYPE",
+                    "Custody events can only be recorded as DEPOSITED or TRANSFERRED.");
+        }
         SafekeepingRepository.FoundItemState state =
                 safekeeping.lockFoundItem(reportId).orElseThrow(this::notFound);
         if ("RETURNED".equals(state.foundItemStatus())) {

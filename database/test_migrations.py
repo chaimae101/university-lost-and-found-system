@@ -62,8 +62,21 @@ class MigrationContractTests(unittest.TestCase):
                 "V14__claim_declarations.sql",
                 "V15__custody_previous_state.sql",
                 "V16__clean_sample_data_wording.sql",
+                "V17__session_invalidation_and_report_expiry.sql",
             ],
         )
+
+    def test_v17_supports_session_invalidation_and_report_expiry(self):
+        migration = (MIGRATIONS / "V17__session_invalidation_and_report_expiry.sql").read_text(encoding="utf-8")
+        for expected in (
+            "ALTER TABLE users",
+            "ADD COLUMN auth_version INT UNSIGNED NOT NULL DEFAULT 0 AFTER account_status",
+            "ALTER TABLE item_reports",
+            "ADD COLUMN expiry_warning_sent_at DATETIME(6) NULL AFTER expires_at",
+            "ADD KEY ix_reports_expiry (publication_status, expires_at)",
+        ):
+            self.assertIn(expected, migration)
+        self.assertNotRegex(migration, r"(?i)\b(drop|delete|truncate)\b")
 
     def test_v13_supports_explicit_unknown_event_location(self):
         migration = (MIGRATIONS / "V13__unknown_event_location.sql").read_text(encoding="utf-8")

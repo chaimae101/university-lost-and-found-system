@@ -39,7 +39,7 @@ public class ReportImageService {
             String altText) {
         // Lock the report row so concurrent uploads for the same report are
         // serialized and cannot both pass the five-photo limit check.
-        requireEditableOwner(reportId, userId, true);
+        ReportRepository.ReportState state = requireEditableOwner(reportId, userId, true);
         if (reports.imageCount(reportId) >= MAX_IMAGES_PER_REPORT) {
             throw new AuthApiException(HttpStatus.CONFLICT, "IMAGE_LIMIT_REACHED",
                     "A report can have up to 5 photos.");
@@ -56,6 +56,7 @@ public class ReportImageService {
                     normalizeAltText(altText));
             registerRollbackCleanup(file.objectKey());
             reports.audit(userId, "REPORT_IMAGE_ADDED", reportId, "Report image added");
+            returnPublishedReportToReview(reportId, userId, state);
             matchingRecompute.recomputeAfterCommit(reportId);
             return reports.imagesForReport(reportId).stream()
                     .filter(image -> image.imageId() == imageId)
@@ -74,7 +75,7 @@ public class ReportImageService {
             long userId,
             MultipartFile upload,
             String altText) {
-        requireEditableOwner(reportId, userId);
+        ReportRepository.ReportState state = requireEditableOwner(reportId, userId);
         ReportRepository.ImageRow existing = reports.findImage(reportId, imageId)
                 .orElseThrow(this::notFound);
         ReportImageStorage.StoredFile file = storage.store(upload);
@@ -92,6 +93,7 @@ public class ReportImageService {
             registerRollbackCleanup(file.objectKey());
             registerCommitCleanup(existing.objectKey());
             reports.audit(userId, "REPORT_IMAGE_REPLACED", reportId, "Report image replaced");
+            returnPublishedReportToReview(reportId, userId, state);
             matchingRecompute.recomputeAfterCommit(reportId);
             return reports.imagesForReport(reportId).stream()
                     .filter(image -> image.imageId() == imageId)
@@ -105,7 +107,7 @@ public class ReportImageService {
 
     @Transactional
     public void delete(long reportId, long imageId, long userId) {
-        requireEditableOwner(reportId, userId);
+        ReportRepository.ReportState state = requireEditableOwner(reportId, userId);
         ReportRepository.ImageRow image = reports.findImage(reportId, imageId)
                 .orElseThrow(this::notFound);
         if (!reports.deleteImage(reportId, imageId)) {
@@ -113,7 +115,25 @@ public class ReportImageService {
         }
         registerCommitCleanup(image.objectKey());
         reports.audit(userId, "REPORT_IMAGE_REMOVED", reportId, "Report image removed");
+        returnPublishedReportToReview(reportId, userId, state);
         matchingRecompute.recomputeAfterCommit(reportId);
+    }
+
+    private void returnPublishedReportToReview(
+            long reportId,
+            long userId,
+            ReportRepository.ReportState stateBeforeChange) {
+        if ("PUBLISHED".equals(stateBeforeChange.publicationStatus())
+                && reports.returnPublishedReportToReview(
+                        reportId,
+                        userId,
+                        "Report photo changed by the owner; re-review required")) {
+            reports.audit(
+                    userId,
+                    "REPORT_RESUBMITTED_FOR_REVIEW",
+                    reportId,
+                    "Report photo changed; report returned to moderation");
+        }
     }
 
     @Transactional(readOnly = true)

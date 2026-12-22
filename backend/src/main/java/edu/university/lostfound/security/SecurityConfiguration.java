@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 
 import edu.university.lostfound.auth.ApiError;
 import edu.university.lostfound.auth.TokenRevocationRepository;
+import edu.university.lostfound.auth.UserRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.proc.SecurityContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +16,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -84,6 +86,7 @@ public class SecurityConfiguration {
     JwtDecoder jwtDecoder(
             SecretKey signingKey,
             TokenRevocationRepository revocations,
+            UserRepository users,
             @Value("${app.jwt.issuer}") String issuer) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(signingKey)
                 .macAlgorithm(MacAlgorithm.HS256)
@@ -95,10 +98,34 @@ public class SecurityConfiguration {
             }
             return OAuth2TokenValidatorResult.success();
         };
+        // Suspension, reactivation and role changes bump users.auth_version, and
+        // only ACTIVE accounts may keep using a token. Checking the database on
+        // decode makes those changes effective immediately (no wait for TTL).
+        OAuth2TokenValidator<Jwt> activeSession = jwt -> {
+            try {
+                long userId = Long.parseLong(jwt.getSubject());
+                String tokenVersion = jwt.getClaimAsString("ver");
+                if (tokenVersion == null) {
+                    return OAuth2TokenValidatorResult.failure(
+                            new OAuth2Error("invalid_token", "Session is no longer valid.", null));
+                }
+                int version = Integer.parseInt(tokenVersion);
+                return users.findSessionState(userId)
+                        .filter(state -> "ACTIVE".equals(state.accountStatus())
+                                && state.authVersion() == version)
+                        .map(state -> OAuth2TokenValidatorResult.success())
+                        .orElseGet(() -> OAuth2TokenValidatorResult.failure(
+                                new OAuth2Error("invalid_token", "Session is no longer valid.", null)));
+            } catch (RuntimeException exception) {
+                return OAuth2TokenValidatorResult.failure(
+                        new OAuth2Error("invalid_token", "Session is no longer valid.", null));
+            }
+        };
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(),
                 new JwtIssuerValidator(issuer),
-                notRevoked));
+                notRevoked,
+                activeSession));
         return decoder;
     }
 
@@ -225,9 +252,14 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    AuthenticationEntryPoint authenticationEntryPoint(ObjectMapper objectMapper) {
-        return (request, response, exception) ->
-                writeError(objectMapper, request, response, 401, "UNAUTHORIZED", "Authentication is required.");
+    AuthenticationEntryPoint authenticationEntryPoint(ObjectMapper objectMapper, AuthCookieFactory cookies) {
+        return (request, response, exception) -> {
+            // A rejected token (expired, revoked, suspended account or changed
+            // auth version) must not keep blocking the browser: clear the stale
+            // cookie so public requests and signing in again start clean.
+            response.addHeader(HttpHeaders.SET_COOKIE, cookies.clear());
+            writeError(objectMapper, request, response, 401, "UNAUTHORIZED", "Authentication is required.");
+        };
     }
 
     @Bean

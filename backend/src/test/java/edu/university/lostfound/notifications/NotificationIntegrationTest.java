@@ -389,6 +389,100 @@ class NotificationIntegrationTest {
     }
 
     @Test
+    void newClaimNotifiesActiveStaffAndAdministratorsOnceWithoutPrivateDetails() throws Exception {
+        String staffEmail = newEmail("reviewer");
+        long staffId = users.create(staffEmail, passwordEncoder.encode(PASSWORD), "Notification staff");
+        users.assignRole(staffId, "USER", null);
+        users.assignRole(staffId, "STAFF", null);
+        BrowserSession staffBrowser = newBrowser();
+        HttpResponse<String> staffLogin = postJson(
+                staffBrowser,
+                "/api/v1/auth/login",
+                fetchCsrf(staffBrowser),
+                new LoginRequest(staffEmail, PASSWORD),
+                null);
+        assertEquals(200, staffLogin.statusCode(), staffLogin.body());
+
+        String suspendedStaffEmail = newEmail("suspended-staff");
+        long suspendedStaffId = users.create(
+                suspendedStaffEmail, passwordEncoder.encode(PASSWORD), "Suspended Notification staff");
+        users.assignRole(suspendedStaffId, "USER", null);
+        users.assignRole(suspendedStaffId, "STAFF", null);
+        jdbc.update("UPDATE users SET account_status = 'SUSPENDED' WHERE user_id = ?", suspendedStaffId);
+
+        long foundId = createPublishedFoundReport(
+                reporter,
+                bagsCategoryId,
+                "Blue canvas pencil case",
+                "Blue canvas pencil case with a white zip and a red eraser inside.",
+                "PRIVATE_STAFF_NOTIFICATION_IDENTIFIER");
+        String privateSubmission = "The inner pocket has a library stamp and a spare key.";
+        long claimId = submitClaim(claimant, foundId, privateSubmission);
+
+        long adminId = userId("admin");
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED_REVIEW'
+                """,
+                Integer.class,
+                adminId,
+                claimId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED_REVIEW'
+                """,
+                Integer.class,
+                staffId,
+                claimId));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED_REVIEW'
+                """,
+                Integer.class,
+                suspendedStaffId,
+                claimId));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE claim_id = ? AND (title LIKE '%library stamp%' OR body LIKE '%library stamp%')
+                """,
+                Integer.class,
+                claimId));
+
+        JsonNode staffInbox = objectMapper.readTree(get(staffBrowser, "/api/v1/notifications?size=50").body());
+        boolean staffCanSeeReviewNotification = false;
+        for (JsonNode item : staffInbox.path("content")) {
+            if ("CLAIM_SUBMITTED_REVIEW".equals(item.path("eventType").asText())
+                    && item.path("claimId").asLong() == claimId) {
+                staffCanSeeReviewNotification = true;
+            }
+        }
+        assertTrue(staffCanSeeReviewNotification, staffInbox.toString());
+
+        // Re-emitting the same logical event does not create duplicate notifications for either recipient.
+        notifications.claimSubmitted(claimantId, claimId, "Blue canvas pencil case");
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED_REVIEW'
+                """,
+                Integer.class,
+                adminId,
+                claimId));
+        assertEquals(1, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_id = ? AND claim_id = ? AND event_type = 'CLAIM_SUBMITTED_REVIEW'
+                """,
+                Integer.class,
+                staffId,
+                claimId));
+    }
+
+    @Test
     void moderationAndConfirmedMatchesNotifyOwnersWithoutPrivateFacts() throws Exception {
         String lostTitle = "Blue leather wallet with silver clasp";
         String foundTitle = "Blue leather wallet with silver clasp";

@@ -479,6 +479,20 @@ class ClaimAndSafekeepingIntegrationTest {
                         "Invalid transfer before deposit.",
                         initialDetails.currentCustody().occurredAt()),
                 administratorBearer).statusCode());
+        HttpResponse<String> lifecycleOnlyEvent = postJson(
+                administrator,
+                "/api/v1/admin/found-reports/" + reportId + "/safekeeping/events",
+                fetchCsrf(administrator),
+                new CustodyEventRequest(
+                        edu.university.lostfound.safekeeping.CustodyEventType.REPORTED,
+                        "DESIGNATED_OFFICE",
+                        storageLocationId,
+                        administratorId,
+                        "Manual lifecycle events are not accepted.",
+                        initialDetails.currentCustody().occurredAt()),
+                administratorBearer);
+        assertEquals(400, lifecycleOnlyEvent.statusCode(), lifecycleOnlyEvent.body());
+        assertTrue(lifecycleOnlyEvent.body().contains("INVALID_CUSTODY_EVENT_TYPE"));
         assertEquals(400, patchJson(
                 administrator,
                 "/api/v1/admin/found-reports/" + reportId + "/safekeeping/availability",

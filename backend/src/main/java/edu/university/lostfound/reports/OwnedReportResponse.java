@@ -18,6 +18,7 @@ public record OwnedReportResponse(
         String recoveryStatus,
         String foundItemStatus,
         String storageArrangementCode,
+        Long storageLocationId,
         boolean valuable,
         List<ReportImageResponse> images,
         ReportImageOrigin imageOrigin,
