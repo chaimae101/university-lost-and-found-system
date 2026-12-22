@@ -723,8 +723,9 @@ public class MatchingRepository {
         return """
                 SELECT r.report_id, r.report_kind, r.reporter_id, r.category_id,
                        c.category_code, c.display_name AS category_name, r.title,
-                       r.public_description, r.event_location_id, r.event_location_description,
-                       r.occurred_at, r.publication_status, r.expires_at,
+                       r.public_description, r.event_location_id, r.event_location_unknown,
+                       r.event_location_description, r.occurred_at, r.publication_status,
+                       r.expires_at,
                        l.recovery_status, f.found_item_status,
                        COALESCE((
                            SELECT GROUP_CONCAT(
@@ -758,7 +759,8 @@ public class MatchingRepository {
                 localDateTime(resultSet.getTimestamp("expires_at")),
                 resultSet.getString("recovery_status"),
                 resultSet.getString("found_item_status"),
-                matchingImages(resultSet.getString("matching_images")));
+                matchingImages(resultSet.getString("matching_images")),
+                resultSet.getBoolean("event_location_unknown"));
     }
 
     private List<MatchingImage> matchingImages(String value) {

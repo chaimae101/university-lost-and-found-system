@@ -15,5 +15,6 @@ public record ClaimDetailsResponse(
         LocalDateTime updatedAt,
         List<ClaimStatusHistoryResponse> statusHistory,
         List<ClaimantResponseEntry> claimantResponses,
-        List<ClaimEvidenceResponse> evidence) {
+        List<ClaimEvidenceResponse> evidence,
+        ClaimDeclarationResponse declaration) {
 }

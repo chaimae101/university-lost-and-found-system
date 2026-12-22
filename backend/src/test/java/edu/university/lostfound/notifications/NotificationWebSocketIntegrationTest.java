@@ -105,7 +105,7 @@ class NotificationWebSocketIntegrationTest {
                 new ModerationRequest("PUBLISHED", "Synthetic WebSocket fixture."));
         claimId = claims.submit(
                 claimantId,
-                new ClaimSubmissionRequest(reportId, "The claimant knows the synthetic WebSocket mark."))
+                new ClaimSubmissionRequest(reportId, "The claimant knows the synthetic WebSocket mark.", true, "WebSocket claimant"))
                 .claimId();
         claimantToken = jwtTokens.issue(users.findById(claimantId).orElseThrow()).value();
     }
@@ -134,6 +134,7 @@ class NotificationWebSocketIntegrationTest {
         jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
+        jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM claims WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM custody_events WHERE found_report_id = ?", reportId);
         jdbc.update("DELETE FROM item_state_history WHERE found_report_id = ?", reportId);

@@ -9,5 +9,6 @@ public record SafekeepingDetailsResponse(
         String foundItemStatus,
         CustodyEventResponse currentCustody,
         List<CustodyEventResponse> custodyHistory,
-        List<ItemStateHistoryResponse> availabilityHistory) {
+        List<ItemStateHistoryResponse> availabilityHistory,
+        boolean activeClaimExists) {
 }

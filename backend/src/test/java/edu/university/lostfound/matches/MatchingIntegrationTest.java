@@ -758,6 +758,7 @@ class MatchingIntegrationTest {
         HttpResponse<String> listAfterRecovery = get(lostOwner, "/api/v1/matches");
         assertEquals(200, listAfterRecovery.statusCode(), listAfterRecovery.body());
         assertEquals(0, objectMapper.readTree(listAfterRecovery.body()).path("totalItems").asInt());
+        awaitMatching();
         assertEquals(0, jdbc.queryForObject(
                 "SELECT current_snapshot FROM match_suggestions WHERE suggestion_id = ?",
                 Integer.class,

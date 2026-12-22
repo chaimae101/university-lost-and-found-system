@@ -175,6 +175,8 @@ class ReportIntegrationTest {
                             reportId);
                     jdbc.update("DELETE FROM claim_status_history WHERE claim_id IN (SELECT claim_id FROM claims WHERE found_report_id = ?)",
                             reportId);
+                    jdbc.update("DELETE FROM claim_declarations WHERE claim_id IN (SELECT claim_id FROM claims WHERE found_report_id = ?)",
+                            reportId);
                     jdbc.update("DELETE FROM claims WHERE found_report_id = ?", reportId);
                     jdbc.update("DELETE FROM item_images WHERE report_id = ?", reportId);
                     jdbc.update("DELETE FROM custody_events WHERE found_report_id = ?", reportId);

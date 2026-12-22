@@ -38,16 +38,23 @@ public class ClaimService {
     private final ClaimEvidenceStorage evidenceStorage;
     private final MatchingRecomputeScheduler matchingRecompute;
     private final NotificationService notifications;
+    private final ClaimDeclarationCatalog declarations;
 
     public ClaimService(
             ClaimRepository claims,
             ClaimEvidenceStorage evidenceStorage,
             MatchingRecomputeScheduler matchingRecompute,
-            NotificationService notifications) {
+            NotificationService notifications,
+            ClaimDeclarationCatalog declarations) {
         this.claims = claims;
         this.evidenceStorage = evidenceStorage;
         this.matchingRecompute = matchingRecompute;
         this.notifications = notifications;
+        this.declarations = declarations;
+    }
+
+    public ClaimDeclarationTemplateResponse currentDeclaration() {
+        return declarations.current();
     }
 
     @Transactional
@@ -61,6 +68,28 @@ public class ClaimService {
                 || !"AVAILABLE".equals(report.foundItemStatus())) {
             throw conflict("ITEM_NOT_CLAIMABLE", "This found item is not currently available to claim.");
         }
+        if (!Boolean.TRUE.equals(request.declarationAccepted())) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "CLAIM_DECLARATION_REQUIRED",
+                    "Accept the claimant declaration before submitting a claim.");
+        }
+        String typedSignature = normalizeName(request.typedSignature());
+        if (typedSignature == null) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "CLAIM_SIGNATURE_REQUIRED",
+                    "Type your full name to sign the claimant declaration.");
+        }
+        String displayName = claims.findUserDisplayName(claimantId)
+                .map(ClaimService::normalizeName)
+                .orElse(null);
+        if (displayName == null || !displayName.equalsIgnoreCase(typedSignature)) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "CLAIM_SIGNATURE_MISMATCH",
+                    "Type your full name exactly as it appears on your account to sign the declaration.");
+        }
 
         final long claimId;
         try {
@@ -73,10 +102,29 @@ public class ClaimService {
                     "DUPLICATE_ACTIVE_CLAIM",
                     "You already have an active claim for this found item.");
         }
+        claims.createDeclaration(
+                claimId,
+                claimantId,
+                ClaimDeclarationCatalog.VERSION,
+                declarations.text(),
+                typedSignature);
         claims.recordStatusHistory(claimId, null, "PENDING", claimantId, "Claim submitted");
         claims.audit(claimantId, "CLAIM_SUBMITTED", claimId, "Claim submitted for review");
+        claims.audit(
+                claimantId,
+                "CLAIM_DECLARATION_ACCEPTED",
+                claimId,
+                "Claimant declaration " + ClaimDeclarationCatalog.VERSION + " accepted");
         notifications.claimSubmitted(claimantId, claimId, report.title());
         return details(claimId);
+    }
+
+    private static String normalizeName(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().replaceAll("\\s+", " ");
+        return normalized.isEmpty() ? null : normalized;
     }
 
     @Transactional(readOnly = true)
@@ -305,7 +353,8 @@ public class ClaimService {
                 row.updatedAt(),
                 claims.statusHistory(claimId),
                 claims.claimantResponses(claimId),
-                claims.evidence(claimId));
+                claims.evidence(claimId),
+                claims.findDeclaration(claimId).orElse(null));
     }
 
     private void changeStatus(

@@ -483,7 +483,8 @@ public class MatchingService {
                 report.publicDescription(),
                 report.occurredAt(),
                 report.eventLocationDescription(),
-                report.foundItemStatus());
+                report.foundItemStatus(),
+                report.eventLocationUnknown());
     }
 
     private MatchingSettingsResponse settingsResponse(MatchingRepository.MatchingSettingsRow settings) {
@@ -550,6 +551,8 @@ public class MatchingService {
             case "LOCATION_SHARED_TERMS" -> "The reported location descriptions share terms.";
             case "LOCATION_NO_OVERLAP" -> "The reported locations do not share terms.";
             case "LOCATION_NOT_PROVIDED" -> "A report location is unavailable.";
+            case "LOCATION_UNKNOWN" ->
+                    "The location was recorded as unknown for one or both reports, so location did not add to the score.";
             default -> "This factor contributed to the match score.";
         };
     }
@@ -618,6 +621,7 @@ public class MatchingService {
             addFingerprintField(digest, lost.title());
             addFingerprintField(digest, lost.publicDescription());
             addFingerprintField(digest, lost.eventLocationId());
+            addFingerprintField(digest, lost.eventLocationUnknown());
             addFingerprintField(digest, lost.eventLocationDescription());
             addFingerprintField(digest, lost.occurredAt());
             addFingerprintField(digest, lost.publicationStatus());
@@ -630,6 +634,7 @@ public class MatchingService {
             addFingerprintField(digest, found.title());
             addFingerprintField(digest, found.publicDescription());
             addFingerprintField(digest, found.eventLocationId());
+            addFingerprintField(digest, found.eventLocationUnknown());
             addFingerprintField(digest, found.eventLocationDescription());
             addFingerprintField(digest, found.occurredAt());
             addFingerprintField(digest, found.publicationStatus());

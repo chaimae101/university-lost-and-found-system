@@ -15,5 +15,15 @@ public record CustodyEventResponse(
         long recordedBy,
         String notes,
         LocalDateTime occurredAt,
-        LocalDateTime recordedAt) {
+        LocalDateTime recordedAt,
+        long arrangementId,
+        Long previousArrangementId,
+        String previousArrangementCode,
+        String previousArrangementName,
+        Long previousStorageLocationId,
+        String previousStorageLocationCode,
+        String previousStorageLocationName,
+        Long previousCustodianUserId,
+        String previousCustodianDisplayName,
+        String recordedByName) {
 }

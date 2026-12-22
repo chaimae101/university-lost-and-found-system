@@ -189,16 +189,43 @@ public class HandoverRepository {
             long recordedBy,
             String notes,
             LocalDateTime occurredAt) {
+        // The collected event replaces the last recorded arrangement/location/custodian.
+        PreviousCustodyState previous = jdbc.query(
+                """
+                SELECT arrangement_id, storage_location_id, custodian_user_id
+                FROM custody_events
+                WHERE found_report_id = ?
+                ORDER BY occurred_at DESC, custody_event_id DESC
+                LIMIT 1
+                """,
+                resultSet -> {
+                    if (!resultSet.next()) {
+                        return null;
+                    }
+                    return new PreviousCustodyState(
+                            resultSet.getLong("arrangement_id"),
+                            resultSet.getObject("storage_location_id", Long.class),
+                            resultSet.getObject("custodian_user_id", Long.class));
+                },
+                reportId);
+        Long previousArrangementId = previous == null ? null : previous.arrangementId();
+        Long previousStorageLocationId = previous == null ? null : previous.storageLocationId();
+        Long previousCustodianUserId = previous == null ? null : previous.custodianUserId();
         jdbc.update(
                 """
                 INSERT INTO custody_events
-                    (found_report_id, arrangement_id, storage_location_id, custodian_user_id,
+                    (found_report_id, arrangement_id, previous_arrangement_id,
+                     storage_location_id, previous_storage_location_id,
+                     custodian_user_id, previous_custodian_user_id,
                      recorded_by, event_type, notes, occurred_at)
-                VALUES (?, ?, NULL, ?, ?, 'COLLECTED', ?, ?)
+                VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'COLLECTED', ?, ?)
                 """,
                 reportId,
                 arrangementId,
+                previousArrangementId,
+                previousStorageLocationId,
                 claimantId,
+                previousCustodianUserId,
                 recordedBy,
                 notes,
                 Timestamp.valueOf(occurredAt));
@@ -411,6 +438,12 @@ public class HandoverRepository {
 
     private LocalDateTime localDateTime(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toLocalDateTime();
+    }
+
+    private record PreviousCustodyState(
+            long arrangementId,
+            Long storageLocationId,
+            Long custodianUserId) {
     }
 
     public record ClaimForHandover(

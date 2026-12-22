@@ -55,6 +55,7 @@ class DatabaseFoundationTest {
                 fixture.reporterId(), fixture.claimantId());
         jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", fixture.claimId());
         jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", fixture.claimId());
+        jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", fixture.claimId());
         jdbc.update("DELETE FROM claims WHERE claim_id = ?", fixture.claimId());
         jdbc.update("DELETE FROM custody_events WHERE found_report_id = ?", fixture.reportId());
         jdbc.update("DELETE FROM item_state_history WHERE found_report_id = ?", fixture.reportId());
@@ -77,7 +78,7 @@ class DatabaseFoundationTest {
         Integer applied = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(12, applied);
+        assertEquals(16, applied);
     }
 
     @Test
@@ -91,7 +92,7 @@ class DatabaseFoundationTest {
                   AND table_name <> 'flyway_schema_history'
                 """,
                 Integer.class);
-        assertEquals(32, applicationTables);
+        assertEquals(33, applicationTables);
 
         Integer foreignKeys = jdbc.queryForObject(
                 """
@@ -133,6 +134,19 @@ class DatabaseFoundationTest {
         assertIndexExists("staff_storage_locations", "ix_staff_storage_location", "BTREE");
         assertColumnExists("item_images", "image_origin");
         assertIndexExists("item_images", "ix_item_images_report_origin", "BTREE");
+        assertColumnExists("item_reports", "event_location_unknown");
+        assertColumnExists("claim_declarations", "declaration_version");
+        assertColumnExists("claim_declarations", "declaration_text");
+        assertColumnExists("claim_declarations", "typed_signature");
+        assertColumnExists("claim_declarations", "accepted_at");
+        assertIndexExists("claim_declarations", "uq_claim_declarations_claim", "BTREE");
+        assertIndexExists("claim_declarations", "ix_claim_declarations_claimant", "BTREE");
+        assertColumnExists("custody_events", "previous_arrangement_id");
+        assertColumnExists("custody_events", "previous_storage_location_id");
+        assertColumnExists("custody_events", "previous_custodian_user_id");
+        assertIndexExists("custody_events", "ix_custody_previous_arrangement", "BTREE");
+        assertIndexExists("custody_events", "ix_custody_previous_location", "BTREE");
+        assertIndexExists("custody_events", "ix_custody_previous_custodian", "BTREE");
     }
 
     @Test
@@ -210,6 +224,25 @@ class DatabaseFoundationTest {
                         "reporter-" + fixture.token() + "@example.test",
                         "test-only-not-a-login-hash",
                         "Duplicate email fixture"));
+
+        UncategorizedSQLException unknownWithLocation = assertThrows(
+                UncategorizedSQLException.class,
+                () -> jdbc.update(
+                        "UPDATE item_reports SET event_location_unknown = TRUE WHERE report_id = ?",
+                        fixture.reportId()));
+        assertEquals(3819, unknownWithLocation.getSQLException().getErrorCode());
+
+        UncategorizedSQLException blankDeclaration = assertThrows(
+                UncategorizedSQLException.class,
+                () -> jdbc.update(
+                        """
+                        INSERT INTO claim_declarations
+                            (claim_id, claimant_id, declaration_version, declaration_text, typed_signature)
+                        VALUES (?, ?, '2026-12-v1', 'Declaration text', '   ')
+                        """,
+                        fixture.claimId(),
+                        fixture.claimantId()));
+        assertEquals(3819, blankDeclaration.getSQLException().getErrorCode());
     }
 
     @Test
@@ -340,8 +373,9 @@ class DatabaseFoundationTest {
         jdbc.update(
                 """
                 INSERT INTO item_reports
-                    (report_kind, reporter_id, category_id, title, public_description, publication_status)
-                VALUES ('FOUND', ?, ?, 'Database test item', 'Synthetic fixture only', 'PUBLISHED')
+                    (report_kind, reporter_id, category_id, event_location_description,
+                     title, public_description, publication_status)
+                VALUES ('FOUND', ?, ?, 'Test campus location', 'Database test item', 'Synthetic fixture only', 'PUBLISHED')
                 """,
                 reporterId,
                 categoryId);

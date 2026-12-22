@@ -90,6 +90,68 @@ public class ClaimRepository {
                 .findFirst();
     }
 
+    public Optional<String> findUserDisplayName(long userId) {
+        return jdbc.query(
+                        "SELECT display_name FROM users WHERE user_id = ?",
+                        (resultSet, rowNumber) -> resultSet.getString("display_name"),
+                        userId)
+                .stream()
+                .findFirst();
+    }
+
+    public long createDeclaration(
+            long claimId,
+            long claimantId,
+            String declarationVersion,
+            String declarationText,
+            String typedSignature) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    """
+                    INSERT INTO claim_declarations
+                        (claim_id, claimant_id, declaration_version, declaration_text, typed_signature)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    Statement.RETURN_GENERATED_KEYS);
+            statement.setLong(1, claimId);
+            statement.setLong(2, claimantId);
+            statement.setString(3, declarationVersion);
+            statement.setString(4, declarationText);
+            statement.setString(5, typedSignature);
+            return statement;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("The database did not return a declaration identifier.");
+        }
+        return key.longValue();
+    }
+
+    public Optional<ClaimDeclarationResponse> findDeclaration(long claimId) {
+        return jdbc.query(
+                        """
+                        SELECT d.declaration_id, d.claim_id, d.claimant_id, u.display_name,
+                               d.declaration_version, d.declaration_text, d.typed_signature,
+                               d.accepted_at
+                        FROM claim_declarations d
+                        JOIN users u ON u.user_id = d.claimant_id
+                        WHERE d.claim_id = ?
+                        """,
+                        (resultSet, rowNumber) -> new ClaimDeclarationResponse(
+                                resultSet.getLong("declaration_id"),
+                                resultSet.getLong("claim_id"),
+                                resultSet.getLong("claimant_id"),
+                                resultSet.getString("display_name"),
+                                resultSet.getString("declaration_version"),
+                                resultSet.getString("declaration_text"),
+                                resultSet.getString("typed_signature"),
+                                localDateTime(resultSet.getTimestamp("accepted_at"))),
+                        claimId)
+                .stream()
+                .findFirst();
+    }
+
     public long createClaim(long foundReportId, long claimantId, String privateSubmission) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {

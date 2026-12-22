@@ -12,12 +12,29 @@ public record UpdateReportRequest(
         @NotBlank @Size(max = 5000) String publicDescription,
         @NotNull @Positive Long categoryId,
         @Positive Long eventLocationId,
-        @NotBlank @Size(max = 200) String eventLocationDescription,
+        @Size(max = 200) String eventLocationDescription,
         @NotNull LocalDateTime occurredAt,
         @Size(max = 4000) String privateIdentifiers,
         @Size(max = 48) String storageArrangementCode,
         @Positive Long storageLocationId,
-        Boolean valuable) {
+        Boolean valuable,
+        Boolean eventLocationUnknown) {
+
+    public UpdateReportRequest(
+            String title,
+            String publicDescription,
+            Long categoryId,
+            Long eventLocationId,
+            String eventLocationDescription,
+            LocalDateTime occurredAt,
+            String privateIdentifiers,
+            String storageArrangementCode,
+            Long storageLocationId,
+            Boolean valuable) {
+        this(title, publicDescription, categoryId, eventLocationId, eventLocationDescription,
+                occurredAt, privateIdentifiers, storageArrangementCode, storageLocationId,
+                valuable, false);
+    }
 
     public UpdateReportRequest(
             String title,

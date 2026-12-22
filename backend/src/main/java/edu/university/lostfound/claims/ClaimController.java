@@ -36,6 +36,11 @@ public class ClaimController {
         this.claims = claims;
     }
 
+    @GetMapping("/declaration")
+    public ClaimDeclarationTemplateResponse declaration() {
+        return claims.currentDeclaration();
+    }
+
     @PostMapping
     public ResponseEntity<ClaimDetailsResponse> submit(
             @AuthenticationPrincipal Jwt jwt,

@@ -18,5 +18,6 @@ public record PublicItemResponse(
         boolean valuable,
         List<ReportImageResponse> images,
         ReportImageOrigin imageOrigin,
-        String defaultImageKey) {
+        String defaultImageKey,
+        boolean eventLocationUnknown) {
 }

@@ -122,6 +122,7 @@ class ModerationWorkflowIntegrationTest {
                 jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
+                jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claims WHERE claim_id = ?", claimId);
             }
             List<Long> suggestionIds = jdbc.queryForList(
@@ -324,7 +325,9 @@ class ModerationWorkflowIntegrationTest {
                 fetchCsrf(claimant),
                 new ClaimSubmissionRequest(
                         foundReportId,
-                        "The camera strap has a hand-stitched brown repair near the buckle."),
+                        "The camera strap has a hand-stitched brown repair near the buckle.",
+                        true,
+                        "Moderation claimant"),
                 null);
         assertEquals(201, submitted.statusCode(), submitted.body());
         long claimId = objectMapper.readTree(submitted.body()).path("claimId").asLong();
@@ -420,7 +423,7 @@ class ModerationWorkflowIntegrationTest {
                 claimant,
                 "/api/v1/claims",
                 fetchCsrf(claimant),
-                new ClaimSubmissionRequest(secondFoundId, "I cannot describe the stickers on this bottle."),
+                new ClaimSubmissionRequest(secondFoundId, "I cannot describe the stickers on this bottle.", true, "Moderation claimant"),
                 null);
         assertEquals(201, secondClaimResponse.statusCode(), secondClaimResponse.body());
         long secondClaimId = objectMapper.readTree(secondClaimResponse.body()).path("claimId").asLong();

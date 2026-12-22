@@ -166,6 +166,9 @@ public class SafekeepingRepository {
     public void addCustodyEvent(
             long reportId,
             ArrangementPolicy arrangement,
+            Long previousArrangementId,
+            Long previousStorageLocationId,
+            Long previousCustodianUserId,
             Long storageLocationId,
             Long custodianUserId,
             long recordedBy,
@@ -175,14 +178,19 @@ public class SafekeepingRepository {
         jdbc.update(
                 """
                 INSERT INTO custody_events
-                    (found_report_id, arrangement_id, storage_location_id, custodian_user_id,
+                    (found_report_id, arrangement_id, previous_arrangement_id,
+                     storage_location_id, previous_storage_location_id,
+                     custodian_user_id, previous_custodian_user_id,
                      recorded_by, event_type, notes, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 reportId,
                 arrangement.arrangementId(),
+                previousArrangementId,
                 storageLocationId,
+                previousStorageLocationId,
                 custodianUserId,
+                previousCustodianUserId,
                 recordedBy,
                 eventType,
                 notes,
@@ -234,15 +242,27 @@ public class SafekeepingRepository {
 
     private String custodySelect() {
         return """
-                SELECT ce.custody_event_id, ce.event_type, sa.arrangement_code, sa.display_name AS arrangement_name,
+                SELECT ce.custody_event_id, ce.event_type, ce.arrangement_id,
+                       sa.arrangement_code, sa.display_name AS arrangement_name,
                        ce.storage_location_id, sl.location_code AS storage_location_code,
                        sl.display_name AS storage_location_name, ce.custodian_user_id,
                        custodian.display_name AS custodian_display_name, ce.recorded_by,
+                       recorder.display_name AS recorded_by_name,
+                       ce.previous_arrangement_id, psa.arrangement_code AS previous_arrangement_code,
+                       psa.display_name AS previous_arrangement_name,
+                       ce.previous_storage_location_id, psl.location_code AS previous_storage_location_code,
+                       psl.display_name AS previous_storage_location_name,
+                       ce.previous_custodian_user_id,
+                       pcustodian.display_name AS previous_custodian_display_name,
                        ce.notes, ce.occurred_at, ce.recorded_at
                 FROM custody_events ce
                 JOIN storage_arrangements sa ON sa.arrangement_id = ce.arrangement_id
                 LEFT JOIN storage_locations sl ON sl.storage_location_id = ce.storage_location_id
                 LEFT JOIN users custodian ON custodian.user_id = ce.custodian_user_id
+                LEFT JOIN users recorder ON recorder.user_id = ce.recorded_by
+                LEFT JOIN storage_arrangements psa ON psa.arrangement_id = ce.previous_arrangement_id
+                LEFT JOIN storage_locations psl ON psl.storage_location_id = ce.previous_storage_location_id
+                LEFT JOIN users pcustodian ON pcustodian.user_id = ce.previous_custodian_user_id
                 """;
     }
 
@@ -261,7 +281,17 @@ public class SafekeepingRepository {
                 resultSet.getLong("recorded_by"),
                 resultSet.getString("notes"),
                 localDateTime(resultSet.getTimestamp("occurred_at")),
-                localDateTime(resultSet.getTimestamp("recorded_at")));
+                localDateTime(resultSet.getTimestamp("recorded_at")),
+                resultSet.getLong("arrangement_id"),
+                nullableLong(resultSet, "previous_arrangement_id"),
+                resultSet.getString("previous_arrangement_code"),
+                resultSet.getString("previous_arrangement_name"),
+                nullableLong(resultSet, "previous_storage_location_id"),
+                resultSet.getString("previous_storage_location_code"),
+                resultSet.getString("previous_storage_location_name"),
+                nullableLong(resultSet, "previous_custodian_user_id"),
+                resultSet.getString("previous_custodian_display_name"),
+                resultSet.getString("recorded_by_name"));
     }
 
     private Long nullableLong(java.sql.ResultSet resultSet, String column) throws java.sql.SQLException {

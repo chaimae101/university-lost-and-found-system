@@ -23,6 +23,7 @@ public class ReportRepository {
     private static final String PUBLIC_SELECT = """
             SELECT r.report_id, r.report_kind, c.category_code, c.display_name AS category_name,
                    r.title, r.public_description, r.occurred_at, r.event_location_description,
+                   r.event_location_unknown,
                    r.publication_status, f.found_item_status, l.recovery_status,
                    COALESCE(f.is_valuable, FALSE) AS is_valuable
             FROM item_reports r
@@ -54,6 +55,7 @@ public class ReportRepository {
             String description,
             long categoryId,
             Long eventLocationId,
+            boolean eventLocationUnknown,
             String eventLocationDescription,
             LocalDateTime occurredAt) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -62,9 +64,9 @@ public class ReportRepository {
                     """
                     INSERT INTO item_reports
                         (report_kind, reporter_id, category_id, event_location_id,
-                         event_location_description, title, public_description,
-                         occurred_at, publication_status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED')
+                         event_location_unknown, event_location_description, title,
+                         public_description, occurred_at, publication_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED')
                     """,
                     Statement.RETURN_GENERATED_KEYS);
             statement.setString(1, kind);
@@ -75,10 +77,15 @@ public class ReportRepository {
             } else {
                 statement.setLong(4, eventLocationId);
             }
-            statement.setString(5, eventLocationDescription);
-            statement.setString(6, title);
-            statement.setString(7, description);
-            statement.setTimestamp(8, Timestamp.valueOf(occurredAt));
+            statement.setBoolean(5, eventLocationUnknown);
+            if (eventLocationDescription == null) {
+                statement.setNull(6, java.sql.Types.VARCHAR);
+            } else {
+                statement.setString(6, eventLocationDescription);
+            }
+            statement.setString(7, title);
+            statement.setString(8, description);
+            statement.setTimestamp(9, Timestamp.valueOf(occurredAt));
             return statement;
         }, keyHolder);
         Number key = keyHolder.getKey();
@@ -231,17 +238,38 @@ public class ReportRepository {
             String eventType,
             String notes,
             LocalDateTime occurredAt) {
+        List<PreviousCustody> previous = jdbc.query(
+                """
+                SELECT arrangement_id, storage_location_id, custodian_user_id
+                FROM custody_events
+                WHERE found_report_id = ?
+                ORDER BY occurred_at DESC, custody_event_id DESC
+                LIMIT 1
+                """,
+                (resultSet, rowNumber) -> new PreviousCustody(
+                        resultSet.getLong("arrangement_id"),
+                        nullableLong(resultSet, "storage_location_id"),
+                        nullableLong(resultSet, "custodian_user_id")),
+                reportId);
+        Long previousArrangementId = previous.isEmpty() ? null : previous.getFirst().arrangementId();
+        Long previousStorageLocationId = previous.isEmpty() ? null : previous.getFirst().storageLocationId();
+        Long previousCustodianId = previous.isEmpty() ? null : previous.getFirst().custodianUserId();
         jdbc.update(
                 """
                 INSERT INTO custody_events
-                    (found_report_id, arrangement_id, storage_location_id, custodian_user_id,
+                    (found_report_id, arrangement_id, previous_arrangement_id,
+                     storage_location_id, previous_storage_location_id,
+                     custodian_user_id, previous_custodian_user_id,
                      recorded_by, event_type, notes, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 reportId,
                 arrangementId,
+                previousArrangementId,
                 storageLocationId,
+                previousStorageLocationId,
                 custodianId,
+                previousCustodianId,
                 actorId,
                 eventType,
                 notes,
@@ -253,7 +281,8 @@ public class ReportRepository {
                         """
                         SELECT r.report_id, r.report_kind, r.category_id, c.category_code, r.title,
                                r.public_description, r.occurred_at, r.event_location_id,
-                               r.event_location_description, r.publication_status,
+                               r.event_location_unknown, r.event_location_description,
+                               r.publication_status,
                                l.private_identifiers AS lost_private_identifiers,
                                l.recovery_status,
                                f.private_identifiers AS found_private_identifiers,
@@ -285,7 +314,8 @@ public class ReportRepository {
                         """
                         SELECT r.report_id, r.report_kind, r.category_id, c.category_code, r.title,
                                r.public_description, r.occurred_at, r.event_location_id,
-                               r.event_location_description, r.publication_status,
+                               r.event_location_unknown, r.event_location_description,
+                               r.publication_status,
                                l.private_identifiers AS lost_private_identifiers,
                                l.recovery_status,
                                f.private_identifiers AS found_private_identifiers,
@@ -315,7 +345,8 @@ public class ReportRepository {
         StringBuilder sql = new StringBuilder("""
                 SELECT r.report_id, r.report_kind, r.category_id, c.category_code, r.title,
                        r.public_description, r.occurred_at, r.event_location_id,
-                       r.event_location_description, r.publication_status,
+                       r.event_location_unknown, r.event_location_description,
+                       r.publication_status,
                        l.private_identifiers AS lost_private_identifiers,
                        l.recovery_status,
                        f.private_identifiers AS found_private_identifiers,
@@ -593,19 +624,22 @@ public class ReportRepository {
             String description,
             long categoryId,
             Long eventLocationId,
+            boolean eventLocationUnknown,
             String eventLocationDescription,
             LocalDateTime occurredAt) {
         jdbc.update(
                 """
                 UPDATE item_reports
                 SET title = ?, public_description = ?, category_id = ?,
-                    event_location_id = ?, event_location_description = ?, occurred_at = ?
+                    event_location_id = ?, event_location_unknown = ?,
+                    event_location_description = ?, occurred_at = ?
                 WHERE report_id = ?
                 """,
                 title,
                 description,
                 categoryId,
                 eventLocationId,
+                eventLocationUnknown,
                 eventLocationDescription,
                 Timestamp.valueOf(occurredAt),
                 reportId);
@@ -666,7 +700,8 @@ public class ReportRepository {
                 resultSet.getBoolean("is_valuable"),
                 images,
                 defaultImages.originFor(images, title, categoryCode),
-                defaultImages.keyFor(title, categoryCode));
+                defaultImages.keyFor(title, categoryCode),
+                resultSet.getBoolean("event_location_unknown"));
     }
 
     private PublicItemResponse mapPublicItem(ResultSet resultSet) throws SQLException {
@@ -689,7 +724,8 @@ public class ReportRepository {
                 resultSet.getBoolean("is_valuable"),
                 images,
                 defaultImages.originFor(images, title, categoryCode),
-                defaultImages.keyFor(title, categoryCode));
+                defaultImages.keyFor(title, categoryCode),
+                resultSet.getBoolean("event_location_unknown"));
     }
 
     public List<ReportImageResponse> imagesForReport(long reportId) {
@@ -802,6 +838,12 @@ public class ReportRepository {
                 "DELETE FROM item_images WHERE report_id = ? AND image_id = ? AND image_origin = 'USER_UPLOAD'",
                 reportId,
                 imageId) == 1;
+    }
+
+    private record PreviousCustody(
+            long arrangementId,
+            Long storageLocationId,
+            Long custodianUserId) {
     }
 
     public record ImageRow(

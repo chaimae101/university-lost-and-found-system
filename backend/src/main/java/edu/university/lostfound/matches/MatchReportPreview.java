@@ -11,5 +11,6 @@ public record MatchReportPreview(
         String publicDescription,
         LocalDateTime occurredAt,
         String eventLocationDescription,
-        String foundItemStatus) {
+        String foundItemStatus,
+        boolean eventLocationUnknown) {
 }

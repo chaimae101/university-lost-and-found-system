@@ -220,10 +220,17 @@ public class RuleBasedMatchScorer {
                 ? (characteristicConflict ? 0.0 : jaccard(lostCharacteristics, foundCharacteristics))
                 : 0.0;
         double dateAgreement = dateProximity(lost.occurredAt(), found.occurredAt());
-        boolean sameLocation = lost.eventLocationId() != null
+        boolean locationUnknown = lost.eventLocationUnknown() || found.eventLocationUnknown();
+        boolean sameLocation = !locationUnknown
+                && lost.eventLocationId() != null
                 && lost.eventLocationId().equals(found.eventLocationId());
-        boolean locationAvailable = sameLocation || (!lostLocation.isEmpty() && !foundLocation.isEmpty());
-        double locationAgreement = sameLocation ? 1.0 : jaccard(lostLocation, foundLocation);
+        boolean locationAvailable = !locationUnknown
+                && (sameLocation || (!lostLocation.isEmpty() && !foundLocation.isEmpty()));
+        // An unknown location is deliberately not a place: it never earns location
+        // points and is reported separately from a known location with no overlap.
+        double locationAgreement = locationUnknown
+                ? 0.0
+                : (sameLocation ? 1.0 : jaccard(lostLocation, foundLocation));
 
         // When photos are missing on either side we do not punish the pair for
         // missing evidence. The image weight is spread over the other factors so
@@ -270,6 +277,7 @@ public class RuleBasedMatchScorer {
                             titleConflict,
                             locationAvailable,
                             sameLocation,
+                            locationUnknown,
                             lost,
                             found)));
         }
@@ -450,6 +458,7 @@ public class RuleBasedMatchScorer {
             boolean titleConflict,
             boolean locationAvailable,
             boolean sameLocation,
+            boolean locationUnknown,
             MatchingReport lost,
             MatchingReport found) {
         return switch (factorCode) {
@@ -495,11 +504,13 @@ public class RuleBasedMatchScorer {
                 yield agreement > 0 ? "CHARACTERISTICS_SOME_OVERLAP" : "CHARACTERISTICS_NO_OVERLAP";
             }
             case "DATE" -> dateExplanation(lost.occurredAt(), found.occurredAt());
-            case "LOCATION" -> sameLocation
-                    ? "LOCATION_SAME"
-                    : !locationAvailable
-                            ? "LOCATION_NOT_PROVIDED"
-                            : agreement > 0 ? "LOCATION_SHARED_TERMS" : "LOCATION_NO_OVERLAP";
+            case "LOCATION" -> locationUnknown
+                    ? "LOCATION_UNKNOWN"
+                    : sameLocation
+                            ? "LOCATION_SAME"
+                            : !locationAvailable
+                                    ? "LOCATION_NOT_PROVIDED"
+                                    : agreement > 0 ? "LOCATION_SHARED_TERMS" : "LOCATION_NO_OVERLAP";
             default -> throw new IllegalStateException("Unknown matching factor.");
         };
     }

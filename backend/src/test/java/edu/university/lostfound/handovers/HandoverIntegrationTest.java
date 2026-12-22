@@ -144,6 +144,7 @@ class HandoverIntegrationTest {
                 jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
+                jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claims WHERE claim_id = ?", claimId);
             }
             jdbc.update(
@@ -250,7 +251,7 @@ class HandoverIntegrationTest {
                 claimant,
                 "/api/v1/claims",
                 fetchCsrf(claimant),
-                new ClaimSubmissionRequest(reportId, "The item has an identifying scratch on its back."),
+                new ClaimSubmissionRequest(reportId, "The item has an identifying scratch on its back.", true, "Handover claimant"),
                 null);
         assertEquals(201, claimResponse.statusCode(), claimResponse.body());
         long claimId = objectMapper.readTree(claimResponse.body()).path("claimId").asLong();
@@ -531,13 +532,20 @@ class HandoverIntegrationTest {
             long reportId,
             BrowserSession reviewer,
             String reviewerBearer) throws Exception {
+        String claimBearer = claimBrowser == administrator ? administratorBearer
+                : claimBrowser == secondAdministrator ? secondAdministratorBearer : null;
+        String displayName = objectMapper.readTree(get(claimBrowser, "/api/v1/users/me", claimBearer).body())
+                .path("displayName").asText();
         HttpResponse<String> claim = postJson(
                 claimBrowser,
                 "/api/v1/claims",
                 fetchCsrf(claimBrowser),
-                new ClaimSubmissionRequest(reportId, "The item has a distinctive mark known to the claimant."),
-                claimBrowser == administrator ? administratorBearer
-                        : claimBrowser == secondAdministrator ? secondAdministratorBearer : null);
+                new ClaimSubmissionRequest(
+                        reportId,
+                        "The item has a distinctive mark known to the claimant.",
+                        true,
+                        displayName),
+                claimBearer);
         assertEquals(201, claim.statusCode(), claim.body());
         long claimId = objectMapper.readTree(claim.body()).path("claimId").asLong();
         HttpResponse<String> approved = patchJson(

@@ -73,6 +73,9 @@ public class SafekeepingService {
         safekeeping.addCustodyEvent(
                 reportId,
                 arrangement,
+                previous.arrangementId(),
+                previous.storageLocationId(),
+                previous.custodianUserId(),
                 request.storageLocationId(),
                 request.custodianUserId(),
                 actorId,
@@ -92,7 +95,8 @@ public class SafekeepingService {
                 actorId,
                 "CUSTODY_EVENT_RECORDED",
                 reportId,
-                "Safekeeping custody event recorded: " + request.eventType().name());
+                "Custody event recorded: " + request.eventType().name()
+                        + " (" + previous.arrangementName() + " -> " + arrangement.displayName() + ")");
         return details(safekeeping.lockFoundItem(reportId).orElseThrow(this::notFound));
     }
 
@@ -226,7 +230,8 @@ public class SafekeepingService {
                 state.foundItemStatus(),
                 safekeeping.currentCustody(state.reportId()).orElse(null),
                 safekeeping.custodyHistory(state.reportId()),
-                safekeeping.availabilityHistory(state.reportId()));
+                safekeeping.availabilityHistory(state.reportId()),
+                safekeeping.hasActiveClaim(state.reportId()));
     }
 
     private void validateOccurredAt(LocalDateTime occurredAt) {

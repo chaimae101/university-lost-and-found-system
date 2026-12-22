@@ -23,27 +23,35 @@ public class ReportService {
     private final ReportRepository reports;
     private final MatchingRecomputeScheduler matchingRecompute;
     private final NotificationService notifications;
+    private final ReportPublishValidator publishValidator;
 
     public ReportService(
             ReportRepository reports,
             MatchingRecomputeScheduler matchingRecompute,
-            NotificationService notifications) {
+            NotificationService notifications,
+            ReportPublishValidator publishValidator) {
         this.reports = reports;
         this.matchingRecompute = matchingRecompute;
         this.notifications = notifications;
+        this.publishValidator = publishValidator;
     }
 
     @Transactional
     public OwnedReportResponse createLost(long reporterId, LostReportRequest request) {
-        validateReferenceData(request.categoryId(), request.eventLocationId());
+        LocationInput location = normalizeEventLocation(
+                request.eventLocationId(),
+                request.eventLocationDescription(),
+                request.eventLocationUnknown());
+        validateReferenceData(request.categoryId(), location.eventLocationId());
         long reportId = reports.createReport(
                 "LOST",
                 reporterId,
                 request.title().trim(),
                 request.publicDescription().trim(),
                 request.categoryId(),
-                request.eventLocationId(),
-                request.eventLocationDescription().trim(),
+                location.eventLocationId(),
+                location.unknown(),
+                location.description(),
                 request.occurredAt());
         reports.createLostDetails(reportId, normalizePrivateDetails(request.privateIdentifiers()));
         reports.createReportStatusHistory(reportId, null, "SUBMITTED", reporterId, "Report submitted");
@@ -53,7 +61,11 @@ public class ReportService {
 
     @Transactional
     public OwnedReportResponse createFound(long reporterId, FoundReportRequest request) {
-        validateReferenceData(request.categoryId(), request.eventLocationId());
+        LocationInput location = normalizeEventLocation(
+                request.eventLocationId(),
+                request.eventLocationDescription(),
+                request.eventLocationUnknown());
+        validateReferenceData(request.categoryId(), location.eventLocationId());
         ReportRepository.StorageArrangementPolicy arrangement = reports
                 .findStorageArrangement(normalizeArrangementCode(request.storageArrangementCode()))
                 .orElseThrow(() -> new AuthApiException(
@@ -78,8 +90,9 @@ public class ReportService {
                 request.title().trim(),
                 request.publicDescription().trim(),
                 request.categoryId(),
-                request.eventLocationId(),
-                request.eventLocationDescription().trim(),
+                location.eventLocationId(),
+                location.unknown(),
+                location.description(),
                 request.occurredAt());
         reports.createFoundDetails(
                 reportId,
@@ -222,15 +235,20 @@ public class ReportService {
                     "REPORT_RECOVERED_LOCKED",
                     "A recovered lost-item report can no longer be edited.");
         }
-        validateReferenceData(request.categoryId(), request.eventLocationId());
+        LocationInput location = normalizeEventLocation(
+                request.eventLocationId(),
+                request.eventLocationDescription(),
+                request.eventLocationUnknown());
+        validateReferenceData(request.categoryId(), location.eventLocationId());
 
         reports.updateCommonReport(
                 reportId,
                 request.title().trim(),
                 request.publicDescription().trim(),
                 request.categoryId(),
-                request.eventLocationId(),
-                request.eventLocationDescription().trim(),
+                location.eventLocationId(),
+                location.unknown(),
+                location.description(),
                 request.occurredAt());
 
         if ("LOST".equals(state.kind())) {
@@ -326,6 +344,16 @@ public class ReportService {
                     HttpStatus.BAD_REQUEST,
                     "MODERATION_REASON_REQUIRED",
                     "Add a reason for rejecting the report.");
+        }
+        if ("PUBLISHED".equals(target)) {
+            ReportPublishEvaluation evaluation = publishValidator.evaluate(reportId);
+            if (!evaluation.publishAllowed()) {
+                throw new AuthApiException(
+                        HttpStatus.CONFLICT,
+                        "REPORT_INCOMPLETE",
+                        "This report cannot be published yet: "
+                                + String.join(" ", evaluation.blockers()));
+            }
         }
         if ("FOUND".equals(state.kind()) && Set.of("EXPIRED", "ARCHIVED").contains(target)) {
             if ("RESERVED_FOR_COLLECTION".equals(state.foundItemStatus())
@@ -426,6 +454,35 @@ public class ReportService {
                 locationConfirmed && request.storageLocationId() != null ? "DEPOSITED" : "REPORTED",
                 "Safekeeping arrangement updated by report owner",
                 LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    private LocationInput normalizeEventLocation(
+            Long eventLocationId,
+            String eventLocationDescription,
+            Boolean eventLocationUnknown) {
+        if (Boolean.TRUE.equals(eventLocationUnknown)) {
+            if (eventLocationId != null
+                    || (eventLocationDescription != null && !eventLocationDescription.isBlank())) {
+                throw new AuthApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "INVALID_LOCATION_CHOICE",
+                        "Choose either an unknown location or a location description, not both.");
+            }
+            return new LocationInput(true, null, null);
+        }
+        String description = eventLocationDescription == null
+                ? ""
+                : eventLocationDescription.trim();
+        if (description.isEmpty()) {
+            throw new AuthApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "LOCATION_DESCRIPTION_REQUIRED",
+                    "Add a location description or mark the location as unknown.");
+        }
+        return new LocationInput(false, eventLocationId, description);
+    }
+
+    private record LocationInput(boolean unknown, Long eventLocationId, String description) {
     }
 
     private void validateReferenceData(long categoryId, Long eventLocationId) {

@@ -167,6 +167,7 @@ class ClaimAndSafekeepingIntegrationTest {
                 jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
+                jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claims WHERE claim_id = ?", claimId);
             }
             jdbc.update(
@@ -621,11 +622,14 @@ class ClaimAndSafekeepingIntegrationTest {
 
     private HttpResponse<String> submitClaim(BrowserSession session, long foundReportId, String details)
             throws Exception {
+        String displayName = objectMapper.readTree(
+                        get(session, "/api/v1/users/me", session == administrator ? administratorBearer : null).body())
+                .path("displayName").asText();
         return postJson(
                 session,
                 "/api/v1/claims",
                 fetchCsrf(session),
-                new ClaimSubmissionRequest(foundReportId, details),
+                new ClaimSubmissionRequest(foundReportId, details, true, displayName),
                 session == administrator ? administratorBearer : null);
     }
 

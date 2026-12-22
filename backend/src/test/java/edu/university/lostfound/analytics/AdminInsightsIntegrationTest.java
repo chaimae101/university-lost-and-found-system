@@ -121,6 +121,7 @@ class AdminInsightsIntegrationTest {
         jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
+        jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", claimId);
         jdbc.update("DELETE FROM claims WHERE claim_id = ?", claimId);
 
         List<Long> suggestionIds = jdbc.queryForList(
@@ -395,7 +396,7 @@ class AdminInsightsIntegrationTest {
                 claimant,
                 "/api/v1/claims",
                 fetchCsrf(claimant),
-                new ClaimSubmissionRequest(reportId, "The claimant knows the synthetic identifying mark."),
+                new ClaimSubmissionRequest(reportId, "The claimant knows the synthetic identifying mark.", true, "Admin Insights claimant"),
                 null);
         assertEquals(201, response.statusCode(), response.body());
         return objectMapper.readTree(response.body()).path("claimId").asLong();

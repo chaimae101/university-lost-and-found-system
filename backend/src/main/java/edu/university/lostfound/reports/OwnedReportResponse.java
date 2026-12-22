@@ -21,5 +21,6 @@ public record OwnedReportResponse(
         boolean valuable,
         List<ReportImageResponse> images,
         ReportImageOrigin imageOrigin,
-        String defaultImageKey) {
+        String defaultImageKey,
+        boolean eventLocationUnknown) {
 }

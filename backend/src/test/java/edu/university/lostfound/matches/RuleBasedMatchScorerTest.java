@@ -459,6 +459,68 @@ class RuleBasedMatchScorerTest {
                         VisualComparison.unavailable()));
     }
 
+    @Test
+    void unknownLocationNeverEarnsLocationPointsAndIsExplainedSeparately() {
+        MatchingReport lost = report(
+                1, "LOST", "ELECTRONICS", "Electronics",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME);
+        MatchingReport knownFound = report(
+                2, "FOUND", "ELECTRONICS", "Electronics",
+                "Black Casio wristwatch",
+                "Black Casio wristwatch with a silver case and metal strap.",
+                9L, "Main Library", BASE_TIME.plusHours(1));
+        MatchingReport unknownFound = withUnknownLocation(knownFound);
+
+        VisualComparison photo = VisualComparison.of(1.0, 1);
+        RuleBasedMatchScorer.ScoreResult known = scorer.score(lost, knownFound, defaultWeights(), photo);
+        RuleBasedMatchScorer.ScoreResult unknown = scorer.score(lost, unknownFound, defaultWeights(), photo);
+
+        assertEquals(new BigDecimal("5.00"), factor(known, "LOCATION").contributionPoints());
+        assertEquals("LOCATION_SAME", factor(known, "LOCATION").explanationCode());
+        assertEquals(new BigDecimal("0.00"), factor(unknown, "LOCATION").contributionPoints());
+        assertEquals("LOCATION_UNKNOWN", factor(unknown, "LOCATION").explanationCode());
+        assertEquals(known.score().subtract(new BigDecimal("5.00")), unknown.score());
+        for (String code : List.of("IMAGE", "CATEGORY", "NAME", "DESCRIPTION", "CHARACTERISTICS", "DATE")) {
+            assertEquals(
+                    factor(known, code).contributionPoints(),
+                    factor(unknown, code).contributionPoints(),
+                    "Factor " + code + " should not change when a location is unknown");
+            assertEquals(
+                    factor(known, code).explanationCode(),
+                    factor(unknown, code).explanationCode(),
+                    "Explanation for " + code + " should not change when a location is unknown");
+        }
+
+        // Two unknown locations also score zero and are not treated as matching places.
+        RuleBasedMatchScorer.ScoreResult bothUnknown = scorer.score(
+                withUnknownLocation(lost), unknownFound, defaultWeights(), photo);
+        assertEquals(new BigDecimal("0.00"), factor(bothUnknown, "LOCATION").contributionPoints());
+        assertEquals("LOCATION_UNKNOWN", factor(bothUnknown, "LOCATION").explanationCode());
+    }
+
+    private MatchingReport withUnknownLocation(MatchingReport report) {
+        return new MatchingReport(
+                report.reportId(),
+                report.reportKind(),
+                report.reporterId(),
+                report.categoryId(),
+                report.categoryCode(),
+                report.categoryName(),
+                report.title(),
+                report.publicDescription(),
+                null,
+                null,
+                report.occurredAt(),
+                report.publicationStatus(),
+                report.expiresAt(),
+                report.recoveryStatus(),
+                report.foundItemStatus(),
+                report.images(),
+                true);
+    }
+
     private boolean isStrong(RuleBasedMatchScorer.ScoreResult score) {
         return score.score().compareTo(STRONG) >= 0;
     }

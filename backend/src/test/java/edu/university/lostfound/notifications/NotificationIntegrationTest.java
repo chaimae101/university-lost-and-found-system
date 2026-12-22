@@ -137,6 +137,7 @@ class NotificationIntegrationTest {
                 jdbc.update("DELETE FROM claimant_responses WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_evidence WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claim_status_history WHERE claim_id = ?", claimId);
+                jdbc.update("DELETE FROM claim_declarations WHERE claim_id = ?", claimId);
                 jdbc.update("DELETE FROM claims WHERE claim_id = ?", claimId);
             }
 
@@ -581,11 +582,13 @@ class NotificationIntegrationTest {
 
     private long submitClaim(BrowserSession claimantBrowser, long reportId, String privateSubmission)
             throws Exception {
+        String displayName = objectMapper.readTree(get(claimantBrowser, "/api/v1/users/me").body())
+                .path("displayName").asText();
         HttpResponse<String> response = postJson(
                 claimantBrowser,
                 "/api/v1/claims",
                 fetchCsrf(claimantBrowser),
-                new ClaimSubmissionRequest(reportId, privateSubmission),
+                new ClaimSubmissionRequest(reportId, privateSubmission, true, displayName),
                 null);
         assertEquals(201, response.statusCode(), response.body());
         return objectMapper.readTree(response.body()).path("claimId").asLong();

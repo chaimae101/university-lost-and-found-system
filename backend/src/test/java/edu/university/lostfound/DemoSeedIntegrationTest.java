@@ -73,7 +73,30 @@ class DemoSeedIntegrationTest {
         assertEquals(11, countRange("found_report_details", "report_id", 8001, 8099));
         assertEquals(6, countRange("match_suggestions", "suggestion_id", 7001, 7099));
         assertEquals(6, countRange("claims", "claim_id", 6001, 6099));
+        assertEquals(6, countRange("claim_declarations", "claim_id", 6001, 6099));
         assertEquals(4, countRange("handover_records", "handover_id", 5001, 5099));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM users
+                WHERE user_id BETWEEN 9001 AND 9099
+                  AND (LOWER(verification_note) LIKE '%demonstration%'
+                       OR LOWER(verification_note) LIKE '%not a real person%')
+                """,
+                Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM item_reports
+                WHERE report_id BETWEEN 8001 AND 8099
+                  AND LOWER(public_description) LIKE '%demonstration%'
+                """,
+                Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM claims
+                WHERE claim_id BETWEEN 6001 AND 6099
+                  AND private_submission LIKE 'DEMO PRIVATE%'
+                """,
+                Integer.class));
         assertEquals(11, countRange("notifications", "notification_id", 3001, 3099));
         assertEquals(3, countRange("staff_storage_locations", "user_id", 9001, 9099));
 
