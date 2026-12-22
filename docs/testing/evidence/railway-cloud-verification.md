@@ -210,6 +210,8 @@ The `app` service was restarted by redeploying it with a changed environment var
 | Admin claim context (declaration + `COLLECTED` custody) persists | `200` |
 | Bootstrap endpoint disabled after first admin | `503 ADMIN_BOOTSTRAP_DISABLED` |
 
+After the documentation commit was pushed to `final-submission`, Railway automatically built and deployed it (deployment `1c0770b0-9deb-410f-b4bf-da85a287cea2`, status SUCCESS; same image content, schema already at v16, "No migration necessary", startup 3.895 s, no application errors). The after-restart phase was re-run against that deployment and passed **14/14** again, confirming that the accounts, reports, uploaded images on `/data`, claims, handover, match snapshot, analytics totals and disabled bootstrap persisted unchanged.
+
 ## 9. Failed or unverified items
 
 - **No unresolved verification failures.** Final script results: main phase **105/105**, after-restart phase **14/14**, plus the browser checks listed above.
