@@ -13,9 +13,9 @@ university records. Accounts use the reserved user ID range `9001-9099` and the
 
 | Database (default name) | Compose profile / how it is created | What it is for | Sample seed? |
 |---|---|---|---|
-| `lost_found` | `migration` applies Flyway V1–V16; `docker compose --profile demo run --rm demo-seed` loads the sample rows | Local development, manual testing and screenshots | Yes, explicitly |
-| `lost_found_test` | `test` profile: Compose `test-db-init` service auto-creates it on a fresh or existing MySQL volume | The automated backend suite (`backend-test`) and `DatabaseFoundationTest` / `DemoSeedIntegrationTest` (the seed is applied inside a rolled-back transaction) | **Never** load `demo_seed.sql` into it from outside the suite; the realistic match candidates would pollute test expectations |
-| `lost_found_e2e` | Created fresh for the live E2E run; Flyway V1–V16 applied, then `demo_seed.sql` loaded | `docs/testing/e2e/live_e2e.py` | Yes, isolated from both the development and test databases |
+| `lost_found` | `migration` applies Flyway V1–V17; `docker compose --profile demo run --rm demo-seed` loads the sample rows | Local development, manual testing and screenshots | Yes, explicitly |
+| `lost_found_test` | `test` profile: Compose `test-db-init` service drops and recreates it on every test run | The automated backend suite (`backend-test`) and `DatabaseFoundationTest` / `DemoSeedIntegrationTest` (the seed is applied inside a rolled-back transaction) | **Never** load `demo_seed.sql` into it from outside the suite; the realistic match candidates would pollute test expectations |
+| `lost_found_e2e` | Created fresh for the live E2E run (21 Dec 2026, then V1–V16; current migrations are V1–V17), then `demo_seed.sql` loaded | `docs/testing/e2e/live_e2e.py` | Yes, isolated from both the development and test databases |
 
 `database/demo_seed.sql` must **never** be applied to the production database
 (`compose.prod.yaml` / `.env.production`). The production bundle ships without it.
@@ -30,7 +30,7 @@ docker compose --profile demo run --rm demo-seed
 
 The `demo-seed` service is in the opt-in `demo` profile and is not started by the
 normal `app`, `test`, or `migration` commands. It depends on the `migrate` service
-completing successfully (Flyway V1–V16) and on the MySQL health check, then pipes
+completing successfully (Flyway V1–V17) and on the MySQL health check, then pipes
 `database/demo_seed.sql` into the configured `MYSQL_DATABASE` (default
 `lost_found`). The `test-db-init` service is in the `test` profile only.
 

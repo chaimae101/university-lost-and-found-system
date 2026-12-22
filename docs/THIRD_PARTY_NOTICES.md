@@ -39,7 +39,7 @@ third-party code is claimed as original work of the project team.
 | [Spring WebSocket](https://spring.io/projects/spring-websocket) / STOMP | Live notification endpoint `/api/v1/ws` | Apache-2.0 |
 | [Spring JDBC](https://docs.spring.io/spring-framework/reference/data-access/jdbc.html) (`JdbcTemplate`, part of Spring Framework) | Data access (no JPA/MyBatis) | Apache-2.0 |
 | [Spring Validation](https://spring.io/projects/spring-framework) (Jakarta Bean Validation / Hibernate Validator) | Request validation | Apache-2.0 (Hibernate Validator: Apache-2.0) |
-| [Flyway](https://flywaydb.org/) (`flyway-mysql`) | Database migrations V1–V16 | Apache-2.0 for Flyway Community; see upstream editions/licensing (https://github.com/flyway/flyway/blob/main/LICENSE) |
+| [Flyway](https://flywaydb.org/) (`flyway-mysql`) | Database migrations V1–V17 | Apache-2.0 for Flyway Community; see upstream editions/licensing (https://github.com/flyway/flyway/blob/main/LICENSE) |
 | [MySQL Connector/J](https://github.com/mysql/mysql-connector-j) | JDBC driver for MySQL | GPL-2.0 with the Universal FOSS Exception — see upstream `LICENSE` |
 | [TwelveMonkeys ImageIO WebP](https://github.com/haraldk/TwelveMonkeys) (`imageio-webp` 3.12.0) | Pure-Java WebP decoding for photo comparison | BSD-3-Clause — https://github.com/haraldk/TwelveMonkeys/blob/master/LICENSE.txt |
 | [HikariCP](https://github.com/brettwooldridge/HikariCP) | JDBC connection pool (via Spring Boot) | Apache-2.0 |

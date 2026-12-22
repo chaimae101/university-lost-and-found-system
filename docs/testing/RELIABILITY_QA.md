@@ -1,31 +1,34 @@
 # Reliability QA verification checklist
 
-Date: 2026-12-21 (final)
+Date: 2026-12-22 (final)
 Scope: reported matching, notification, navigation, homepage, imagery, moderation, security, upload,
 and async-recomputation reliability issues. This sheet records how each issue was checked and what
 was observed after the fixes. Automated coverage is summarised in [`TEST_REPORT.md`](TEST_REPORT.md).
 
-## Final verification counts (22 Dec 2026)
+## Final verification counts (23 Dec 2026)
 
 | Layer | Final result |
 |---|---|
-| Backend suite (`mvn --batch-mode test`, isolated `lost_found_test`) | **120 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** (77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes) |
-| Database migration/design checks (`python -m unittest database.test_migrations`) | **23 passed** |
-| Schema structure (fresh snapshot; validated on a live clone) | 33 tables, 33 PKs, 59 FKs, 118 indexes, 21 unique, 33 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V16 |
-| Frontend Vitest | **12 files, 53 tests pass** |
+| Backend suite (`docker compose --profile test run --rm backend-test`, freshly recreated `lost_found_test`, MySQL 8.4 / Java 21) | **127 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** (84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes; 9m26s) |
+| Database migration/design checks (`python -m unittest database.test_migrations`) | **24 passed** |
+| Schema structure (fresh snapshot; validated on a live clone) | 33 tables, 33 PKs, 59 FKs, 119 indexes, 21 unique, 33 CHECK, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V17 |
+| Frontend Vitest | **12 files, 56 tests pass** |
 | Frontend type check / build | `npm run typecheck` passes; `npm run build` passes (Vite 8) |
 | Live E2E (`docs/testing/e2e/live_e2e.py`, isolated fresh `lost_found_e2e`) | **72 passed, 0 failed** on 21 Dec 2026 (before the 22 Dec improvements; script updated) |
 | Real browser (Chromium, 21 Dec 2026) | Guest home, admin login/logout, notifications mark-all-read (CSRF), analytics cards/charts/data tables, match drawer accessibility, user desk pages |
 | Screenshots | 21 in `docs/testing/screenshots/final-2026-12-21/`; 9 older (pre-V12) in `docs/testing/screenshots/` |
-| Production bundle | Local simulation passed (Docker build, fresh volume, V1–V16, SPA/`/healthz`, API security, CSRF 403 without header, report/photo/publish, restart persistence) |
+| Production bundle | Local simulation passed on 21 Dec 2026 (Docker build, fresh volume, V1–V16, SPA/`/healthz`, API security, CSRF 403 without header, report/photo/publish, restart persistence); the current tree adds V17 |
 | Public cloud deployment | **Verified on Railway (22 Dec 2026)** — https://app-production-5fd7a090.up.railway.app; 105/105 main + 14/14 after-restart checks plus real-browser login/CSRF, live `wss://` WebSocket notification, analytics (5 charts + data tables), item photo and admin claims checks; see [`evidence/railway-cloud-verification.md`](evidence/railway-cloud-verification.md) |
 
 ## 1. Environment and data
 
 - **Automated suite database:** isolated `lost_found_test`, auto-created by the Compose
   `test-db-init` service on fresh or existing MySQL volumes; test storage directories
-  `target/test-report-images` and `target/test-private-evidence`. Migrations Flyway V1–V16.
-- **E2E database:** `lost_found_e2e`, freshly created for the 21 Dec 2026 run, migrated V1–V16 and
+  `target/test-report-images` and `target/test-private-evidence`. Migrations Flyway V1–V17
+  (post-audit backend run: fresh local MySQL 9.6 on port 3308 with `time_zone='+00:00'`, JVM
+  `-Duser.timezone=UTC`, Maven 3.9.16/JDK 26; Docker Desktop was unavailable).
+- **E2E database:** `lost_found_e2e`, freshly created for the 21 Dec 2026 run, migrated V1–V16
+  (then-current schema; current migrations are V1–V17) and
   loaded with `database/demo_seed.sql`; isolated from both the test database and any working demo
   data.
 - **Disposable demo database:** `lost_found`, reset with
@@ -35,7 +38,8 @@ was observed after the fixes. Automated coverage is summarised in [`TEST_REPORT.
 - **SPA origin:** Vite dev proxy on `http://localhost:5173` (also reached as `127.0.0.1:5173` in the
   E2E script) forwarding `/api` to the API on `http://localhost:8080`; production uses a single
   origin (single Docker image + Caddy).
-- **Tooling:** MySQL 8.4 container; Maven/Java 21 in `maven:3.9.12-eclipse-temurin-21`; Node 24 /
+- **Tooling:** MySQL 8.4 container and Maven/Java 21 in `maven:3.9.12-eclipse-temurin-21` for the
+  21 Dec snapshot; post-audit backend rerun on local MySQL 9.6 with Maven 3.9.16 / JDK 26; Node 24 /
   Vite 8 / Vitest 5.1.2; Python 3.
 
 ## 2. Issue-by-issue verification
@@ -87,7 +91,7 @@ Verified against the running application with the isolated demo-seeded `lost_fou
   breakdown, report create and photo panel, claims).
 - 21 fresh viewport screenshots saved in `docs/testing/screenshots/final-2026-12-21/`
   (`01-home-guest.png` … `21-user-claims.png`).
-- `npm test` (53 tests), `npm run typecheck`, and `npm run build` passed after all frontend edits (22 Dec 2026: includes CustodyPanel, ItemDetailView declaration and AdminModerationView publish-review tests).
+- `npm test` (56 tests including the found-report storage-location prefill test), `npm run typecheck`, and `npm run build` passed after all frontend edits (23 Dec 2026; previous 22 Dec run had 55 tests and covered CustodyPanel, ItemDetailView declaration, AdminModerationView publish-review and published-report re-moderation notice tests).
 
 ## 4. Residual QA risks
 
@@ -116,3 +120,13 @@ Verified against the running application with the isolated demo-seeded `lost_fou
 | 20 | Claim declaration | Backend integration + frontend ItemDetailView tests | Unaccepted/wrong-signature claims rejected 400; accepted claim stores version/text/typed signature/claimant/time; shown in My claims, Admin claim review and Admin handovers; sample claims have declarations |
 | 21 | Admin review context and publish validation | Backend integration + frontend typecheck/tests | Review-context endpoints return full report/photos/people/declaration/custody/matches/checks; staff can fetch unpublished report photos (regular users 404/403); incomplete found report cannot be published until custody is completed; missing required text blocks publishing; optional photo is a warning |
 | 22 | Custody during active claim + availability | Backend integration + frontend CustodyPanel tests | Transfers succeed while claim pending and while reserved; report-owner edit remains blocked; previous arrangement/location/custodian and `recordedByName` recorded; availability suspension blocked with active claim; manual reserved/returned changes blocked; handover completes normally with `COLLECTED` previous state |
+| 23 | Published-edit re-moderation | Backend integration (`ReportIntegrationTest`, `MatchingIntegrationTest`, `ReviewDeclarationAndCustodyIntegrationTest`) + Vitest | Public-field or photo edits on `PUBLISHED` reports move them to `IN_REVIEW` (hidden from public/matching), write status history + `REPORT_RESUBMITTED_FOR_REVIEW` audit, and require re-publish; private-only edits stay published; UI shows a notice and reflects `IN_REVIEW` |
+| 24 | STAFF claim-review notifications | Backend integration (`NotificationIntegrationTest`) | Active STAFF and ADMIN each receive one deduped `CLAIM_SUBMITTED_REVIEW`; suspended staff receive none; private submission text never appears |
+| 25 | Automatic expiry, warnings and safe archiving | Backend integration (`ReportIntegrationTest`) | Publish sets a 90-day `expires_at`; sweep warns once within 7 days (`REPORT_EXPIRING`), archives expired reports once (`ARCHIVED`, null-actor history, `REPORT_ARCHIVED_AUTOMATICALLY` audit, `REPORT_ARCHIVED` notification), skips active claim/scheduled handover/reserved item, and repeats are idempotent |
+| 26 | Immediate JWT invalidation | Backend integration (`AdminAccountIntegrationTest`) | Pre-change tokens return `401` after STAFF grant/revoke and suspension/reactivation; the same browser can sign in again (stale cookie cleared, public auth entry points ignore stale tokens) |
+| 27 | Reference-data audit | Backend integration (`ReportIntegrationTest`) | Category, campus-location and storage-location create/update/deactivate rows carry the acting `actor_id` and row `resource_id` |
+| 28 | Enum/DTO consistency | Backend integration (`ClaimAndSafekeepingIntegrationTest`) + frontend typecheck | `CustodyEventType` matches the DB CHECK values; the manual custody endpoint rejects lifecycle values with `400 INVALID_CUSTODY_EVENT_TYPE`; `StorageArrangementOption.instructions` is typed nullable |
+| 29 | Documentation corrections | Docs review | Route count 97, V1–V17/119 indexes/24 DB checks/127 backend/56 frontend counts, weights read-only, Railway MySQL 9.7 vs Compose MySQL 8.4, and local vs cloud status aligned across README/SRS/design/API/test/tracker/presentation docs |
+| 30 | Global API error contract coverage | Backend integration (`ApiErrorContractIntegrationTest`) | Invalid query/path params → 400 `INVALID_PARAMETER`; malformed JSON → 400 `INVALID_REQUEST_BODY`; unsupported media type → 415 `UNSUPPORTED_MEDIA_TYPE`; all use the uniform error envelope |
+| 31 | Deterministic clean test database | Compose `test-db-init` + full backend suite | `lost_found_test` is dropped/recreated on each Compose test run; 127/127 pass on a fresh schema (`DatabaseFoundationTest` no longer depends on global user-row count) |
+| 32 | Found-report edit prefill + withdraw visibility | Backend integration (`ReportIntegrationTest`) + frontend `ReportEditView.spec.ts` | `OwnedReportResponse.storageLocationId` returns the current custody location; edit form prefills and saves it; Withdraw hidden for non-withdrawable states |

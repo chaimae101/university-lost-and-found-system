@@ -1,10 +1,10 @@
 # Production deployment guide — The Found Desk
 
 This guide describes how to deploy The Found Desk as a single-origin web application: the built Vue
-SPA and the Spring Boot REST API are served from one HTTPS origin backed by MySQL 8.4 and persistent
-private file storage.
+SPA and the Spring Boot REST API are served from one HTTPS origin backed by a MySQL 8.4-compatible
+server (local bundle MySQL 8.4; Railway MySQL 9.7) and persistent private file storage.
 
-## 1. Current deployment status (22 December 2026)
+## 1. Current deployment status (last cloud verification 22 December 2026)
 
 - **Deployed on Railway:** **https://app-production-5fd7a090.up.railway.app** — branch
   `final-submission`, commit `d25e245`, root `Dockerfile`, one app service (Spring Boot API + served
@@ -12,6 +12,11 @@ private file storage.
   mounted at `/data`. The public HTTPS URL was verified end-to-end on 22 December 2026: see
   [`testing/evidence/railway-cloud-verification.md`](testing/evidence/railway-cloud-verification.md)
   for results, sanitized logs and the machine-readable check results.
+- **Local tree vs last verified deployed commit:** Railway's last verified deployment runs commit
+  `d25e245` (schema V16). The local V17/audit/Phase 3 changes on `main` add V17 (`users.auth_version`,
+  `item_reports.expiry_warning_sent_at`, `ix_reports_expiry`) and the audit/Phase 3 improvements; a
+  deploy from the shared `final-submission` branch will apply V17 automatically on boot. V17 has
+  **not** yet been cloud-verified on Railway; re-run the cloud verification script after deployment.
 - The provider-neutral production bundle (`Dockerfile`, `compose.prod.yaml`,
   `.env.production.example`, `deploy/Caddyfile`) is also verified locally (21 December 2026; see
   section 5 for exactly what was verified).
@@ -91,9 +96,11 @@ app volume are separate Railway resources; the database is never exposed publicl
 7. **Deploy and read the logs.** Deploy `final-submission`. In the deployment's build logs, confirm
    the Dockerfile stages ran (`frontend-build`, `backend-build`, `runtime`, and
    `Healthcheck ... /healthz ... succeeded`). In the runtime logs, confirm the application starts
-   as user `app`, Flyway connects to `mysql.railway.internal` and validates the 16 migrations,
-   pending migrations are applied to the schema (on first boot the template schema at V1 moves to
-   **v16**), Tomcat starts on the injected port, the matching reconciliation runner completes, and
+   as user `app`, Flyway connects to `mysql.railway.internal` and validates the migrations (16 at
+   commit `d25e245`; the current tree has 17, so its next deploy applies V17), pending migrations are
+   applied to the schema (on first boot the template schema at V1 moves to **v16** at that commit;
+   **v17** with the current tree), Tomcat starts on the injected port, the matching reconciliation
+   runner completes, and
    the `/healthz` healthcheck succeeds. Railway's MySQL 9.7 triggers a Flyway advisory warning
    (latest verified version is 9.4); migrations still validate and apply, but review this warning
    when upgrading Flyway.
@@ -231,6 +238,10 @@ Start from `.env.production.example` and copy it to `.env.production` (ignored b
 | `DB_URL` | external DB only | Override `compose.prod.yaml`'s internal `mysql:3306` URL when using a managed/external database. Must enable TLS verification for any non-private network database. |
 | `DB_USERNAME`, `DB_PASSWORD` | external DB only | Credentials matching the external database (default to `MYSQL_USER`/`MYSQL_PASSWORD` inside Compose). |
 
+The scheduled report-expiry sweep can be tuned with Spring properties
+`app.reports.expiry-check-interval-ms` (default `3600000` ms = 1 hour) and
+`app.reports.expiry-check-initial-delay-ms` (default `60000` ms); no extra infrastructure is needed.
+
 Generate secrets (examples; use a different value for each secret):
 
 ```powershell
@@ -287,10 +298,11 @@ docker compose --env-file .env.production -f compose.prod.yaml ps
 docker compose --env-file .env.production -f compose.prod.yaml logs -f app
 ```
 
-Open `http://localhost:8090` (`APP_PORT`). The app container applies Flyway migrations V1–V16 on
-startup against the fresh `mysql_data` volume and reconciles matching snapshots.
+Open `http://localhost:8090` (`APP_PORT`). The app container applies Flyway migrations V1–V17 on
+startup against the fresh `mysql_data` volume, reconciles matching snapshots, and starts the
+configurable report-expiry sweep (default interval 1 hour, initial delay 60 s).
 
-Verified locally on 21 December 2026:
+Verified locally on 21 December 2026 (at the then-current V1–V16 schema):
 
 - production image build succeeded;
 - fresh MySQL volume → Flyway V1–V16 applied;

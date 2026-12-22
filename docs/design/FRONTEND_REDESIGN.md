@@ -61,7 +61,7 @@ and intentionally composed identity.
   `withXSRFToken: true`; normalized `ApiError`; 401 handler hook.
 - `frontend/src/assets/photos/` — downloaded, locally stored, optimised WebP photography.
 - `frontend/src/assets/fonts/` — locally stored Bricolage Grotesque, DM Sans, and Instrument Serif.
-- `frontend/src/test/` — Vitest unit/component specs (9 files, 45 tests).
+- `frontend/src/test/` — Vitest unit/component specs (12 files, 56 tests).
 
 ## Photography and image provenance
 
@@ -103,26 +103,23 @@ seven-factor breakdown (including photo similarity) with `rules-v3` explanations
 - Charts render an explicit empty state instead of an empty canvas, destroy the chart when data
   becomes empty, and expose a readable `<details>` data table next to every chart.
 
-## Verification (21 December 2026)
+## Verification (23 December 2026)
 
 - **Scale:** **22 views / 24 routes** in `frontend/src/views/` and `frontend/src/router/index.ts`.
-- **Unit/component tests:** Vitest 5.1.2 + `@vue/test-utils` 2.6 + jsdom 31 — **9 test files, 45
+- **Unit/component tests:** Vitest 5.1.2 + `@vue/test-utils` 2.6 + jsdom 31 — **12 test files, 56
   tests pass** (`npm test`):
-  - `format.spec.ts` — timezone round-trips (UTC, `Europe/Moscow` UTC+3, `America/New_York` UTC−5),
-    sub-second display with second precision, display helpers.
-  - `matches.spec.ts` — `formatScore`, `topFactors`.
-  - `api.spec.ts` — client config (same-origin, credentials, CSRF header mirroring), error
-    normalization, 401 handler, non-Axios passthrough.
-  - `auth.spec.ts` — bootstrap success/401/network retry, shared in-flight request, `clearSession`,
-    login/logout.
-  - `AdminAccountsView.spec.ts` — prompt cancel sends no PATCH, confirm sends PATCH, blank note.
-  - `ReportImageManager.spec.ts` — partial batch upload keeps successes, invalid type continues,
-    all-success emission, five-photo limit.
-  - `MyMatchesView.spec.ts` — top factors + decimals, drawer dialog/aria-modal/Escape/focus restore,
-    empty/error/loading states.
-  - `ChartPanel.spec.ts` — empty state, custom empty message, data table, destroys chart on empty.
-  - `ReportEditView.spec.ts` — H-1 local display, exact UTC instant preserved when unchanged,
-    edited local time converted to UTC, load error state.
+  - `format.spec.ts` (8) — timezone round-trips (UTC, `Europe/Moscow` UTC+3, `America/New_York` UTC−5), sub-second display with second precision, display helpers.
+  - `matches.spec.ts` (4) — `formatScore`, `topFactors`.
+  - `api.spec.ts` (8) — client config (same-origin, credentials, CSRF header mirroring), error normalization, 401 handler, non-Axios passthrough.
+  - `auth.spec.ts` (6) — bootstrap success/401/network retry, shared in-flight request, `clearSession`, login/logout.
+  - `AdminAccountsView.spec.ts` (3) — prompt cancel sends no PATCH, confirm sends PATCH, blank note.
+  - `AdminModerationView.spec.ts` (2) — publish checks and review context rendering.
+  - `CustodyPanel.spec.ts` (4) — current custody, previous-to-new history, availability explanations and blocked manual changes.
+  - `ItemDetailView.spec.ts` (2) — claim declaration and photo provenance display.
+  - `ReportImageManager.spec.ts` (5) — partial batch upload keeps successes, invalid type continues, all-success emission, re-moderation notice for published reports, five-photo limit.
+  - `MyMatchesView.spec.ts` (5) — top factors + decimals, drawer dialog/aria-modal/Escape/focus restore, empty/error/loading states.
+  - `ChartPanel.spec.ts` (4) — empty state, custom empty message, data table, destroys chart on empty.
+  - `ReportEditView.spec.ts` (5) — local display, exact UTC instant preserved when unchanged, edited local time converted to UTC, published-report re-moderation notice, found-report storage-location prefill, load error state.
 - **Type check:** `npm run typecheck` (`vue-tsc --noEmit`) passes.
 - **Build:** `npm run build` passes (Vite 8 production build).
 - **Real-browser checks in Chromium (21 Dec 2026, isolated demo-seeded E2E database):**
@@ -140,8 +137,11 @@ seven-factor breakdown (including photo similarity) with `rules-v3` explanations
   `docs/testing/screenshots/final-2026-12-21/` (`01-home-guest.png` … `21-user-claims.png`); the 9
   older screenshots (Dec 2026, pre-V12) remain in `docs/testing/screenshots/`. See
   `docs/testing/screenshots/README.md` for the file-by-file descriptions.
+- **Published-report re-moderation notice (22 Dec 2026):** the edit view shows a notice when a
+  report is `PUBLISHED`, updates the local status to `IN_REVIEW` when photos change, and tells the
+  owner when a save or photo change returns the report to moderation. Covered by `ReportEditView.spec.ts` and `ReportImageManager.spec.ts`.
 - **Single-origin CSRF client (H-2):** the SPA is always served from the same origin as `/api`
-  (Vite dev proxy locally; single Docker image + Caddy in production). `VITE_API_BASE_URL` was
+  (Vite dev proxy locally; single Docker image behind Caddy or the Railway HTTPS edge in production). `VITE_API_BASE_URL` was
   removed, Axios uses `withCredentials: true` and `withXSRFToken: true`, and the E2E script
   refreshes `X-XSRF-TOKEN` from the rotated cookie per mutation.
 - **Timezone fix (H-1):** `utcToLocalInput`/`localInputToUtc` in `frontend/src/lib/format.ts`;

@@ -6,12 +6,12 @@
 |---|---|
 | Project | University Lost and Found Management System |
 | Product name | The Found Desk |
-| Version | 1.1 (course implementation baseline) |
-| Date | 2026-12-21 |
+| Version | 1.2 (course implementation baseline + pre-submission audit improvements) |
+| Date | 2026-12-22 |
 | Team | Chaimae (implementation and documentation) |
 | Topic reference | T-13 |
 | Repository | `https://github.com/chaimae101/university-lost-and-found-system` (private) |
-| Stack | Vue 3 + TypeScript SPA (Vite 8); Spring Boot 4.2 / Java 21 REST API; MySQL 8.4 / InnoDB; Flyway V1–V16 |
+| Stack | Vue 3 + TypeScript SPA (Vite 8); Spring Boot 4.2 / Java 21 REST API; MySQL 8.4-compatible / InnoDB; Flyway V1–V17 |
 
 ## 1. Introduction
 
@@ -96,9 +96,9 @@ The product is a new, independent three-tier web application plus two private/pu
    CSRF double-submit protection, validation, Spring JDBC (`JdbcTemplate`) repositories, a
    rule-based 7-factor matcher with an asynchronous recompute worker, workflow services,
    analytics, audit, and notification services.
-3. **Data tier:** MySQL 8.4/InnoDB (utf8mb4) with Flyway migrations V1–V16, 32 application
-   tables, foreign keys, check constraints, generated uniqueness keys, and append-only history
-   tables. Report images and private claim evidence are stored outside MySQL with opaque object
+3. **Data tier:** MySQL 8.4-compatible/InnoDB (utf8mb4; the Compose bundle uses MySQL 8.4 and
+   Railway provisioned MySQL 9.7) with Flyway migrations V1–V17, 33 application tables, foreign
+   keys, check constraints, generated uniqueness keys, and append-only history tables. Report images and private claim evidence are stored outside MySQL with opaque object
    keys recorded in SQL.
 
 It is configurable for a university rather than hardcoded to one campus. NUIST is a reference
@@ -113,7 +113,7 @@ context only.
 | Claimant | Registered user acting as a claimant | Submit private ownership evidence; upload up to five evidence files; respond to information requests; cancel eligible claims; view own collection appointment |
 | Staff | User holding the `STAFF` role | Moderate reports; review claims and evidence; request information; approve/reject; review matches; manage custody/availability; schedule/cancel/complete handovers |
 | Administrator | User holding the `ADMIN` role | All staff workflow actions plus account/role/affiliation management, reference-data management, matching settings and reconciliation, safekeeping guidance settings, analytics, audit history, and one-time bootstrap |
-| System | Scheduled/transactional behaviour | Enforce invariants; write history/audit rows; emit deduplicated notifications after commit and push them over STOMP; recompute matches after commit with retries and periodic repair; reconcile matching settings; compute analytics |
+| System | Scheduled/transactional behaviour | Enforce invariants; write history/audit rows; emit deduplicated notifications after commit and push them over STOMP; recompute matches after commit with retries and periodic repair; reconcile matching settings; compute analytics; run the scheduled report expiry sweep (warnings and safe automatic archiving) |
 
 A user may be both a finder and a claimant over time; these are activities, not separate account
 types. Staff hold operational workflow routes; account management, reference data, matching
@@ -188,10 +188,10 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 |---|---|---|
 | FR-07 | M | A user can create lost and found notices with title, public description, category, event time, location description, optional campus location, or an explicit unknown-location option, plus private identifiers, and can attach optional photos (PNG/JPEG/WebP, content-validated, max 5 MiB each, max 5 per report, stored outside MySQL with opaque 32-hex keys; the report row is locked during upload so the concurrent limit is safe). Unknown location stores no location text/id (CHECK enforced) and is shown as "Location not known" without being treated as a real place. |
 | FR-08 | M | Found notices additionally record a storage arrangement and optional storage location; arrangements may require a location and/or custodian, and a found notice may be flagged as potentially valuable. |
-| FR-09 | M | A user can list, read, update, withdraw, and manage photos on their own notices; replacing or removing a photo or editing public facts triggers match re-evaluation. |
+| FR-09 | M | A user can list, read, update, withdraw, and manage photos on their own notices; replacing or removing a photo or editing public facts triggers match re-evaluation. Editing public details or photos on a `PUBLISHED` notice returns it to `IN_REVIEW` with status history and audit `REPORT_RESUBMITTED_FOR_REVIEW`, hidden from public pages and matching until staff approve it again; private-identifier-only or safekeeping-field edits keep it `PUBLISHED`. |
 | FR-10 | M | A lost notice can be marked recovered with an append-only recovery reason; recovered lost notices are locked against further edits or withdrawal. |
 | FR-11 | M | The public can search non-expired published notices by kind, keyword (word-form and prefix tolerant), category, location, date range, pagination, and sort without seeing or searching private identifiers. |
-| FR-12 | M | A staff member or administrator can move a notice through the publication states `SUBMITTED`, `IN_REVIEW`, `PUBLISHED`, `REJECTED`, `EXPIRED`, `ARCHIVED`, and `WITHDRAWN`; rejection requires a reason; invalid transitions and moderation that would conflict with active claims/reserved/returned items return 409; publishing is rejected with `409 REPORT_INCOMPLETE` when blocking completeness checks fail (name, description, active category, date, location/unknown flag, or found-item safekeeping arrangement/storage/custodian/terminal state), while a missing optional photo is a warning; the decision, actor, reason, audit record, and owner notification are persisted. |
+| FR-12 | M | A staff member or administrator can move a notice through the publication states `SUBMITTED`, `IN_REVIEW`, `PUBLISHED`, `REJECTED`, `EXPIRED`, `ARCHIVED`, and `WITHDRAWN`; rejection requires a reason; invalid transitions and moderation that would conflict with active claims/reserved/returned items return 409; publishing is rejected with `409 REPORT_INCOMPLETE` when blocking completeness checks fail (name, description, active category, date, location/unknown flag, or found-item safekeeping arrangement/storage/custodian/terminal state), while a missing optional photo is a warning; the decision, actor, reason, audit record, and owner notification are persisted. Publishing sets `expires_at` (when null or past) from `reports.default_expiry_days` (default 90). |
 | FR-13 | S | Public details show only public fields and image metadata; an owner/admin sees private identifiers only through authorised routes. Display image origin is `USER_UPLOAD`, `DEFAULT` (default illustration derived from category/title), or `NONE`; default illustrations are never stored and are labelled as not the actual item. Staff/administrators can view actual uploaded report images and private evidence images in the review screens before deciding or publishing. |
 
 ### 3.3 Matching
@@ -203,7 +203,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | FR-16 | S | Image decode safety limits of 36,000,000 pixels and 12,000 pixels per side are checked from the image header before decoding; extracted features are held in a bounded LRU cache (default 512 entries) and failures are not cached. |
 | FR-17 | S | Every persisted suggestion exposes a score, strength (`POTENTIAL`/`STRONG`), immutable per-factor contributions and explanations for all seven factors, an immutable source fingerprint (report public fields, uploaded-photo metadata, and scoring/weight signature), and a current-snapshot flag; at most one current snapshot exists per lost/found pair and algorithm version via the unique generated `current_pair_key`. Review status (`PENDING`/`CONFIRMED`/`DISMISSED`) is separate from strength. |
 | FR-18 | S | Report edits, photo changes, moderation, recovery, and found-item eligibility changes re-evaluate matches after commit on a bounded asynchronous worker (default 1 daemon thread, queue capacity 1000) in a `REQUIRES_NEW` `READ_COMMITTED` transaction with up to 3 attempts (1.5 s retry delay) and a periodic repair task every 5 minutes, so concurrent or differently ordered publications converge; older snapshots remain stored but are not current. |
-| FR-19 | S | A stored configuration signature (algorithm version + weights + thresholds) is checked on matching reads/writes. Threshold or weight changes trigger reconciliation (the `PUT` settings call reconciles immediately): lowering the minimum shows newly eligible pairs, raising it retires pairs below the minimum, and weight changes produce fresh snapshots. Startup reconciliation runs when the stored version/signature differs, and an administrator can trigger reconciliation on demand. Match list, detail, and admin list use batched queries. |
+| FR-19 | S | A stored configuration signature (algorithm version + weights + thresholds) is checked on matching reads/writes. Threshold changes through `PUT /admin/matching/settings` trigger reconciliation immediately: lowering the minimum shows newly eligible pairs and raising it retires pairs below the minimum. Matching weights are read-only through the API/UI; if an operator changes a weight directly in `system_settings`, the stored configuration signature changes and reconciliation produces fresh snapshots. Startup reconciliation runs when the stored version/signature differs, and an administrator can trigger reconciliation on demand. Match list, detail, and admin list use batched queries. |
 | FR-20 | S | A user sees only suggestions involving their own reports and may dismiss a suggestion privately. |
 | FR-21 | S | An administrator can filter, confirm, or globally dismiss a pending current suggestion with a reason; review history is append-only. |
 | FR-22 | S | A match or confirmation never approves a claim, reserves an item, or records a return. |
@@ -234,7 +234,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 
 | ID | Priority | Requirement |
 |---|---|---|
-| FR-35 | S | The system persists a private in-app notification in the same transaction as claim submission/decisions, report moderation, handover schedule/cancel/complete, and confirmed matches; each logical event has a per-recipient dedupe key backed by a unique database constraint so duplicates are prevented at the root cause. |
+| FR-35 | S | The system persists a private in-app notification in the same transaction as claim submission/decisions, report moderation, expiry warning/archiving, handover schedule/cancel/complete, and confirmed matches; each logical event has a per-recipient dedupe key backed by a unique database constraint so duplicates are prevented at the root cause. New-claim review notifications (`CLAIM_SUBMITTED_REVIEW`) go to every active `STAFF` and `ADMIN` account. |
 | FR-36 | S | A user can page/filter their inbox, read one notification, mark one or all read, and see an unread count; foreign notifications return 404. |
 | FR-37 | B | An authenticated STOMP connection at `/api/v1/ws` pushes the saved notification to `/user/queue/notifications` after commit; REST polling remains a fallback and the database inbox remains authoritative. |
 | FR-38 | S | An administrator can read seven analytics endpoints: overview totals, reports by category, reports by location, reports by status, claims by status, handovers by outcome, and a continuous 7–90 day activity series; the SPA renders them with Chart.js, including chart empty states and accessible `<details>` data tables. |
@@ -245,16 +245,22 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 
 | ID | Priority | Requirement |
 |---|---|---|
-| FR-41 | S | Administrators can CRUD categories, campus locations, and storage locations, with soft-deactivation and campus-location verification metadata. |
-| FR-42 | S | Administrators can view the algorithm version and factor weights, update matching thresholds (strong must exceed minimum), and trigger reconciliation of current snapshots; settings changes reconcile immediately and the stored configuration signature is checked on matching reads/writes. |
-| FR-43 | S | Administrators can search accounts, grant/revoke the `STAFF` role, suspend/reactivate accounts with a reason (the last active administrator cannot be suspended), and record manual affiliation verification (`UNVERIFIED`, `PENDING`, `VERIFIED`, `REJECTED`) with an optional note. |
+| FR-41 | S | Administrators can CRUD categories, campus locations, and storage locations, with soft-deactivation and campus-location verification metadata; every create/update/deactivate is audited with the acting administrator and affected row ID. |
+| FR-42 | S | Administrators can view the algorithm version and factor weights (weights are read-only through the API/UI), update matching thresholds (strong must exceed minimum), and trigger reconciliation of current snapshots; settings changes reconcile immediately and the stored configuration signature is checked on matching reads/writes. |
+| FR-43 | S | Administrators can search accounts, grant/revoke the `STAFF` role, suspend/reactivate accounts with a reason (the last active administrator cannot be suspended), and record manual affiliation verification (`UNVERIFIED`, `PENDING`, `VERIFIED`, `REJECTED`) with an optional note. Role grants/revocations and status changes increment `users.auth_version` and immediately invalidate existing JWTs. |
 | FR-44 | S | Administrators can read and update safekeeping guidance shown to finders of potentially valuable items. |
 | FR-45 | S | The repository provides a root `Dockerfile` that builds one image serving the SPA and API on one origin, `compose.prod.yaml` with MySQL 8.4, the app, and optional Caddy 2.10 HTTPS (`deploy/Caddyfile`), `.env.production.example`, and persistent volumes for MySQL, report images, and private evidence. |
-| FR-46 | B | Archive/expiry automation and a retention workflow are planned but not implemented. |
+| FR-46 | S | Automatic expiry is implemented: a scheduled sweep warns owners `reports.expiry_warning_days` (7) before `expires_at` (`REPORT_EXPIRING`) and archives expired `PUBLISHED` notices when no active/approved claim, scheduled handover, or found item in `AWAITING_STORAGE`/`RESERVED_FOR_COLLECTION`/`RETURNED` blocks it (system history row, `REPORT_ARCHIVED_AUTOMATICALLY` audit, `REPORT_ARCHIVED` notification). A general retention/deletion workflow and moderator restoration of archived notices remain future scope. |
 | FR-47 | B | Public cloud deployment of the image, MySQL, and persistent file storage is performed and verified on Railway (https://app-production-5fd7a090.up.railway.app, 22 December 2026); private object storage is not integrated, so report images and claim evidence use the persistent `/data` volume. |
 | FR-48 | M | Administrators can update physical custody during an active claim (until the item is returned) without editing the original report or invalidating the claim, reservation, or handover; report-owner editing restrictions remain in place for active claims and reservations. |
 | FR-49 | M | Staff/administrator review endpoints (`GET /api/v1/admin/reports/{id}/review-context` and `GET /api/v1/admin/claims/{id}/context`) return the complete report, photo metadata, reporter/claimant profile, declaration, evidence metadata, status history, claims, matches, custody/availability history, publish/decision checks and blockers; regular users receive 403. |
 | FR-50 | S | The interface and sample data use natural, professional wording: artificial phrases such as "not a real person" and repetitive demonstration instructions are removed while legitimate warnings, validation messages and realistic sample item descriptions are kept. |
+| FR-51 | M | Every JWT carries the account's `auth_version` as a `ver` claim; each request validates signature, issuer, expiry, `jti` revocation, `ACTIVE` account status, and matching `auth_version`. Suspension, reactivation and STAFF grant/revoke invalidate previously issued tokens immediately (`401`), a `401` clears the stale `LF_ACCESS` cookie, and public auth entry points ignore stale tokens so the user can sign in again. |
+| FR-52 | S | New-claim review notifications (`CLAIM_SUBMITTED_REVIEW`) are delivered once per logical event to every active `STAFF` and `ADMIN` account (one deduplicated notification per recipient); suspended accounts are excluded. |
+| FR-53 | S | Editing public fields or photos on a `PUBLISHED` report returns it to `IN_REVIEW` with status history and audit, hides it from public pages and matching, and requires staff re-approval through the normal moderation flow; private-identifier-only edits stay published. |
+| FR-54 | S | Publishing sets `expires_at` from `reports.default_expiry_days` when unset or past; a scheduled sweep (`app.reports.expiry-check-interval-ms`, default 1 hour) sends idempotent `REPORT_EXPIRING` warnings within `reports.expiry_warning_days` and idempotently archives expired `PUBLISHED` reports that are safe to archive, recomputing matching. |
+| FR-55 | S | Reference-data create/update/deactivate actions for categories, campus locations and storage locations write audit rows with the acting administrator. |
+| FR-56 | S | The custody event request enum matches the database CHECK values (`REPORTED`, `DEPOSITED`, `TRANSFERRED`, `RELEASED`, `COLLECTED`); the manual custody endpoint accepts only `DEPOSITED`/`TRANSFERRED` and rejects lifecycle values with `400 INVALID_CUSTODY_EVENT_TYPE`. |
 
 ## 4. External interface requirements
 
@@ -296,10 +302,12 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 
 ### 4.3 Data and files
 
-- MySQL 8.4/InnoDB, utf8mb4, UTC, Flyway migrations V1–V16 (`V11__visual_and_contextual_matching.sql`
-  and `V12__image_origin_and_default_provenance.sql` are the latest).
-- 33 application tables, 33 primary-key constraints, 59 foreign keys, 118 indexes, 21 unique
-  constraints, and 33 CHECK constraints.
+- MySQL 8.4-compatible/InnoDB, utf8mb4, UTC, Flyway migrations V1–V17 (V13–V17 are the latest:
+  unknown event location, claim declarations, custody previous-state columns, sample-wording
+  cleanup, and session invalidation + report expiry tracking).
+- 33 application tables, 33 primary-key constraints, 59 foreign keys, 119 indexes, 21 unique
+  constraints, and 33 CHECK constraints. V17 adds `users.auth_version`,
+  `item_reports.expiry_warning_sent_at`, and `ix_reports_expiry (publication_status, expires_at)`.
 - Report image metadata lives in `item_images` (including `image_origin` and index
   `ix_item_images_report_origin (report_id, image_origin, uploaded_at)`); image bytes live outside
   MySQL in the report-image store with opaque 32-hex keys.
@@ -338,8 +346,8 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | NFR-10 | Maintainability | Domain-oriented packages, migrations as schema source of truth, typed frontend API models, repeatable tests, and documented setup. |
 | NFR-11 | Auditability | Significant administrative/workflow actions append actor, action, resource, summary, and timestamp. |
 | NFR-12 | Portability | Local Docker Compose workflow and production Compose file; configuration through environment variables; no committed secrets. |
-| NFR-13 | Compatibility | MySQL 8.4/InnoDB; current evergreen browsers; Java 21; Vite 8 build. |
-| NFR-14 | Testability | Backend suite 120 tests (77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes), database checks 23/23, frontend 53 Vitest tests in 12 files, `vue-tsc --noEmit`, Vite production build; the previous 72/72 API-level end-to-end run predates the 22 Dec changes and its script was updated for claimant declarations. |
+| NFR-13 | Compatibility | MySQL 8.4-compatible/InnoDB (Compose MySQL 8.4; Railway MySQL 9.7); current evergreen browsers; Java 21; Vite 8 build. |
+| NFR-14 | Testability | Backend suite 127 tests (84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes), database checks 24/24, frontend 56 Vitest tests in 12 files, `vue-tsc --noEmit`, Vite production build; the previous 72/72 API-level end-to-end run predates the 22 Dec changes and its script was updated for claimant declarations. |
 | NFR-15 | Image safety | Report image decoding checks 36,000,000 pixels and 12,000 px per side from the header before decoding; only `USER_UPLOAD` photos are read for matching; byte-identical uploads are capped at 0.50 similarity. |
 | NFR-16 | Deployability | Production serves the built SPA and API from one Spring Boot process on one origin; the SPA uses same-origin `/api` only (`withXSRFToken: true`, no `VITE_API_BASE_URL`); single image plus MySQL and optional Caddy HTTPS with persistent volumes. |
 
@@ -351,7 +359,7 @@ assignments, custody events, match suggestions/factors/dismissals/review history
 status history/claimant responses, report images, handover records/status history, notifications,
 audit logs, revoked tokens, settings, and admin-bootstrap state.
 
-- Fresh V1–V16 schema: 33 application tables, 33 primary-key constraints, 59 foreign keys, 118
+- Fresh V1–V17 schema: 33 application tables, 33 primary-key constraints, 59 foreign keys, 119
   indexes, 21 unique constraints, and 33 CHECK constraints; all tables are InnoDB/utf8mb4.
 - V9 adds university affiliation/verification, valuable-item and staff storage assignments; V10
   adds notification dedupe, one-current-snapshot uniqueness, the characteristics factor, and
@@ -361,7 +369,8 @@ audit logs, revoked tokens, settings, and admin-bootstrap state.
   `chk_reports_event_location`; V14 adds `claim_declarations` with one declaration per claim and a
   non-blank typed-signature CHECK; V15 adds `previous_arrangement_id`, `previous_storage_location_id`
   and `previous_custodian_user_id` to `custody_events` with backfill; V16 cleans artificial wording
-  from reserved sample rows only.
+  from reserved sample rows only; V17 adds `users.auth_version`, `item_reports.expiry_warning_sent_at`
+  and `ix_reports_expiry (publication_status, expires_at)`.
 - `system_settings` is seeded with 15 rows across the migrations (matching thresholds, weights
   including `matching.weight.image`, algorithm version `rules-v3`, reconciled version, expiry
   defaults, safekeeping guidance); the application writes `matching.applied_configuration` at
@@ -377,17 +386,17 @@ audit logs, revoked tokens, settings, and admin-bootstrap state.
   handover per item, one current match snapshot per pair/version (`current_pair_key`), and
   per-recipient notification dedupe. `claim_declarations` enforces one row per claim via
   `uq_claim_declarations_claim` and a composite FK to `claims (claim_id, claimant_id)`.
-- `database/test_migrations.py` passes 23/23 checks; `database/schema.sql` aligns with the
+- `database/test_migrations.py` passes 24/24 checks; `database/schema.sql` aligns with the
   migrations; 7 orphan foreign-key probes are rejected with MySQL error 1452.
 - History tables are append-only; operational current state is derived from authoritative rows.
-- Retention/archive automation is not implemented; records are preserved.
+- Automatic expiry warnings/archiving are implemented (FR-46/FR-54); records are retained (archive is a status, not deletion) and a general retention/deletion or restore workflow is not implemented.
 
 ## 7. Use cases
 
 The diagram below summarizes the implemented use cases and the actors who initiate them. Staff
 handle operational review and custody workflows; administrators additionally manage accounts,
 reference data, matching settings, and analytics. The system actor covers after-commit matching,
-notification push, and audit/history writing. The five textual scenarios that follow describe the
+notification push, audit/history writing, and the scheduled report-expiry sweep. The five textual scenarios that follow describe the
 primary flows in more detail.
 
 ```mermaid
@@ -435,7 +444,7 @@ flowchart LR
     Moderate["Review report/photos and publish only complete reports"]
     Accounts["Manage accounts, roles and affiliation verification"]
     Reference["Manage categories, campus locations and storage locations"]
-    Settings["Configure matching thresholds and weights"]
+    Settings["Configure matching thresholds and reconcile matches"]
     Analytics["View analytics and audit history"]
     Bootstrap["Bootstrap the first administrator"]
   end
@@ -559,29 +568,30 @@ action/resource/actor/date → page results.
 **Actors:** Staff member or administrator. **Preconditions:** Report in `SUBMITTED` or `IN_REVIEW`.
 **Main flow:** Open report moderation -> review the complete report, uploaded photos (actual images), reporter details, claims, matches, custody/availability and the publishing checklist -> resolve blockers if any (for found items, record a complete deposit) -> choose Publish or Reject with a reason -> the server re-runs validation; when no blockers remain it updates publication status, history, audit and notifies the reporter.
 **Alternates:** Blocking issues (missing name/description/category/date/location or incomplete found custody) return 409 `REPORT_INCOMPLETE` and keep the report unpublished; a missing optional photo or awaiting-storage item is only a warning; destructive transitions on reserved/returned or actively claimed items remain blocked.
-**Postcondition:** Report status and history are updated consistently; the public board shows published reports only.
+**Alternate — published edit:** when the owner changes public details or photos of a `PUBLISHED` report, the report returns to `IN_REVIEW` with `report_status_history` and audit `REPORT_RESUBMITTED_FOR_REVIEW`; it is hidden from public pages and matching until staff approve it again. Private-identifier-only edits keep it published.
+**Postcondition:** Report status and history are updated consistently; the public board shows published reports only. Publishing sets a default `expires_at`; a scheduled sweep warns owners before expiry and archives expired reports only when no active claim, scheduled handover, or reserved/returned/awaiting-storage item blocks it.
 
 ## 8. Acceptance criteria
 
 The release is acceptable for the course baseline when:
 
-1. V1–V16 Flyway migrations apply cleanly to MySQL 8.4; the schema snapshot aligns with the
-   migrations; all 23 database/migration checks pass; 7 orphan foreign-key probes are rejected with
-   MySQL 1452; the schema has 33 application tables, 33 primary-key constraints, 59 foreign keys,
-   118 indexes, 21 unique constraints, and 33 CHECK constraints.
-2. The full Maven suite passes 120/120 with 0 failures, errors, or skipped tests: 77 integration
-   tests across 15 `@SpringBootTest` classes (`AdminInsightsIntegrationTest` 3,
-   `AdminAccountIntegrationTest` 2, `AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5,
-   `DatabaseFoundationTest` 9, `DemoSeedIntegrationTest` 1, `HandoverIntegrationTest` 5,
-   `MatchingIntegrationTest` 17, `ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest`
-   4, `NotificationWebSocketIntegrationTest` 3, `OpenApiDocumentationIntegrationTest` 2,
-   `ReportIntegrationTest` 8, `SpaServingIntegrationTest` 3,
+1. V1–V17 Flyway migrations apply cleanly to MySQL 8.4 (and MySQL 9.6/9.7); the schema snapshot
+   aligns with the migrations; all 24 database/migration checks pass; 7 orphan foreign-key probes
+   are rejected with MySQL 1452; the schema has 33 application tables, 33 primary-key constraints,
+   59 foreign keys, 119 indexes, 21 unique constraints, and 33 CHECK constraints.
+2. The full Maven suite passes 127/127 with 0 failures, errors, or skipped tests: 84 integration
+   tests across 16 `@SpringBootTest` classes (`AdminInsightsIntegrationTest` 3,
+   `AdminAccountIntegrationTest` 2, `ApiErrorContractIntegrationTest` 2, `AuthIntegrationTest` 9,
+   `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9, `DemoSeedIntegrationTest` 1,
+   `HandoverIntegrationTest` 5, `MatchingIntegrationTest` 17, `ModerationWorkflowIntegrationTest` 2,
+   `NotificationIntegrationTest` 5, `NotificationWebSocketIntegrationTest` 3,
+   `OpenApiDocumentationIntegrationTest` 2, `ReportIntegrationTest` 12, `SpaServingIntegrationTest` 3,
    `ReviewDeclarationAndCustodyIntegrationTest` 4) plus 43 unit tests across 5 classes
    (`UserAccountServiceTest` 6, `ImageFeatureExtractorTest` 11, `ImageFeatureServiceTest` 5,
    `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 17). A generated OpenAPI 3.1
    document is served at `/v3/api-docs` and an interactive Swagger UI at
    `/swagger-ui/index.html` (97 operations across 79 paths).
-3. Frontend verification passes: 53 Vitest tests in 12 files, `vue-tsc --noEmit`, and the Vite
+3. Frontend verification passes: 56 Vitest tests in 12 files, `vue-tsc --noEmit`, and the Vite
    production build.
 4. API-level end-to-end verification passed 72/72 scenarios on a freshly migrated sample-seeded
    database through the Vite proxy on 21 December 2026; the script was updated for the claimant
@@ -594,9 +604,11 @@ declaration payload on 22 December 2026 (script and report in `docs/testing/e2e/
    auth/CSRF, reports/photos, matching, claims/roles/custody/handover, WebSocket notifications,
    analytics, restart persistence; evidence in `docs/testing/evidence/railway-cloud-verification.md`).
 6. No secret, `.env`, evidence file, `target/`, `node_modules/`, or `dist/` is committed.
-7. Known residual gaps are recorded honestly: archive/expiry automation, private object storage
-   integration, browser-driven automated end-to-end tests, and cloud-plan limits (Railway Trial
-   workspace, Railway-provided `*.up.railway.app` domain, single app instance).
+7. Known residual gaps are recorded honestly: archived reports cannot be restored/reopened through
+   the API/UI, matching factor weights are read-only (thresholds are configurable), `revoked_tokens`
+   cleanup is not automated, `staff_storage_locations` is not enforced, private object storage is
+   not integrated, browser-driven automated end-to-end tests are absent, and cloud-plan limits apply
+   (Railway Trial workspace, Railway-provided `*.up.railway.app` domain, single app instance).
 
 ## 9. Glossary and assumptions
 

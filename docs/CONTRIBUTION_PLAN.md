@@ -56,7 +56,8 @@ As **Team Leader**, Chaima provides both leadership and substantial technical de
 - **Finalization pass:** after the 56-commit team phase, carried out the 18 finalization commits
   (10 before final documentation, plus the rebuilt presentation, documentation alignment, the
   OpenAPI/Swagger UI feature and its CSRF-enabled Try it out, updated documentation/test counts,
-  extended evidence and final count/status commits; 74 commits on `main` at hand-off)
+  extended evidence and final count/status commits; 74 commits on `main` at hand-off, 82 through
+  `7002b1b`)
   described below (photo-similarity matching and provenance, matching reliability and security
   hardening, frontend repairs and the Vitest suite, single-image deployment, live E2E evidence).
 
@@ -191,7 +192,7 @@ author name/email metadata only; the committer field and dates were preserved fr
 history. The pre-rewrite history at `backup/pre-author-rewrite-20261215` had all 56 team-phase
 commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 
-## Final verification snapshot (21 Dec 2026)
+## Final verification snapshot (21 Dec 2026, pre-audit)
 
 - **Backend:** **120 tests** passed on isolated `lost_found_test` - 77 integration across 15
   `@SpringBootTest` classes + 43 unit across 5 classes; 0 failures, 0 errors, 0 skipped; BUILD
@@ -233,4 +234,12 @@ commits authored by `chaimae101 <chaimaabouhas@gmail.com>`.
 
 ## Post-delivery functional improvements (22 December 2026)
 
-After the documented finalization commits, a follow-up commit (or commits) on local `main` implemented the requested improvements in a modular way: new migrations V13–V16 (unknown event location, `claim_declarations`, custody previous-state columns + backfill, sample wording cleanup); backend review context endpoints, publishing validator, claimant declaration + typed signature, unknown-location matching, custody previous-state/recorder fields and availability flag; shared frontend `CustodyPanel`, enriched admin claim/moderation/handover drawers with actual photos/declarations/context/checks, claim declaration form, unknown-location forms, natural wording; updated ERD, UML class, activity, sequence, use-case and state diagrams plus SRS/API/DB/test/tracker docs. Verified results: backend **120/120**, database checks **23/23**, frontend **53/53** plus typecheck and production build; V13–V16 validated on a clone of the development DB with user rows preserved. The earlier 72/72 E2E run predates these changes; its script was updated for the declaration fields.
+After the documented finalization commits, a follow-up commit (or commits) on local `main` implemented the requested improvements in a modular way: new migrations V13–V16 (unknown event location, `claim_declarations`, custody previous-state columns + backfill, sample wording cleanup); backend review context endpoints, publishing validator, claimant declaration + typed signature, unknown-location matching, custody previous-state/recorder fields and availability flag; shared frontend `CustodyPanel`, enriched admin claim/moderation/handover drawers with actual photos/declarations/context/checks, claim declaration form, unknown-location forms, natural wording; updated ERD, UML class, activity, sequence, use-case and state diagrams plus SRS/API/DB/test/tracker docs. Verified results (pre-audit, 22 Dec 2026): backend **120/120**, database checks **23/23**, frontend **53/53** plus typecheck and production build; V13–V16 validated on a clone of the development DB with user rows preserved. The earlier 72/72 E2E run predates these changes; its script was updated for the declaration fields. Eight further commits followed on `main` through `7002b1b` (82 commits total), pushed to `origin/final-submission`.
+
+## Pre-submission audit improvements (22 December 2026)
+
+On top of `7002b1b`, the pre-submission audit improvements add migration V17 (`users.auth_version`, `item_reports.expiry_warning_sent_at`, `ix_reports_expiry`), published-report re-moderation for public/photo edits, STAFF + ADMIN claim-review notifications, automatic expiry warnings and safe archiving (`ReportExpiryService`/`ReportExpiryScheduler`), immediate JWT invalidation on suspension/reactivation/role changes (with stale-cookie cleanup), reference-data audit logging, custody event enum alignment, frontend re-moderation notices and nullable DTO typing, plus documentation corrections. Updated verification on 22 December: backend **125/125** (82 integration + 43 unit) on a fresh local MySQL 9.6 instance (UTC session/JVM time zone; Maven 3.9.16/JDK 26 because Docker Desktop was unavailable), database checks **24/24**, frontend **55/55** in 12 files plus typecheck/build. The Railway deployment (commit `d25e245`, V16) was not modified.
+
+## Phase 3 finalization (23 December 2026)
+
+The Phase 3 completion pass added global API error-contract handling for binding/conversion errors, missing request parts/parameters, unsupported methods/media types, missing resources and unexpected failures (with `ApiErrorContractIntegrationTest`), made Compose `test-db-init` drop and recreate `lost_found_test` on every test run, added `storageLocationId` to `OwnedReportResponse` so the found-report edit form prefills the current custody location, hid the Withdraw action for non-withdrawable report states, and corrected API/SRS/design/test documentation (including the `409 INVALID_REPORT_TRANSITION` status, safekeeping error grouping, weights read-only wording, and handover rescheduling semantics). Fresh verification on 23 December: backend **127/127** (84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes) on a freshly recreated Docker Compose MySQL 8.4 / Java 21 test database, database checks **24/24**, frontend **56/56** in 12 files plus typecheck and production build. V17 is still not verified live on Railway; the last cloud evidence remains `d25e245` (schema V16).

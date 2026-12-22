@@ -79,10 +79,16 @@ All API errors use the same envelope:
 }
 ```
 
-Common statuses: `400` validation/invalid filter/invalid request body (`VALIDATION_FAILED`,
-`INVALID_REQUEST_BODY`), `401` missing/expired/revoked token (`UNAUTHORIZED`), `403`
-role/CSRF/conflict-of-interest (`FORBIDDEN`), `404` unknown or foreign resource, `409`
-state conflict/duplicate, `413` upload too large (`UPLOAD_TOO_LARGE`), `503` bootstrap disabled.
+Common statuses: `400` validation/invalid filter/invalid request body/malformed request
+parameters (`VALIDATION_FAILED`, `INVALID_REQUEST_BODY`, `INVALID_PARAMETER`, `MISSING_PARAMETER`,
+`MISSING_REQUEST_PART`, `INVALID_MULTIPART_REQUEST`), `401` missing/expired/revoked token
+(`UNAUTHORIZED`), `403` role/CSRF/conflict-of-interest (`FORBIDDEN`), `404` unknown or foreign
+resource (`NOT_FOUND` for anonymous/missing MVC resources), `405` unsupported HTTP method
+(`METHOD_NOT_ALLOWED`), `409` state conflict/duplicate, `413` upload too large (`UPLOAD_TOO_LARGE`),
+`415` unsupported request content type (`UNSUPPORTED_MEDIA_TYPE`), `500` unexpected server failure
+(`INTERNAL_SERVER_ERROR`, logged server-side with a generic client message), and `503` bootstrap
+disabled. Framework binding/conversion errors and unexpected exceptions are handled centrally by
+`AuthExceptionHandler`; clients always receive the same `{timestamp,status,code,message}` envelope.
 Validation messages are generic ("Request validation failed."); the `code` identifies the failure
 class.
 
@@ -99,9 +105,17 @@ use ISO dates (`2026-12-11`); report time-range filters (`from`, `to`) use ISO d
 
 ### 1.1 Endpoint index
 
-All 94 `/api/v1` routes, grouped by resource. "Auth" means any authenticated user; role names are
+All 97 `/api/v1` routes, grouped by resource. "Auth" means any authenticated user; role names are
 listed where required. Mutations also require the CSRF cookie/header pair unless an explicit
 `Authorization` header is sent.
+
+**Session validation:** every JWT includes the account's `auth_version` as the `ver` claim. Each
+request validates the signature, issuer, expiry, `jti` revocation, that the account is `ACTIVE`, and
+that `ver` matches the database. Suspending/reactivating an account or granting/revoking `STAFF`
+increments `auth_version`, so existing tokens are rejected immediately with `401` (no wait for the
+15-minute TTL). A `401` clears the stale `LF_ACCESS` cookie; the public auth entry points
+(`GET /auth/csrf`, `POST /auth/login`, `POST /auth/register`, `POST /admin/bootstrap`) ignore any
+stale cookie/token so the user can sign in again.
 
 #### Authentication and current user (8)
 
@@ -477,8 +491,10 @@ found reports, otherwise `null`), `claims[]` (found reports), `matches[]` (`sugg
 Returned by report creation, owner read/update/recovery, and admin moderation detail. Fields:
 `reportId`, `reportKind`, `categoryId`, `categoryCode`, `title`, `publicDescription`, `occurredAt`,
 `eventLocationId`, `eventLocationDescription`, `publicationStatus`, `privateIdentifiers`,
-`recoveryStatus`, `foundItemStatus`, `storageArrangementCode`, `valuable`, `images`,
-`imageOrigin`, `defaultImageKey`, `eventLocationUnknown`. `PublicItemResponse` carries the same
+`recoveryStatus`, `foundItemStatus`, `storageArrangementCode`, `storageLocationId`, `valuable`, `images`,
+`imageOrigin`, `defaultImageKey`, `eventLocationUnknown`. `storageLocationId` is the latest custody
+event's storage location (nullable), so the owner edit form can prefill the current location without
+asking the user to reselect it. `PublicItemResponse` carries the same
 `eventLocationUnknown` flag and a nullable `eventLocationDescription`. `images[]` entries and the
 two provenance fields follow the same rules as section 3.
 
@@ -495,6 +511,12 @@ for found reports). Withdraw records history; it does not delete rows. Recovered
 found reports with active claims or reserved/returned items are locked (`409 REPORT_RECOVERED_LOCKED`,
 `REPORT_HAS_ACTIVE_CLAIM`, `REPORT_NOT_EDITABLE`, `REPORT_NOT_WITHDRAWABLE`). Foreign/unknown reports
 return `404 REPORT_NOT_FOUND`.
+
+A `PUBLISHED` report whose public fields change (title, public description, category, event time,
+location/unknown flag, or found-item `valuable`) is returned to `IN_REVIEW` in the same transaction
+with a `report_status_history` row and audit `REPORT_RESUBMITTED_FOR_REVIEW`; it is hidden from
+public pages and matching until staff publish it again. Changing only private identifiers or found
+safekeeping fields keeps it `PUBLISHED`.
 
 ### POST `/reports/{reportId}/recovery`
 
@@ -537,6 +559,10 @@ found report with an active claim, reservation, or completed handover and a reco
 are locked (`409 REPORT_IMAGES_LOCKED`). Other errors: `400 INVALID_IMAGE_FILE`,
 `409 IMAGE_LIMIT_REACHED`, `413 UPLOAD_TOO_LARGE`.
 
+Uploading, replacing, or removing a photo on a `PUBLISHED` report also returns it to `IN_REVIEW`
+(history reason `Report photo changed...`, audit `REPORT_RESUBMITTED_FOR_REVIEW`); photo changes on
+`SUBMITTED`/`IN_REVIEW` reports leave the status unchanged.
+
 ### GET `/reports/{reportId}/images/{imageId}`
 
 Authenticated; owner, `STAFF`, or `ADMIN`. Streams the stored upload inline with
@@ -550,13 +576,15 @@ Owner-only + CSRF. Replaces an existing uploaded photo. Same constraints as uplo
 (PNG/JPEG/WebP, 5 MiB, `multipart/form-data` part `file`, optional `altText` query parameter); the
 image ID is preserved, the old file is removed after commit, the change is audited as
 `REPORT_IMAGE_REPLACED`, and matching recomputation is scheduled after commit. The report must be
-editable and the image must belong to it. **200** updated `ReportImageResponse`. Errors: `400
+editable and the image must belong to it. On a published report the replacement returns the report
+to `IN_REVIEW` (see upload). **200** updated `ReportImageResponse`. Errors: `400
 INVALID_IMAGE_FILE`, `404 REPORT_IMAGE_NOT_FOUND`, `409 REPORT_IMAGES_LOCKED`, `413 UPLOAD_TOO_LARGE`.
 
 ### DELETE `/reports/{reportId}/images/{imageId}`
 
 Owner-only + CSRF. Removes one uploaded image while the report remains editable; the file is
 deleted after commit, audited as `REPORT_IMAGE_REMOVED`, and matching recomputation is scheduled.
+On a published report the removal returns the report to `IN_REVIEW` (see upload).
 **204**. Errors: `404 REPORT_IMAGE_NOT_FOUND`, `409 REPORT_IMAGES_LOCKED`.
 
 ### GET `/admin/reports`
@@ -587,9 +615,20 @@ title/description, inactive category, missing date, missing location (neither de
 explicit unknown), or a found item without a valid active arrangement, required storage location
 and custodian, or in a reserved/returned state fails with `409 REPORT_INCOMPLETE` and leaves the
 publication status unchanged. A missing optional photo or an `AWAITING_STORAGE` found item is a
-warning only. **204**. Errors: `400 MODERATION_REASON_REQUIRED`, `400 INVALID_REPORT_TRANSITION`,
+warning only. **204**. Errors: `400 MODERATION_REASON_REQUIRED`, `409 INVALID_REPORT_TRANSITION`,
 `409 REPORT_INCOMPLETE`, `409 REPORT_HAS_ACTIVE_CLAIM`, `409 ITEM_STATE_LOCKED`. Found reports
 with active claims or reserved/returned items cannot be archived or expired.
+
+Publishing sets `expires_at` (when `NULL` or already in the past) to the current UTC time plus
+`reports.default_expiry_days` (seeded as 90), clearing any earlier expiry-warning marker.
+**Automatic expiry:** a scheduled sweep (`ReportExpiryScheduler`; interval
+`app.reports.expiry-check-interval-ms`, default 1 hour, initial delay 60 s) sends one
+`REPORT_EXPIRING` notification per report when `expires_at` is within `reports.expiry_warning_days`
+(seeded as 7) days, then archives expired `PUBLISHED` reports to `ARCHIVED` only when there is no
+`PENDING`/`UNDER_REVIEW`/`ADDITIONAL_INFO_REQUESTED`/`APPROVED` claim, no `SCHEDULED` handover, and
+no found item in `AWAITING_STORAGE`, `RESERVED_FOR_COLLECTION`, or `RETURNED`. Archiving writes a
+`PUBLISHED` to `ARCHIVED` history row with a null (system) actor, audit `REPORT_ARCHIVED_AUTOMATICALLY`,
+a `REPORT_ARCHIVED` owner notification, and recomputes matching. Both steps are idempotent.
 
 ## 5. Claims and evidence
 
@@ -744,10 +783,12 @@ Behaviour notes:
   a bounded worker pool. Failed recomputations are retried (default 3 attempts) and kept for a
   periodic repair task. Only one current snapshot exists per lost/found pair and algorithm version;
   older snapshots remain stored for history and stale rows are skipped when listing.
-- **Settings changes:** `PUT /admin/matching/settings` validates and saves thresholds, audits the
-  change, and reconciles immediately. Lowering `minimumScore` makes newly eligible pairs appear;
-  raising it hides pairs below the new minimum. Weight changes produce fresh snapshots (the scoring
-  configuration is part of the snapshot source fingerprint); reconciliation is also applied at
+- **Settings changes:** `GET /admin/matching/settings` returns `algorithmVersion`, thresholds and
+  factor weights; weights are **read-only** through the API/UI. `PUT /admin/matching/settings`
+  validates and saves thresholds only, audits the change, and reconciles immediately. Lowering
+  `minimumScore` makes newly eligible pairs appear; raising it hides pairs below the new minimum.
+  Operator-side weight changes in `system_settings` are included in the configuration and snapshot
+  fingerprints and produce fresh snapshots on reconciliation; reconciliation is also applied at
   startup/first use when the stored `matching.applied_configuration` (written on startup/first
   reconcile) differs, and legacy snapshots are retired by V11.
 - **Review:** strength (`POTENTIAL`/`STRONG`) is separate from administrator review
@@ -889,10 +930,15 @@ accepts `DEPOSITED`/`TRANSFERRED`, including while a claim is pending; a
 can change during an active claim) and `RETURNED` items are read-only. Custody events never change
 report details, claim status or availability (except the initial deposit transition), and handover
 completion appends a `COLLECTED` event with the previous custody state. **200** updated safekeeping
-details. Errors: `400 INVALID_STORAGE_ARRANGEMENT|INVALID_STORAGE_LOCATION|CUSTODIAN_REQUIRED|
-STORAGE_LOCATION_REQUIRED|CUSTODY_DETAILS_REQUIRED|CUSTODY_EVENT_IN_FUTURE|CUSTODY_EVENT_OUT_OF_ORDER`,
-`404 FOUND_REPORT_NOT_FOUND`, `409 ITEM_ALREADY_RETURNED|CUSTODY_ARRANGEMENT_INACTIVE|
-DEPOSIT_REQUIRED|RESERVED_ITEM_TRANSFER_ONLY`.
+details. The request enum and DB CHECK include the stored lifecycle values `REPORTED`, `DEPOSITED`,
+`TRANSFERRED`, `RELEASED`, `COLLECTED`; the manual custody endpoint accepts only `DEPOSITED` or
+`TRANSFERRED` (`REPORTED` is created on report submission, `COLLECTED` on handover completion) and
+rejects other values with `400 INVALID_CUSTODY_EVENT_TYPE`.
+Errors: `400 INVALID_STORAGE_ARRANGEMENT|INVALID_STORAGE_LOCATION|CUSTODIAN_REQUIRED|
+STORAGE_LOCATION_REQUIRED|CUSTODY_EVENT_IN_FUTURE|INVALID_CUSTODY_EVENT_TYPE`,
+`404 FOUND_REPORT_NOT_FOUND`,
+`409 ITEM_ALREADY_RETURNED|DEPOSIT_REQUIRED|RESERVED_ITEM_TRANSFER_ONLY|CUSTODY_HISTORY_MISSING|
+CUSTODY_EVENT_OUT_OF_ORDER|ITEM_STATUS_CHANGED`.
 
 ### PATCH `/admin/found-reports/{reportId}/safekeeping/availability`
 
@@ -902,7 +948,8 @@ changes (`400 AVAILABILITY_REASON_REQUIRED`). Target `RESERVED_FOR_COLLECTION`/`
 rejected (`409 INVALID_SAFEKEEPING_TRANSITION`), an item controlled by a claim/handover returns
 `409 ITEM_STATE_CONTROLLED_BY_CLAIMS_OR_HANDOVER`, moving to `AWAITING_STORAGE` with active claims
 returns `409 ITEM_HAS_ACTIVE_CLAIMS`, and `AVAILABLE` requires recorded custody details
-(`409 CUSTODY_DETAILS_REQUIRED`). Reservation/return are owned by claim approval and handover
+(`409 CUSTODY_DETAILS_REQUIRED`) under an active arrangement (`409 CUSTODY_ARRANGEMENT_INACTIVE`).
+Reservation/return are owned by claim approval and handover
 completion; the UI explains why those statuses cannot be selected manually and why suspension is
 unavailable while a claim is active. **200** updated details.
 
@@ -988,6 +1035,11 @@ by a unique constraint, so retried or repeated logical events return the existin
 never pushed twice. The SPA uses the event type and resource ID to deep-link "Open related record"
 to the exact suggestion, claim, staff claim review, owned report, or related notice.
 
+`CLAIM_SUBMITTED_REVIEW` notifications are sent to every `ACTIVE` account with `STAFF` or `ADMIN`
+(suspended accounts are excluded), so staff and administrators both see new claims. Lifecycle
+notifications also include `REPORT_EXPIRING` (once per report/expiry date) and `REPORT_ARCHIVED`
+(automatic expiry archive).
+
 ### GET `/notifications/unread-count`
 
 Authenticated. **200** `{ "unreadCount": 3 }`.
@@ -1029,6 +1081,10 @@ All routes require `ADMIN` (+ CSRF on writes).
 `/admin/safekeeping/settings/**`, and `/admin/accounts/**` remain `ADMIN`-only. The remaining
 operational `/admin/**` workflow routes accept `ADMIN` or `STAFF`. Staff cannot grant staff, verify
 affiliations, suspend accounts, or change reference data.
+
+Granting/revoking `STAFF` and changing account status increment `users.auth_version`, so every JWT
+issued before the change is rejected immediately with `401` and the account must sign in again.
+The last-administrator safeguard counts only `ACTIVE` `ADMIN` accounts.
 
 ## 11. Analytics and audit
 
@@ -1118,9 +1174,15 @@ Responses: `CategoryResponse` (`categoryId`, `code`, `displayName`, `active`),
 `campusLocationId`, `active`). Deletion (`204`) is soft-deactivation where referenced; missing
 resources → `404 RESOURCE_NOT_FOUND`, invalid campus location → `400 INVALID_CAMPUS_LOCATION`.
 
+All mutations are audited with the acting administrator as `actor_id`: `CATEGORY_CREATED`,
+`CATEGORY_UPDATED`, `CATEGORY_DEACTIVATED` (`resource_type = 'CATEGORY'`), `CAMPUS_LOCATION_CREATED`,
+`CAMPUS_LOCATION_UPDATED`, `CAMPUS_LOCATION_DEACTIVATED` (`CAMPUS_LOCATION`), and
+`STORAGE_LOCATION_CREATED`, `STORAGE_LOCATION_UPDATED`, `STORAGE_LOCATION_DEACTIVATED`
+(`STORAGE_LOCATION`), with the affected row ID as `resource_id`.
+
 ## 13. Infrastructure routes
 
-These routes are outside `/api/v1` and do not count toward the 94 API mappings.
+These routes are outside `/api/v1` and do not count toward the 97 API mappings.
 
 ### GET `/healthz`
 

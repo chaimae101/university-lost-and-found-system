@@ -15,9 +15,14 @@ set. The production bundle (single image, `compose.prod.yaml`, Caddy HTTPS profi
 **https://app-production-5fd7a090.up.railway.app** (22 December 2026; verified end-to-end against the
 live URL, including persistence across an app-service restart — see
 [`docs/testing/evidence/railway-cloud-verification.md`](docs/testing/evidence/railway-cloud-verification.md)).
-All regression suites pass: backend 120/120, database checks 23/23, frontend 53/53 plus type-check
-and production build; the API-level E2E script was updated for claimant declarations (the previous
-72/72 run predates these changes).
+The pre-submission audit improvements are included in the repository: re-moderation of
+edited published reports, STAFF + ADMIN claim-review notifications, automatic expiry
+warnings/archiving, immediate JWT invalidation on suspension/reactivation/role changes, audited
+reference-data changes, and custody enum/DTO alignment. They have not yet been verified on Railway;
+the last cloud verification remains commit `d25e245` (schema V16). The latest full local regression
+run on a fresh Docker Compose test database passed: backend 127/127, database checks 24/24,
+frontend 56/56 plus type-check and production build; the API-level E2E script was updated for
+claimant declarations (the previous 72/72 run predates these changes).
 
 ## Features
 
@@ -34,7 +39,13 @@ and production build; the API-level E2E script was updated for claimant declarat
   (`409 REPORT_INCOMPLETE` blocks missing name/description/category/date/location or incomplete
   found custody; missing optional photos are warnings) and shows actual uploaded photos. Owners can upload (PNG/JPEG/WebP, ≤ 5 MiB, max 5 per report, row-locked
   limit check), replace, delete, and fetch photos; uploads are stored outside MySQL, validated by
-  content, and served through authorized endpoints.
+  content, and served through authorized endpoints. Editing public details or photos on a
+  `PUBLISHED` report returns it to `IN_REVIEW` (hidden from public pages and matching) until staff
+  re-approve it; private-identifier-only edits keep it published. Publishing sets `expires_at` from
+  `reports.default_expiry_days` (90 days); a scheduled sweep warns owners
+  `reports.expiry_warning_days` (7) days ahead and archives expired reports only when no active
+  claim, scheduled handover, or found item in `AWAITING_STORAGE` / `RESERVED_FOR_COLLECTION` /
+  `RETURNED` blocks it (history, audit and owner notification).
 - **Explainable matching (`rules-v3`):** seven weighted factors — photo similarity 30, category 15,
   report title 15, public description 15, characteristics 15, event time 5, location 5 — with
   default thresholds 45 (possible) / 75 (strong). Photos are compared by actual image content
@@ -45,9 +56,9 @@ and production build; the API-level E2E script was updated for claimant declarat
   never earns `LOCATION` points and is explained as `LOCATION_UNKNOWN`; known-location scoring is
   unchanged. After-commit recomputation is
   asynchronous with retries and repair; `PUT /api/v1/admin/matching/settings` reconciles
-  immediately, threshold lowering reveals newly eligible matches, and weight changes produce fresh
-  snapshots. Users can dismiss a suggestion for themselves; staff/admin can confirm or dismiss with
-  a reason.
+  immediately, threshold lowering reveals newly eligible matches, and operator-side weight changes
+  in `system_settings` produce fresh snapshots (weights stay read-only through the API/UI). Users
+  can dismiss a suggestion for themselves; staff/admin can confirm or dismiss with a reason.
 - **Private claims and evidence:** claim submission on a published, available found item, one
   active claim per user/item, append-only claimant responses, and a versioned claimant declaration
   that must be accepted and signed by typing the claimant's full account name; the server stores
@@ -57,7 +68,9 @@ and production build; the API-level E2E script was updated for claimant declarat
   matching, custody/availability history and decision checks) supports a reasoned decision, atomic
   reservation on approval, and private evidence upload/download (PNG/JPEG/PDF, ≤ 5 MiB, max 5 per
   claim, `no-store` downloads) for claimants and authorized staff/admin.
-- **Safekeeping and custody:** append-only custody events (deposited/transferred) that record the
+- **Safekeeping and custody:** append-only custody events (`REPORTED`, `DEPOSITED`, `TRANSFERRED`,
+  `RELEASED`, `COLLECTED`, aligned with the DB CHECK; the manual endpoint accepts `DEPOSITED` or
+  `TRANSFERRED` and rejects lifecycle values with `400 INVALID_CUSTODY_EVENT_TYPE`) that record the
   previous arrangement/location/custodian as well as the new state, timestamp, recording
   administrator and notes; arrangement requirements, storage location and custodian validation;
   transfers remain possible while a claim is pending or approved (until the item is returned)
@@ -72,17 +85,24 @@ and production build; the API-level E2E script was updated for claimant declarat
   handover drawer showing report/photos, signed declaration and live custody panel.
 - **Notifications and live stream:** persisted, per-recipient-deduplicated in-app inbox; after-commit
   STOMP push over `/api/v1/ws` to `/user/queue/notifications` with REST polling fallback; deep links
-  from each notification to the related report, claim, or match.
+  from each notification to the related report, claim, or match. New-claim review notifications go
+  to every active `STAFF` and `ADMIN` account; report-lifecycle notifications include
+  `REPORT_EXPIRING` and `REPORT_ARCHIVED`.
 - **Analytics and audit:** admin overview, reports by category/location/status, claims by status,
   handovers by outcome, continuous daily activity series, recovery rate and average recovery days;
   filterable, paginated audit timeline.
 - **Accounts, affiliation, and staff:** university ID/department/affiliation type with private
   verification state; account search, verification, staff grant/revoke, suspend/reactivate (last
-  active admin protected); one-time first-administrator bootstrap.
+  active admin protected); STAFF role changes and suspension/reactivation bump
+  `users.auth_version`, immediately invalidating existing JWTs; one-time first-administrator
+  bootstrap.
 - **Reference data:** admin CRUD for categories, campus locations (with verification status/notes),
-  and storage locations; soft deactivation preserves historical references.
+  and storage locations; soft deactivation preserves historical references; every create/update/
+  deactivate is audited with the acting administrator.
 - **Security:** HttpOnly `LF_ACCESS` JWT cookie (HS256, 15-minute default TTL, `Path=/api/v1`,
-  `SameSite=Strict`, `Secure` when `COOKIE_SECURE=true`), token revocation on logout, BCrypt cost 12,
+  `SameSite=Strict`, `Secure` when `COOKIE_SECURE=true`), token revocation on logout, JWT `ver`
+  (= `users.auth_version`) plus active-account validation on every request (stale cookies are
+  cleared on `401` and public auth entry points ignore stale tokens), BCrypt cost 12,
   `USER`/`STAFF`/`ADMIN` role separation, single allowed CORS origin, double-submit CSRF (`XSRF-TOKEN`
   cookie + `X-XSRF-TOKEN` header) enforced for browser mutations by `CsrfFilter` plus
   `CookieCsrfGuardFilter` (explicit `Authorization: Bearer` requests exempt), safe error envelopes,
@@ -99,8 +119,9 @@ and production build; the API-level E2E script was updated for claimant declarat
   server/JWT), Spring WebSocket/STOMP, Spring JDBC (`JdbcTemplate` — no JPA, no MyBatis), Flyway
   with bundled migrations, MySQL Connector/J, TwelveMonkeys ImageIO WebP (BSD-3-Clause) for WebP
   decoding, HikariCP.
-- **Database:** MySQL 8.4 (InnoDB, `utf8mb4`), Flyway V1–V16; 33 application tables, 59 foreign
-  keys, 118 indexes, 21 unique constraints, 33 CHECK constraints.
+- **Database:** MySQL 8.4-compatible (InnoDB, `utf8mb4`; Compose bundle MySQL 8.4, Railway MySQL
+  9.7), Flyway V1–V17; 33 application tables, 59 foreign keys, 119 indexes, 21 unique constraints,
+  33 CHECK constraints.
 - **Storage:** MySQL stores metadata only; report photos and private claim evidence live on the
   private filesystem (`REPORT_IMAGE_DIRECTORY`, `CLAIM_EVIDENCE_DIRECTORY`; persistent volumes in
   production).
@@ -111,12 +132,12 @@ and production build; the API-level E2E script was updated for claimant declarat
 frontend/                 Vue 3 + TypeScript SPA (src/, tests in src/test/, README.md)
 backend/                  Spring Boot API (src/main/java/..., src/test/..., pom.xml)
 database/
-  migrations/             Flyway SQL migrations V1–V16; database source of truth
+  migrations/             Flyway SQL migrations V1–V17; database source of truth
   schema.sql              Generated DDL snapshot from all DDL migrations
   seed.sql                Generated reference-data snapshot (V2)
   sync_snapshots.py       Regenerates schema.sql and seed.sql
   demo_seed.sql           Opt-in, idempotent sample data (never production)
-  test_migrations.py      23 database design/contract checks
+  test_migrations.py      24 database design/contract checks
 docs/
   api/API_REFERENCE.md    REST contracts: all 97 /api/v1 routes, 7 factors, errors, CSRF
   DEPLOYMENT.md           Production deployment guide (Railway reference + local verification + HTTPS/Caddy + PaaS)
@@ -196,10 +217,10 @@ validates history and applies pending migrations. MySQL is published on `MYSQL_P
 docker compose --profile test run --rm backend-test
 ```
 
-- Compose starts a `test-db-init` service first (profile `test`) that runs
-  `CREATE DATABASE IF NOT EXISTS lost_found_test ...; GRANT ALL PRIVILEGES ON lost_found_test.* TO
-  '<MYSQL_USER>'@'%'; FLUSH PRIVILEGES;` against the MySQL service, so this command works on a fresh
-  or existing MySQL volume with no manual database creation.
+- Compose starts a `test-db-init` service first (profile `test`) that drops and recreates
+  `lost_found_test` (`CREATE DATABASE ...; GRANT ALL PRIVILEGES ON lost_found_test.* TO
+  '<MYSQL_USER>'@'%'; FLUSH PRIVILEGES;`) against the MySQL service. Every Compose test run therefore
+  starts from a clean test database, even if an earlier test run was interrupted.
 - `backend-test` runs `mvn --batch-mode test` with
   `DB_URL=jdbc:mysql://mysql:3306/lost_found_test?...` and test-only storage directories
   `target/test-report-images` and `target/test-private-evidence`.
@@ -210,7 +231,7 @@ docker compose --profile test run --rm backend-test
 through the running MySQL container, then run `mvn test` with the test environment:
 
 ```powershell
-docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS lost_found_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON lost_found_test.* TO 'lost_found_app'@'%'; FLUSH PRIVILEGES;"
+docker compose exec mysql mysql -uroot -p -e "DROP DATABASE IF EXISTS lost_found_test; CREATE DATABASE lost_found_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON lost_found_test.* TO 'lost_found_app'@'%'; FLUSH PRIVILEGES;"
 
 cd backend
 $env:DB_URL = 'jdbc:mysql://localhost:3307/lost_found_test?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED'
@@ -229,7 +250,7 @@ mvn test
 python -m unittest database.test_migrations
 ```
 
-Runs 19 checks over `database/migrations`, `schema.sql`, and `seed.sql` (no Docker needed). See
+Runs 24 checks over `database/migrations`, `schema.sql`, and `seed.sql` (no Docker needed). See
 [`database/README.md`](database/README.md).
 
 ### 5. Start the backend API
@@ -282,13 +303,13 @@ private claim evidence. The local Compose JDBC URLs use `sslMode=DISABLED` only 
 development container network; production must configure TLS verification for any database that is
 not on a private trusted network.
 
-## Testing and latest verified results (22 December 2026)
+## Testing and latest verified results (23 December 2026)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `docker compose --profile test run --rm backend-test` | **120 tests, 0 failures/errors/skipped** - 77 integration across 15 `@SpringBootTest` classes + 43 unit across 5 classes |
-| Database checks | `python -m unittest database.test_migrations` | **23/23 pass**; 7 orphan-FK probes rejected with MySQL 1452 |
-| Frontend tests | `cd frontend; npm test` | **53 pass in 12 files** (Vitest 5.1.2) |
+| Backend | `docker compose --profile test run --rm backend-test` (fresh MySQL 8.4 test database recreated by `test-db-init`; Java 21 / Maven 3.9.12 container) | **127 tests, 0 failures/errors/skipped** - 84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes (BUILD SUCCESS, 6m54s) |
+| Database checks | `python -m unittest database.test_migrations` | **24/24 pass**; 7 orphan-FK probes rejected with MySQL 1452 |
+| Frontend tests | `cd frontend; npm test` | **56 pass in 12 files** (Vitest 5.1.2) |
 | Frontend type-check | `cd frontend; npm run typecheck` | Pass (`vue-tsc --noEmit`) |
 | Frontend build | `cd frontend; npm run build` | Pass |
 | API-level E2E | `docs/testing/e2e/live_e2e.py` (through Vite proxy against isolated freshly migrated + sample-seeded DB) | **72/72 pass** on the previous run (21 Dec); script updated for the claimant declaration fields, not re-run against the live development database |
@@ -296,17 +317,17 @@ not on a private trusted network.
 | Production bundle | see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Image build and local single-origin smoke checks passed; deployed on Railway with restart persistence verified |
 | Railway cloud verification (public HTTPS) | `docs/testing/railway/railway_cloud_verify.py` against https://app-production-5fd7a090.up.railway.app | **105/105 main + 14/14 after restart** (22 Dec 2026); real-browser login/CSRF, live `wss://` WebSocket notifications, public item photo, `/admin/analytics` and `/admin/claims` checks passed |
 
-Backend integration classes (15): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
-`AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9,
+Backend integration classes (16): `AdminInsightsIntegrationTest` 3, `AdminAccountIntegrationTest` 2,
+`ApiErrorContractIntegrationTest` 2, `AuthIntegrationTest` 9, `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9,
 `DemoSeedIntegrationTest` 1, `ReviewDeclarationAndCustodyIntegrationTest` 4, `HandoverIntegrationTest` 5, `MatchingIntegrationTest` 17,
-`ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest` 4,
-`NotificationWebSocketIntegrationTest` 3, `OpenApiDocumentationIntegrationTest` 2, `ReportIntegrationTest` 8,
-`SpaServingIntegrationTest` 3.
+`ModerationWorkflowIntegrationTest` 2, `NotificationIntegrationTest` 5,
+`NotificationWebSocketIntegrationTest` 3, `OpenApiDocumentationIntegrationTest` 2, `ReportIntegrationTest` 12,
+`SpaServingIntegrationTest` 3. The integration total is 84 tests across 16 classes.
 Unit classes (5): `UserAccountServiceTest` 6, `ImageFeatureExtractorTest` 11,
 `ImageFeatureServiceTest` 5, `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 17.
 
 The full details — environment, per-class counts, functional cases, bug log and evidence index —
-are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.5, 22 December 2026).
+are in [`docs/testing/TEST_REPORT.md`](docs/testing/TEST_REPORT.md) (v1.6, 22 December 2026).
 
 ## Environment variables
 
@@ -389,7 +410,9 @@ Conventions:
 
 - Auth: browser `LF_ACCESS` HttpOnly cookie (`Path=/api/v1`, `SameSite=Strict`, `Secure` when
   `COOKIE_SECURE=true`, default 15-minute TTL) or `Authorization: Bearer <jwt>` for non-browser
-  clients. Logout revokes the token (`revoked_tokens`). Roles: `USER`, `STAFF`, `ADMIN`.
+  clients. Logout revokes the token (`revoked_tokens`); suspension/reactivation and STAFF role
+  changes bump `users.auth_version`, so the `ver` claim in every JWT no longer matches and the token
+  is rejected immediately (`401` clears the stale cookie). Roles: `USER`, `STAFF`, `ADMIN`.
 - CSRF: double-submit cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN`, enforced by Spring Security
   `CsrfFilter` plus `CookieCsrfGuardFilter`. Unsafe requests without an `Authorization` header must
   send a header matching the `XSRF-TOKEN` cookie or receive `403` JSON; explicit Bearer requests are
@@ -495,7 +518,7 @@ key + metadata are stored. Claimants/administrators download with `no-store`.
 | `GET` | `/api/v1/admin/matches/{suggestionId}` | `STAFF`/`ADMIN` public-data snapshot, factors, review history. |
 | `PATCH` | `/api/v1/admin/matches/{suggestionId}/review` | `STAFF`/`ADMIN` confirm or dismiss a pending current match with a required reason. |
 | `GET` | `/api/v1/admin/matching/settings` | `ADMIN` read `minimumScore`, `strongScore`, `weights` (7 factors), `algorithmVersion` (`rules-v3`). |
-| `PUT` | `/api/v1/admin/matching/settings` | `ADMIN` update thresholds (`strongScore > minimumScore`); reconciles immediately; weight changes produce fresh snapshots. |
+| `PUT` | `/api/v1/admin/matching/settings` | `ADMIN` update thresholds only (`strongScore > minimumScore`); reconciles immediately. Weights are read-only through the API/UI; operator-side weight changes are detected during reconciliation and produce fresh snapshots. |
 | `POST` | `/api/v1/admin/matching/settings/reconcile` | `ADMIN` recompute current snapshots for all eligible reports; returns `{reportsRecomputed, algorithmVersion}`. |
 
 Factor response fields: `factorCode`, `displayName`, `contributionPoints`, `explanationCode`,
@@ -702,7 +725,8 @@ WebSocket all share the origin):
 14/14 with restart persistence, see the evidence report). The provider-neutral bundle was also
 verified locally on 21 December 2026 (image build, fresh volume → Flyway V1–V16, SPA routes and
 `/healthz` 200, auth/CSRF checks, report + photo upload/public download, moderation publish,
-restart persistence). The Compose + Caddy HTTPS profile itself has not been run on a public VPS;
+restart persistence). The current local tree adds V17 and the audit improvements and has not yet
+been redeployed to Railway. The Compose + Caddy HTTPS profile itself has not been run on a public VPS;
 the public deployment uses Railway's managed TLS and domain. Full guide, secrets table, admin
 bootstrap example, checklist, backups, hardening, and PaaS notes:
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
@@ -717,7 +741,7 @@ in [`docs/PHOTO_CREDITS.md`](docs/PHOTO_CREDITS.md).
 **AI disclosure:** AI coding assistance (OpenCode) was used during final debugging, testing,
 documentation, and deployment preparation on 21 December 2026, and for the Railway deployment and
 public verification on 22 December 2026. Every AI-assisted change was reviewed and verified with
-executed tests (backend 120/120, database 23/23, frontend 53/53 + type-check + build, E2E 72/72
+executed tests (backend 127/127, database 24/24, frontend 56/56 + type-check + build, E2E 72/72
 (previous run), local production-bundle smoke checks, and 105/105 + 14/14 cloud checks against the
 public URL). AI tools are not runtime dependencies of the application.
 
@@ -745,15 +769,27 @@ public URL). AI tools are not runtime dependencies of the application.
   and Swagger UI stay enabled by default. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and the
   [cloud verification evidence](docs/testing/evidence/railway-cloud-verification.md).
 
-## Current verification status (22 December 2026)
+## Current verification status (23 December 2026)
 
-- Backend: **120 tests pass** (77 integration across 15 `@SpringBootTest` classes + 43 unit across
-  5 classes), 0 failures/errors/skipped, against isolated `lost_found_test` with test-only storage.
-- Database: Flyway **V1–V16**; 33 application tables, 33 PK constraints, 59 FKs, 118 indexes, 21
-  unique constraints, 33 CHECK constraints; `schema.sql`/`seed.sql` snapshots aligned; **23/23**
+- Backend: **127 tests pass** (84 integration across 16 `@SpringBootTest` classes + 43 unit across
+  5 classes), 0 failures/errors/skipped, against a freshly recreated isolated `lost_found_test`
+  database with test-only storage. The 23 Dec full run used the Docker Compose MySQL 8.4 / Java 21
+  profile (`docker compose --profile test run --rm backend-test`) and took 6m54s.
+- Database: Flyway **V1–V17**; 33 application tables, 33 PK constraints, 59 FKs, 119 indexes, 21
+  unique constraints, 33 CHECK constraints; `schema.sql`/`seed.sql` snapshots aligned; **24/24**
   database checks pass; 7 orphan-FK probes rejected with MySQL 1452; `system_settings` has 15 seeded
   rows (16 after the app writes `matching.applied_configuration`); 7 matching factor types.
-- Frontend: **53 Vitest tests in 12 files**, `vue-tsc --noEmit` passes, production build passes.
+- Frontend: **56/56** Vitest tests pass across 12 files, `npm run typecheck` and `npm run build`
+  pass (23 Dec 2026).
+- API error contract: `AuthExceptionHandler` now also maps binding/conversion errors, missing
+  parameters/parts, unsupported methods/media types, missing resources and unexpected failures to
+  the same safe `{timestamp,status,code,message}` envelope; covered by
+  `ApiErrorContractIntegrationTest` (400 `INVALID_PARAMETER`, 400 `INVALID_REQUEST_BODY`, 415
+  `UNSUPPORTED_MEDIA_TYPE`).
+- Frontend edit flow: owner reports now include `storageLocationId` so editing a found report
+  prefills its current storage location; the Withdraw action is hidden when the report state cannot
+  be withdrawn.
+- Frontend: **56 Vitest tests in 12 files**, `vue-tsc --noEmit` passes, production build passes.
 - E2E: the previous run passed **72/72** API-level scenarios through the Vite proxy against an
   isolated freshly migrated + sample-seeded database; the script now sends the claimant declaration
   and typed-signature fields and checks the stored declaration. It was not re-run against the live

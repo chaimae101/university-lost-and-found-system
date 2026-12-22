@@ -49,7 +49,7 @@ flowchart LR
   end
 
   subgraph DataTier["Data and files"]
-    MySQL[("MySQL 8.4 / InnoDB<br/>Flyway V1–V16 · 33 tables")]
+    MySQL[("MySQL 8.4-compatible / InnoDB<br/>Flyway V1–V17 · 33 tables")]
     ReportFiles[("Report image store<br/>opaque 32-hex keys")]
     EvidenceFiles[("Private claim evidence store<br/>separate directory · no-store downloads")]
   end
@@ -106,13 +106,13 @@ flowchart LR
 
 | Module | Responsibility |
 |---|---|
-| `auth`, `security` | Registration/login/logout, BCrypt(12), JWT cookie/bearer resolver, `CookieCsrfGuardFilter` + CSRF, CORS, revocation, roles, one-time bootstrap, profile and affiliation |
-| `reports` | Public search/detail, owner CRUD/withdrawal/recovery, moderation, report image upload/replace/remove, default placeholder catalogue, reference data |
+| `auth`, `security` | Registration/login/logout, BCrypt(12), JWT cookie/bearer resolver with `ver` session-version validation, `CookieCsrfGuardFilter` + CSRF, CORS, revocation, roles, one-time bootstrap, profile and affiliation |
+| `reports` | Public search/detail, owner CRUD/withdrawal/recovery, moderation, published-edit re-moderation, report image upload/replace/remove, default placeholder catalogue, audited reference data, scheduled expiry sweep (`ReportExpiryService`/`ReportExpiryScheduler`) |
 | `matches` | `rules-v3` 7-factor scoring, content-based image features and bounded cache, snapshot fingerprints, thresholds/weights, reconciliation, async worker and periodic repair, user dismissals, staff/admin review |
 | `claims` | Private submissions, evidence storage/download (`no-store`), status transitions, claimant responses |
 | `safekeeping` | Custody events, current custody projection, availability transitions, valuable-item guidance settings |
 | `handovers` | Scheduling, cancellation, completion, conflict-of-interest checks, custody/item state |
-| `notifications` | Transactional persistence with dedupe keys, REST inbox, unread counts, after-commit STOMP push, JWT handshake interceptor |
+| `notifications` | Transactional persistence with dedupe keys, STAFF + ADMIN claim-review recipients, expiry/archive notifications, REST inbox, unread counts, after-commit STOMP push, JWT handshake interceptor |
 | `analytics` | Seven read-only SQL aggregate endpoints for overview, breakdowns, and activity |
 | `audit` | Filterable admin timeline over `audit_logs` |
 | `web` | `GET /healthz` liveness endpoint and `SpaForwardController` SPA shell forwarding |
@@ -125,9 +125,10 @@ truth.
 
 ### 2.3 Data tier
 
-MySQL 8.4/InnoDB, utf8mb4, UTC connection semantics. Flyway migrations V1–V16 are the schema source
-of truth: 33 application tables, 33 primary-key constraints, 59 foreign keys, 118 indexes, 21 unique
-constraints, and 33 CHECK constraints. `database/schema.sql` is a generated snapshot aligned with
+MySQL 8.4-compatible/InnoDB (Compose bundle MySQL 8.4; Railway MySQL 9.7), utf8mb4, UTC
+connection semantics. Flyway migrations V1–V17 are the schema source of truth: 33 application
+tables, 33 primary-key constraints, 59 foreign keys, 119 indexes, 21 unique constraints, and 33
+CHECK constraints. `database/schema.sql` is a generated snapshot aligned with
 the migrations; `database/seed.sql` is the V2 reference snapshot. Private evidence bytes live
 outside MySQL and the public web root in a separate directory; report image bytes live in a separate
 report-image store, and the database stores opaque keys, hashes, and validated metadata.
@@ -136,11 +137,11 @@ report-image store, and the database stores opaque keys, hashes, and validated m
 
 ## 3. Relational model
 
-Fresh V1–V16 schema: **33 application tables**. V9 adds university affiliation/verification,
+Fresh V1–V17 schema: **33 application tables**. V9 adds university affiliation/verification,
 campus-location verification metadata, the valuable-item flag, and staff storage assignments; V10
 adds notification dedupe keys, one-current-snapshot uniqueness, the characteristics factor, and the
 reconciliation setting; V11 adds visual/contextual matching (`rules-v3`, `IMAGE` factor, new
-weights); V12 adds `item_images.image_origin` provenance and `ix_item_images_report_origin`; V13 adds the explicit unknown-location flag/CHECK and nullable location description; V14 adds `claim_declarations`; V15 adds previous-state columns to `custody_events` and backfills them; V16 replaces artificial sample-data wording in reserved demo rows without touching user-created rows.
+weights); V12 adds `item_images.image_origin` provenance and `ix_item_images_report_origin`; V13 adds the explicit unknown-location flag/CHECK and nullable location description; V14 adds `claim_declarations`; V15 adds previous-state columns to `custody_events` and backfills them; V16 replaces artificial sample-data wording in reserved demo rows without touching user-created rows; V17 adds `users.auth_version` (JWT session invalidation), `item_reports.expiry_warning_sent_at`, and `ix_reports_expiry (publication_status, expires_at)`.
 
 ```mermaid
 erDiagram
@@ -159,6 +160,7 @@ erDiagram
         varchar department
         varchar affiliation_status
         varchar account_status
+        int auth_version "JWT session version"
         varchar verification_note
         bigint verified_by FK
         datetime verified_at
@@ -223,6 +225,7 @@ erDiagram
         datetime occurred_at
         varchar publication_status
         datetime expires_at
+        datetime expiry_warning_sent_at "nullable"
         datetime created_at
         datetime updated_at
     }
@@ -517,7 +520,7 @@ erDiagram
   and unique `(recipient_id, dedupe_key)` prevents duplicate inbox rows.
 - **Append-only histories:** report status, item state, lost recovery, custody, claim status,
   claimant responses, match review, handover status, and audit.
-- **Schema breadth:** 33 tables, 33 primary-key constraints, 59 foreign keys, 118 indexes, 21 unique
+- **Schema breadth:** 33 tables, 33 primary-key constraints, 59 foreign keys, 119 indexes, 21 unique
   constraints, and 33 CHECK constraints, all InnoDB/utf8mb4.
 
 ### 3.2 Separate state machines
@@ -532,9 +535,12 @@ stateDiagram-v2
         IN_REVIEW --> PUBLISHED
         SUBMITTED --> REJECTED
         IN_REVIEW --> REJECTED
-        PUBLISHED --> EXPIRED
-        PUBLISHED --> ARCHIVED
-        PUBLISHED --> WITHDRAWN
+        SUBMITTED --> WITHDRAWN : owner withdraws
+        IN_REVIEW --> WITHDRAWN : owner withdraws
+        PUBLISHED --> EXPIRED : staff expires
+        PUBLISHED --> ARCHIVED : staff archives or automatic expiry sweep
+        PUBLISHED --> WITHDRAWN : owner withdraws
+        PUBLISHED --> IN_REVIEW : owner edits public details or photos
     }
     state "Found-item availability" as Item {
         [*] --> AWAITING_STORAGE
@@ -559,14 +565,15 @@ stateDiagram-v2
     }
     state "Handover" as Handover {
         [*] --> SCHEDULED
-        SCHEDULED --> CANCELLED
-        CANCELLED --> SCHEDULED : reschedule
-        SCHEDULED --> COMPLETED
+        SCHEDULED --> CANCELLED : cancel
+        SCHEDULED --> COMPLETED : complete
     }
 ```
 
 Report publication, item availability, claim review, custody, and handover are separate. Approval
-reserves but does not return; only completed handover sets `RETURNED`.
+reserves but does not return; only completed handover sets `RETURNED`. A cancelled handover row is
+terminal: rescheduling creates a new `handover_records` row in `SCHEDULED` state, while the previous
+cancelled attempt remains stored as `CANCELLED`.
 
 ### 3.3 Claim declaration, custody, publishing, and availability flows
 
@@ -812,10 +819,11 @@ factors (all weights live in `system_settings`, default values shown):
 - Failed runs are retried up to 3 attempts with a 1.5 s retry delay; exhausted or rejected work is
   kept in a repair set, and a periodic repair task runs every 5 minutes.
 - A stored configuration signature (algorithm version + weights + thresholds) is checked on
-  matching reads/writes. Threshold/weight changes trigger reconciliation, and `PUT
+  matching reads/writes. Threshold changes trigger reconciliation, and `PUT
   /api/v1/admin/matching/settings` also reconciles immediately: lowering the minimum shows newly
-  eligible pairs, raising it retires pairs below the minimum, and weight changes produce fresh
-  snapshots. Startup reconciliation runs when the stored version/signature differs
+  eligible pairs and raising it retires pairs below the minimum. Factor weights are read-only in the
+  API/UI; operator-side changes in `system_settings` change the configuration signature and produce
+  fresh snapshots on reconciliation. Startup reconciliation runs when the stored version/signature differs
   (`matching.reconciled_version` / `matching.applied_configuration`), and administrators can call
   the reconcile endpoint on demand.
 - Match list/detail and admin list use batched queries (suggestions, reports, factors, dismissals)
@@ -872,7 +880,11 @@ stack traces or confidential content.
 ## 6. Security and privacy design
 
 - BCrypt(12) password hashes; JWT HS256 signed with a ≥32-byte Base64 secret; 15-minute default
-  lifetime; issuer, timestamp, and revocation validation.
+  lifetime; issuer, timestamp, revocation, active-account and `auth_version` validation. Every token
+  carries `ver` = `users.auth_version`; each decode checks that the account is `ACTIVE` and the
+  version matches, so suspension, reactivation and STAFF grant/revoke invalidate existing tokens
+  immediately (`401`) instead of waiting for the TTL. A `401` clears the stale `LF_ACCESS` cookie,
+  and the public auth entry points ignore stale cookies/tokens so signing in again works.
 - Browser JWT in HttpOnly cookie `LF_ACCESS` scoped to `/api/v1`, `SameSite=Strict`, `Secure` when
   `COOKIE_SECURE=true`; the resolver also accepts an explicit `Authorization: Bearer` header for
   tools/tests. Sign-out stores only the JWT `jti` and expiry in `revoked_tokens`.
@@ -902,7 +914,10 @@ stack traces or confidential content.
 
 ## 7. Notification design
 
-1. Domain service writes the notification in the same transaction as the workflow change.
+1. Domain service writes the notification in the same transaction as the workflow change. New
+   claim submissions notify every active `STAFF` and `ADMIN` account with dedupe key
+   `claim-review:{claimId}`; report-lifecycle events include `REPORT_MODERATED`, `REPORT_EXPIRING`
+   and `REPORT_ARCHIVED`.
 2. The repository inserts with a logical per-recipient `dedupe_key`; a database unique constraint on
    `(recipient_id, dedupe_key)` and an idempotent lookup return the existing row on replay, so only
    the first insert pushes or creates a notification record.
@@ -928,7 +943,10 @@ destinations use the numeric user ID as the STOMP principal.
 - The SPA renders charts with Chart.js, accessible labels, readable empty states when data is
   absent, and a `<details>` data table for every chart.
 - Audit is append-only, admin-only, and filterable by action, resource type/id, actor, and inclusive
-  dates; actor display names are joined for readability.
+  dates; actor display names are joined for readability. Reference-data mutations (categories,
+  campus locations, storage locations) write `CATEGORY_*`, `CAMPUS_LOCATION_*` and
+  `STORAGE_LOCATION_*` audit rows with the acting administrator; automatic expiry archive writes
+  `REPORT_ARCHIVED_AUTOMATICALLY` with a null system actor.
 
 ## 9. Frontend design
 
@@ -1164,7 +1182,11 @@ flowchart LR
   settings-signature checks make convergence reliable for a single instance.
 - Trade-off: local filesystem report-image and evidence stores are packaged as persistent Docker
   volumes; production-grade private object storage is not yet integrated.
-- Known gaps: archive/expiry automation, private object storage integration, and browser-driven
+- Known gaps: restoring/reopening archived reports, an expiry-settings UI, matching-weight editing
+  (weights are read-only; thresholds are configurable), automated `revoked_tokens` cleanup,
+  `staff_storage_locations` enforcement, private object storage integration, and browser-driven
   automated E2E suites; the public Railway deployment runs on a Trial workspace with a
-  Railway-provided `*.up.railway.app` domain and a single app instance. The API also exposes a
+  Railway-provided `*.up.railway.app` domain and a single app instance. The last cloud verification
+  (`d25e245`, schema V16) predates the local V17/audit/Phase 3 improvements, which are not yet
+  cloud-verified on Railway. The API also exposes a
   generated OpenAPI 3.1 document (`/v3/api-docs`) and Swagger UI (`/swagger-ui/index.html`).
