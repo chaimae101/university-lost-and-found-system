@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nodeEnv = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 import { ApiError, api } from '../lib/api'
+import { useToastStore } from '../stores/toast'
 import ReportEditView from '../views/ReportEditView.vue'
 import type { OwnedReport } from '../types/api'
 
@@ -20,9 +21,32 @@ vi.mock('../stores/reference', () => ({
   useReferenceStore: () => ({
     categories: [{ categoryId: 1, code: 'ELECTRONICS', displayName: 'Electronics' }],
     locations: [],
-    storageLocations: [],
-    arrangements: [],
-    arrangement: () => undefined,
+    storageLocations: [
+      { storageLocationId: 4, code: 'LIB', displayName: 'Library cabinet', campusLocationId: 1 },
+    ],
+    arrangements: [
+      {
+        arrangementId: 1,
+        code: 'DESIGNATED_OFFICE',
+        displayName: 'Designated office',
+        instructions: 'Hand the item to the designated office.',
+        requiresCustodian: true,
+        reporterMayBeCustodian: false,
+        requiresStorageLocation: true,
+      },
+    ],
+    arrangement: (code: string) =>
+      code === 'DESIGNATED_OFFICE'
+        ? {
+            arrangementId: 1,
+            code: 'DESIGNATED_OFFICE',
+            displayName: 'Designated office',
+            instructions: 'Hand the item to the designated office.',
+            requiresCustodian: true,
+            reporterMayBeCustodian: false,
+            requiresStorageLocation: true,
+          }
+        : undefined,
     load: vi.fn().mockResolvedValue(undefined),
   }),
 }))
@@ -42,16 +66,17 @@ const report: OwnedReport = {
   recoveryStatus: null,
   foundItemStatus: null,
   storageArrangementCode: null,
+  storageLocationId: null,
   valuable: false,
   images: [],
 }
 
 const originalTz = nodeEnv.TZ
 
-function mountView() {
+function mountView(pinia = createPinia()) {
   return mount(ReportEditView, {
     global: {
-      plugins: [createPinia()],
+      plugins: [pinia],
       stubs: {
         RouterLink: { template: '<a><slot /></a>' },
         ReportImageManager: true,
@@ -109,6 +134,60 @@ describe('ReportEditView date/time handling', () => {
 
     const payload = putSpy.mock.calls[0][1] as Record<string, unknown>
     expect(payload.occurredAt).toBe('2026-12-15T13:00:00')
+    wrapper.unmount()
+  })
+
+  it('warns that editing a published report sends it back to moderation', async () => {
+    const pinia = createPinia()
+    vi.spyOn(api, 'get').mockResolvedValue({ data: report } as never)
+    vi.spyOn(api, 'put').mockResolvedValue({
+      data: { ...report, publicationStatus: 'IN_REVIEW' },
+    } as never)
+
+    const wrapper = mountView(pinia)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Changing its public details or photos sends it back to moderation')
+    const manager = wrapper.findComponent({ name: 'ReportImageManager' })
+    expect(manager.props('publicationStatus')).toBe('PUBLISHED')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const toasts = useToastStore(pinia).messages.map((toast) => toast.message)
+    expect(toasts).toContain('Report updated and sent back to moderation for review.')
+    expect(wrapper.text()).not.toContain('This report is published.')
+    wrapper.unmount()
+  })
+
+  it('prefills the current storage location when editing a found report', async () => {
+    const foundReport: OwnedReport = {
+      ...report,
+      reportKind: 'FOUND',
+      recoveryStatus: null,
+      foundItemStatus: 'AWAITING_STORAGE',
+      storageArrangementCode: 'DESIGNATED_OFFICE',
+      storageLocationId: 4,
+    }
+    vi.spyOn(api, 'get').mockResolvedValue({ data: foundReport } as never)
+    const putSpy = vi.spyOn(api, 'put').mockResolvedValue({ data: foundReport } as never)
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const storageSelect = wrapper
+      .findAll('label')
+      .find((label) => label.text().includes('Storage location'))
+      ?.find('select')
+    expect(storageSelect).toBeTruthy()
+    expect((storageSelect!.element as HTMLSelectElement).value).toBe('4')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const payload = putSpy.mock.calls[0][1] as Record<string, unknown>
+    expect(payload.storageArrangementCode).toBe('DESIGNATED_OFFICE')
+    expect(payload.storageLocationId).toBe(4)
     wrapper.unmount()
   })
 

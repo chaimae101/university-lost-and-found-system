@@ -58,6 +58,7 @@ function context(overrides: Partial<ReportReviewContext> = {}): ReportReviewCont
       recoveryStatus: null,
       foundItemStatus: 'AWAITING_STORAGE',
       storageArrangementCode: 'DESIGNATED_OFFICE',
+      storageLocationId: null,
       valuable: false,
       images: notice.images,
       imageOrigin: 'USER_UPLOAD',

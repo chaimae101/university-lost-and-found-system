@@ -57,7 +57,7 @@ function fill(data: OwnedReport): void {
   originalOccurredAtInput.value = form.occurredAt
   form.privateIdentifiers = data.privateIdentifiers ?? ''
   form.storageArrangementCode = data.storageArrangementCode ?? ''
-  form.storageLocationId = ''
+  form.storageLocationId = data.storageLocationId ? String(data.storageLocationId) : ''
   form.valuable = data.valuable
 }
 
@@ -66,6 +66,10 @@ function applyImages(images: ReportImage[], origin?: ReportImageOrigin): void {
   report.value.images = images
   report.value.imageOrigin =
     origin ?? (images.length ? 'USER_UPLOAD' : report.value.defaultImageKey ? 'DEFAULT' : 'NONE')
+  // The server returns any published report to moderation when its photos change.
+  if (report.value.publicationStatus === 'PUBLISHED') {
+    report.value.publicationStatus = 'IN_REVIEW'
+  }
 }
 
 async function load(): Promise<void> {
@@ -96,6 +100,7 @@ async function save(): Promise<void> {
     error.value = 'Choose a storage location for this arrangement.'
     return
   }
+  const wasPublished = report.value.publicationStatus === 'PUBLISHED'
   saving.value = true
   try {
     const { data } = await api.put<OwnedReport>(`/api/v1/reports/${report.value.reportId}`, {
@@ -119,7 +124,11 @@ async function save(): Promise<void> {
       valuable: report.value.reportKind === 'FOUND' ? form.valuable : null,
     })
     fill(data)
-    toasts.push('Report updated.', 'success')
+    if (wasPublished && data.publicationStatus === 'IN_REVIEW') {
+      toasts.push('Report updated and sent back to moderation for review.', 'success')
+    } else {
+      toasts.push('Report updated.', 'success')
+    }
   } catch (caught) {
     error.value = errorMessage(caught)
   } finally {
@@ -155,15 +164,24 @@ onMounted(async () => {
         <p class="eyebrow">Edit report no. {{ report.reportId }}</p>
         <h1>{{ report.title }}</h1>
         <p class="page-header-description">
-          You can update the public details and photos while the report can still be edited. Once a
-          found item has an active claim or handover, these report details are locked. The item's
-          physical custody location can still be updated by staff from the safekeeping screen.
+          You can update the public details and photos while the report can still be edited. If the
+          report is already published, changing its public details or photos sends it back to
+          moderation until staff approve it again. Once a found item has an active claim or
+          handover, these report details are locked. The item's physical custody location can still
+          be updated by staff from the safekeeping screen.
         </p>
       </header>
 
       <div v-if="!editable" class="notice notice-info">
         <ShieldCheck :size="18" aria-hidden="true" />
         This report can't be edited at this stage. You can still view it in My reports.
+      </div>
+
+      <div v-if="report.publicationStatus === 'PUBLISHED'" class="notice notice-info">
+        <ShieldCheck :size="18" aria-hidden="true" />
+        This report is published. Changing its public details or photos sends it back to moderation
+        (In review), so it is hidden from public search and matches until staff approve it again.
+        Editing only the private identifiers keeps it published.
       </div>
 
       <div class="notice-form">
@@ -279,6 +297,7 @@ onMounted(async () => {
               :category-code="report.categoryCode"
               :default-image-key="report.defaultImageKey"
               :image-origin="report.imageOrigin"
+              :publication-status="report.publicationStatus"
               @updated="applyImages"
             />
             <p class="privacy-stamp">

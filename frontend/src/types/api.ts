@@ -86,7 +86,7 @@ export interface StorageArrangementOption {
   arrangementId: number
   code: string
   displayName: string
-  instructions: string
+  instructions: string | null
   requiresCustodian: boolean
   reporterMayBeCustodian: boolean
   requiresStorageLocation: boolean
@@ -134,6 +134,7 @@ export interface OwnedReport {
   recoveryStatus: string | null
   foundItemStatus: string | null
   storageArrangementCode: string | null
+  storageLocationId?: number | null
   valuable: boolean
   images: ReportImage[]
   imageOrigin?: ReportImageOrigin

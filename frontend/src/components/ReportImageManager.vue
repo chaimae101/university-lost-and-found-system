@@ -15,6 +15,7 @@ const props = defineProps<{
   categoryCode?: string | null
   defaultImageKey?: string | null
   imageOrigin?: ReportImageOrigin | null
+  publicationStatus?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -48,6 +49,10 @@ function validateFile(file: File): void {
 
 function emitUpdated(images: ReportImage[]): void {
   emit('updated', images, imageOriginAfterChange(images, props.defaultImageKey))
+}
+
+function moderationSuffix(): string {
+  return props.publicationStatus === 'PUBLISHED' ? ' Sent back to moderation for review.' : ''
 }
 
 async function upload(event: Event): Promise<void> {
@@ -85,7 +90,10 @@ async function upload(event: Event): Promise<void> {
       }
     }
     if (uploaded > 0) {
-      toasts.push(`${uploaded} photo${uploaded === 1 ? '' : 's'} uploaded.`, 'success')
+      toasts.push(
+        `${uploaded} photo${uploaded === 1 ? '' : 's'} uploaded.${moderationSuffix()}`,
+        'success',
+      )
     }
     if (failures.length) {
       error.value = `Could not upload ${failures.length === 1 ? '1 photo' : `${failures.length} photos`} — ${failures.join('; ')}`
@@ -122,7 +130,7 @@ async function replaceSelected(event: Event): Promise<void> {
       { headers: { 'Content-Type': 'multipart/form-data' } },
     )
     emitUpdated(uploads.value.map((image) => (image.imageId === imageId ? data : image)))
-    toasts.push('Photo replaced.', 'success')
+    toasts.push(`Photo replaced.${moderationSuffix()}`, 'success')
   } catch (caught) {
     error.value = errorMessage(caught)
     toasts.push(error.value, 'error')
@@ -138,7 +146,7 @@ async function remove(imageId: number): Promise<void> {
   try {
     await api.delete(`/api/v1/reports/${props.reportId}/images/${imageId}`)
     emitUpdated(uploads.value.filter((image) => image.imageId !== imageId))
-    toasts.push('Photo removed.', 'success')
+    toasts.push(`Photo removed.${moderationSuffix()}`, 'success')
   } catch (caught) {
     error.value = errorMessage(caught)
     toasts.push(error.value, 'error')

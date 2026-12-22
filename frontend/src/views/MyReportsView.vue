@@ -161,6 +161,18 @@ async function openFromQuery(): Promise<void> {
   await openDetails(reportId)
 }
 
+function canWithdraw(report: OwnedReport): boolean {
+  if (!['SUBMITTED', 'IN_REVIEW', 'PUBLISHED'].includes(report.publicationStatus)) return false
+  if (report.reportKind === 'LOST' && report.recoveryStatus === 'RECOVERED') return false
+  if (
+    report.reportKind === 'FOUND' &&
+    ['RESERVED_FOR_COLLECTION', 'RETURNED'].includes(report.foundItemStatus ?? '')
+  ) {
+    return false
+  }
+  return true
+}
+
 async function withdraw(report: OwnedReport): Promise<void> {
   if (!window.confirm(`Withdraw “${report.title}” from the public board?`)) return
   try {
@@ -361,7 +373,7 @@ watch(
               <Undo2 :size="16" aria-hidden="true" /> Mark recovered
             </button>
             <button
-              v-if="!['WITHDRAWN', 'ARCHIVED', 'EXPIRED'].includes(report.publicationStatus)"
+              v-if="canWithdraw(report)"
               class="button button-ghost button-compact danger-text"
               type="button"
               @click="withdraw(report)"
@@ -475,7 +487,7 @@ watch(
               Mark recovered
             </button>
             <button
-              v-if="!['WITHDRAWN', 'ARCHIVED', 'EXPIRED'].includes(selected.publicationStatus)"
+              v-if="canWithdraw(selected)"
               class="button button-secondary danger-text"
               type="button"
               @click="withdraw(selected)"

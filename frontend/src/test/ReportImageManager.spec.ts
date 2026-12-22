@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import ReportImageManager from '../components/ReportImageManager.vue'
 import { ApiError, api } from '../lib/api'
+import { useToastStore } from '../stores/toast'
 import type { ReportImage } from '../types/api'
 
 function image(imageId: number): ReportImage {
@@ -20,9 +21,9 @@ function png(name: string): File {
   return new File(['fake-image-bytes'], name, { type: 'image/png' })
 }
 
-function mountManager(images: ReportImage[] = []) {
+function mountManager(images: ReportImage[] = [], publicationStatus?: string) {
   return mount(ReportImageManager, {
-    props: { reportId: 55, images, editable: true },
+    props: { reportId: 55, images, editable: true, publicationStatus },
     global: { plugins: [createPinia()] },
   })
 }
@@ -80,6 +81,22 @@ describe('ReportImageManager batch upload', () => {
     const emitted = wrapper.emitted('updated')
     expect(emitted?.[emitted.length - 1]?.[0]).toEqual([image(103), image(104)])
     expect(wrapper.text()).not.toContain('Could not upload')
+    wrapper.unmount()
+  })
+
+  it('tells the owner that photo changes on a published report return to moderation', async () => {
+    const pinia = createPinia()
+    vi.spyOn(api, 'post').mockResolvedValue({ data: image(105) } as never)
+    const wrapper = mount(ReportImageManager, {
+      props: { reportId: 55, images: [], editable: true, publicationStatus: 'PUBLISHED' },
+      global: { plugins: [pinia] },
+    })
+
+    await selectFiles(wrapper, [png('review.png')])
+    await flushPromises()
+
+    const messages = useToastStore(pinia).messages.map((toast) => toast.message)
+    expect(messages).toContain('1 photo uploaded. Sent back to moderation for review.')
     wrapper.unmount()
   })
 
