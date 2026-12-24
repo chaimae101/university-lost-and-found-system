@@ -6,7 +6,7 @@
 | Deployment date | 22 December 2026 (UTC) |
 | Git branch | `final-submission` |
 | Deployed commit | `d25e245900b93e7c2efa17827be6b8b34cfcc547` (`d25e245`) |
-| Repository | `github.com/chaimae101/university-lost-and-found-system` (private) |
+| Repository | `github.com/chaimae101/university-lost-and-found-system` (public since 24 December 2026; private at verification time) |
 | Provider / region | Railway, project `mindful-elegance` (id `893ce786-476a-4eb9-b9e1-07e50d3f651f`), environment `production`, region `europe-west4` / `ams` |
 | Build method | Root `Dockerfile` (multi-stage: `node:24-alpine` → `maven:3.9.12-eclipse-temurin-21` → `eclipse-temurin:21-jre`) |
 | Deployment result | **Succeeded** — first deploy `89b8e0a2-b9b4-4976-98d0-ec50e0354c90` (SUCCESS), restart/redeploy `77c7f155-6195-4f17-9001-4920a283ddb8` (SUCCESS) |
@@ -24,7 +24,7 @@
 ### Railway-specific adjustments made
 
 - **Volume permissions (code fix, commit `d25e245`)**: Railway mounts volumes as `root`, while the image runs as the unprivileged `app` user. `Dockerfile` now copies `docker-entrypoint.sh`; at container start the entrypoint creates the two upload directories under `/data`, fixes ownership to `app:app`, and drops privileges with `setpriv --reuid=app --regid=app --init-groups` before launching Java. Verified locally in the built image against pre-existing root-owned files, and in Railway (uploads persisted across a redeploy/restart).
-- **GitHub App**: the "Railway App" GitHub App was installed on the single repository `chaimae101/university-lost-and-found-system` so Railway can read the private repo.
+- **GitHub App**: the "Railway App" GitHub App was installed on the single repository `chaimae101/university-lost-and-found-system` so Railway could read the repository while it was private. The repository was made public on 24 December 2026; the existing Railway connection remains valid.
 - **Branch**: the service deploy trigger was connected to `final-submission` (`serviceConnect`), because the first automatic deploy attempted the repository default branch (`main`, old commit `9bf5ab9`). Subsequent deployments built `final-submission` @ `d25e245`.
 - **Build**: with the Dockerfile present on `final-submission`, Railway ran the Dockerfile build (`[internal] load build definition from Dockerfile`, node/maven/jre stages). The service instance has `dockerfilePath: Dockerfile`, healthcheck `/healthz` (timeout 120 s), restart policy `ON_FAILURE` × 10.
 - **Environment variables** (names only; secrets generated fresh, never reused from `.env` or sample data):

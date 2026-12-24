@@ -621,25 +621,27 @@ and a browser test suite. Thank you — we are happy to take questions."
 | **Async recompute & reconciliation** | Post-commit work on a bounded worker in a fresh `READ_COMMITTED` transaction; max 3 attempts with 1.5 s delay; failures kept in a repair set retried every 5 minutes; queued work deduped; reading matches checks a settings signature and reconciles thresholds/weights before returning results. | `MatchingRecomputeSchedulerTest`, `MatchingIntegrationTest` threshold/weight tests, E2E polling |
 | **Uploads & limits** | Report photos PNG/JPEG/WebP by content, 5 files × 5 MiB; claim evidence PNG/JPEG/PDF 5 × 5 MiB; private evidence store with owner/admin-only `no-store` downloads; images over 36M pixels or 12,000 px/side rejected before decode; corrupt files skipped; LRU cache of 512 without caching failures. | `ReportIntegrationTest`, `ClaimAndSafekeepingIntegrationTest`, `ImageFeatureExtractorTest`, `ImageFeatureServiceTest` |
 | **Concurrency** | Report row lock for photo uploads, claim/handover row locks and generated unique keys for one active claim, one non-cancelled handover, one completed handover, one current match snapshot; concurrent publish tested for one suggestion and one notification per owner. | `ReportIntegrationTest.concurrentPhotoUploadsCannotExceedTheFivePhotoLimit`, `HandoverIntegrationTest`, `MatchingIntegrationTest` |
-| **Tests & evidence** | 127 backend (84 integration + 43 unit), 24 DB checks, 56 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec; script updated), Chromium browser checks, 21 screenshots, production bundle local smoke, Railway cloud verification 105/105 main + 14/14 after restart (22 Dec, schema V16). | Slide 13; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/`; `docs/testing/evidence/railway-cloud-verification.md` |
-| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 18 finalization commits by Chaima under local `chaimae101` (74 commits on `main` at hand-off; 82 commits through `7002b1b`; V17/audit and Phase 3 finalization commits follow, delivered on `origin/final-submission`). `origin/main` is still the old 23-commit history and has not been force-pushed; alignment needs explicit authorization. | `docs/CONTRIBUTION_PLAN.md` |
-| **Deployment status** | **Live on Railway: https://app-production-5fd7a090.up.railway.app** (branch `final-submission`, commit `d25e245`, root `Dockerfile`; one app service, private Railway MySQL, `/data` volume, Railway HTTPS edge). Verified 105/105 main + 14/14 after restart, plus real-browser login/CSRF, live `wss://` WebSocket notification, analytics and admin-claims checks. Self-hosted `compose.prod.yaml` + Caddy bundle locally verified only. Limits: Trial workspace, Railway-provided domain, single instance, Swagger/OpenAPI enabled by default. | Slide 14; `docs/testing/evidence/railway-cloud-verification.md`; §10–§10.1 of `TEST_REPORT.md`; `docs/DEPLOYMENT.md` §2 |
+| **Tests & evidence** | 128 backend (85 integration + 43 unit), 24 DB checks, 57 Vitest, typecheck + build, 72/72 live E2E on a fresh `lost_found_e2e` DB (21 Dec; script updated), Chromium browser checks, 21 screenshots, production bundle local smoke, Railway cloud verification 105/105 main + 14/14 after restart (22 Dec, schema V16); final V17 + returned-image privacy fix at `50d27b1` deployed and live-checked 24 Dec 2026 (cloud script not re-run after `50d27b1`). | Slide 17; `docs/testing/TEST_REPORT.md`; `docs/testing/e2e/`; `docs/testing/evidence/railway-cloud-verification.md` |
+| **Git contributions** | Team-phase history: 56 commits mapped 20/13/12/11 after a 15 Dec author-metadata rewrite (backup refs `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main`); plus 29 finalization/fix commits by Chaima under local `chaimae101` (85 commits through `ca5d7b1`; `50d27b1` adds the final returned-image privacy fix and tests, with the final documentation/submission-record commit on top; delivered on `origin/final-submission`, the default branch). `origin/main` is the preserved old 23-commit history; no force-push was performed. The repository is public since 24 Dec 2026. | `docs/CONTRIBUTION_PLAN.md` |
+| **Deployment status** | **Live on Railway: https://app-production-5fd7a090.up.railway.app** (branch `final-submission`, final fix commit `50d27b1`, root `Dockerfile`; one app service, private Railway MySQL, `/data` volume, Railway HTTPS edge). Verified 105/105 main + 14/14 after restart on 22 Dec (commit `d25e245`, schema V16), plus real-browser login/CSRF, live `wss://` WebSocket notification, analytics and admin-claims checks; final V17 + image-privacy deployment `50d27b1` health/API/frontend bundle live-checked 24 Dec 2026 (cloud script not re-run after `50d27b1`). Self-hosted `compose.prod.yaml` + Caddy bundle locally verified only. Limits: Trial workspace, Railway-provided domain, single instance, Swagger/OpenAPI enabled by default. | Slide 17/20; `docs/testing/evidence/railway-cloud-verification.md`; ?19 of `TEST_REPORT.md`; `docs/DEPLOYMENT.md` ?2 |
 
 ## Presenter honesty checklist
 
 - Claim only the verified public deployment and URL: **https://app-production-5fd7a090.up.railway.app**
   (Railway Trial workspace, Railway-provided domain, single instance; no custom domain or paid plan).
   Do not claim the self-hosted Caddy profile was run on a public VPS.
-- Do **not** say the remote is up to date: `origin/main` is old history; push/force-push requires
-  explicit authorization.
+- Use `final-submission` (the public default branch) for the final code; `origin/main` is preserved
+  old history and no force-push was performed.
 - Say "heuristic" for matching, "byte-identical" for duplicate detection, and "API-level script +
   manual Chromium checks" for browser/E2E evidence (the npm suite is unit/component).
-- Quote the final numbers only: **127** backend tests (84 integration + 43 unit), **24** DB checks,
-  **56** Vitest, **72/72** E2E (21 Dec), **21** fresh screenshots; current schema is **V1–V17**
-  (the last cloud verification is commit `d25e245`, schema V16; V17 is not yet cloud-verified on
-  Railway and re-verification is required after deployment).
-- The final ZIP is being prepared per the instructor's naming convention; team size 4 vs the
-  two-StudentID pattern is to confirm with the instructor.
+- Quote the final numbers only: **128** backend tests (85 integration + 43 unit), **24** DB checks,
+  **57** Vitest, **72/72** E2E (21 Dec), **105/105 + 14/14** cloud checks (22 Dec, commit `d25e245`,
+  schema V16), **21** fresh screenshots; current schema is **V1?V17**. Final commit `50d27b1` was
+  deployed and live-checked on 24 Dec 2026 (health/API/returned-image privacy/frontend bundle); the
+  full cloud script was not re-run after `50d27b1`.
+- The final ZIP is `Group20.zip` for the officially confirmed four-member Group 20 team: Chaima Abouhas
+  (202353080182), Bouchra Ouakili (202353080134), Ilyass Ougaaddi (202353080183) and Ghita Sadek
+  (202353080187).
 
 ## Post-delivery improvements (22 December 2026)
 

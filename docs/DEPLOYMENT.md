@@ -48,8 +48,9 @@ app volume are separate Railway resources; the database is never exposed publicl
 ### 2.2 Procedure
 
 1. **GitHub access.** In Railway, connect GitHub through the **Railway App** GitHub App and grant
-   it access to the single repository `chaimae101/university-lost-and-found-system` (the repository
-   is private; without this, Railway cannot list or clone it).
+   it access to the repository `chaimae101/university-lost-and-found-system`. The repository was
+   private during the original deployment setup; it is public as of 24 December 2026, and the
+   existing Railway GitHub connection remains valid.
 2. **Create the project and MySQL.** Create a Railway project and add a **MySQL** service. Confirm
    its injected variables in the service's Variables tab: `MYSQLHOST` (`mysql.railway.internal`),
    `MYSQLPORT` (`3306`), `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` (`railway`). Keep the MySQL

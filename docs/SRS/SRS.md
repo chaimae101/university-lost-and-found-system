@@ -10,7 +10,7 @@
 | Date | 25 December 2026 |
 | Team | Group 20 — Chaima Abouhas (Team Leader), Ilyass Ougaaddi, Ghita Sadek, Bouchra Ouakili |
 | Group | Group 20 |
-| Repository | `https://github.com/chaimae101/university-lost-and-found-system` (private) |
+| Repository | `https://github.com/chaimae101/university-lost-and-found-system` (public) |
 | Stack | Vue 3 + TypeScript SPA (Vite 8); Spring Boot 4.2 / Java 21 REST API; MySQL 8.4-compatible / InnoDB; Flyway V1–V17 |
 
 ### Document control — team and student IDs
