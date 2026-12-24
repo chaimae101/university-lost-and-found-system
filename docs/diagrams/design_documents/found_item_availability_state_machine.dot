@@ -1,0 +1,33 @@
+digraph found_item_availability_state_machine {
+  graph [
+    rankdir=LR,
+    bgcolor="#FFFFFF",
+    fontname="Arial",
+    fontsize=18,
+    labelloc="t",
+    label=<<B>Found-Item Availability — State Machine</B><BR/><FONT POINT-SIZE="10" COLOR="#5B6578">found_report_details.found_item_status · separate from publication status and custody history</FONT><BR/><FONT POINT-SIZE="9" COLOR="#667085">Verified from ReportService.createFound, SafekeepingService, ClaimService.decide and HandoverService.complete</FONT><BR/><FONT POINT-SIZE="8.5" COLOR="#667085">Manual availability accepts only AWAITING_STORAGE / AVAILABLE targets; RESERVED and RETURNED are controlled by claim/handover; custody moves do not change availability.</FONT>>,
+    pad="0.35",
+    nodesep="0.45",
+    ranksep="0.80",
+    splines=spline
+  ];
+  node [fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=9, color="#475467", fontcolor="#344054", arrowsize=0.7];
+
+  start [shape=circle, style=filled, fillcolor="#1F2A44", color="#1F2A44", label="", width=0.16, fixedsize=true];
+  final [shape=doublecircle, style=filled, fillcolor="#FFFFFF", color="#1F2A44", label="", width=0.18, fixedsize=true];
+
+  AS [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D97706", penwidth=1.5, label=<<B>AWAITING_STORAGE</B><BR/><FONT POINT-SIZE="9">not yet available for claims</FONT>>];
+  AV [shape=box, style="rounded,filled", fillcolor="#ECFDF3", color="#15803D", penwidth=1.6, label=<<B>AVAILABLE</B><BR/><FONT POINT-SIZE="9">claimable</FONT>>];
+  RES [shape=box, style="rounded,filled", fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.5, label=<<B>RESERVED_FOR_COLLECTION</B><BR/><FONT POINT-SIZE="9">approved claim · no further claims</FONT>>];
+  RET [shape=box, style="rounded,filled", fillcolor="#F2F4F7", color="#475467", penwidth=1.5, label=<<B>RETURNED</B><BR/><FONT POINT-SIZE="9">terminal · physically handed over</FONT>>];
+
+  start -> AV [label=<<B>create found report</B><BR/><FONT POINT-SIZE="8">storage/custodian requirements<BR/>satisfied at creation</FONT>>];
+  start -> AS [label=<<B>create found report</B><BR/><FONT POINT-SIZE="8">storage/custodian details incomplete</FONT>>];
+
+  AS -> AV [label=<<B>custody recorded</B><BR/><FONT POINT-SIZE="8">record DEPOSITED custody event with<BR/>valid arrangement/location/custodian<BR/>OR manual availability update with reason</FONT>>];
+  AV -> AS [label=<<B>availability suspended</B><BR/><FONT POINT-SIZE="8">manual update with reason<BR/>blocked while any active claim exists</FONT>>];
+  AV -> RES [label=<<B>claim approved</B><BR/><FONT POINT-SIZE="8">ClaimService.decide(APPROVED)<BR/>report PUBLISHED · item AVAILABLE<BR/>atomic update + item_state_history</FONT>>];
+  RES -> RET [label=<<B>handover completed</B><BR/><FONT POINT-SIZE="8">HandoverService.complete()<BR/>claim APPROVED · report PUBLISHED<BR/>item_state_history RESERVED → RETURNED</FONT>>];
+  RET -> final;
+}

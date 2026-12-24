@@ -1,0 +1,48 @@
+digraph claim_state_machine {
+  graph [
+    rankdir=LR,
+    bgcolor="#FFFFFF",
+    fontname="Arial",
+    fontsize=18,
+    labelloc="t",
+    label=<<B>Claim Lifecycle — State Machine</B><BR/><FONT POINT-SIZE="10" COLOR="#5B6578">claims.status · verified from ClaimService.java, ClaimStatus.java and database/schema.sql chk_claim_status</FONT><BR/><FONT POINT-SIZE="9" COLOR="#667085">Review guards: claimant/report-owner cannot review; reason required for request-info, approve, reject; approval requires report PUBLISHED + item AVAILABLE.</FONT>>,
+    pad="0.35",
+    nodesep="0.45",
+    ranksep="0.85",
+    splines=spline
+  ];
+  node [fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=9, color="#475467", fontcolor="#344054", arrowsize=0.7];
+
+  start [shape=circle, style=filled, fillcolor="#1F2A44", color="#1F2A44", label="", width=0.16, fixedsize=true];
+  final [shape=doublecircle, style=filled, fillcolor="#FFFFFF", color="#1F2A44", label="", width=0.18, fixedsize=true];
+
+  PENDING [shape=box, style="rounded,filled", fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.6, label=<<B>PENDING</B><BR/><FONT POINT-SIZE="9">needs review</FONT>>];
+  UNDER_REVIEW [shape=box, style="rounded,filled", fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.4, label=<<B>UNDER_REVIEW</B><BR/><FONT POINT-SIZE="9">staff is reviewing</FONT>>];
+  ADDITIONAL_INFO_REQUESTED [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D97706", penwidth=1.4, label=<<B>ADDITIONAL_INFO_REQUESTED</B><BR/><FONT POINT-SIZE="9">waiting for claimant reply</FONT>>];
+  APPROVED [shape=box, style="rounded,filled", fillcolor="#ECFDF3", color="#15803D", penwidth=1.6, label=<<B>APPROVED</B><BR/><FONT POINT-SIZE="9">terminal · item reserved</FONT>>];
+  REJECTED [shape=box, style="rounded,filled", fillcolor="#FEF2F2", color="#B42318", penwidth=1.4, label=<<B>REJECTED</B><BR/><FONT POINT-SIZE="9">terminal</FONT>>];
+  CANCELLED [shape=box, style="rounded,filled", fillcolor="#F2F4F7", color="#667085", penwidth=1.4, label=<<B>CANCELLED</B><BR/><FONT POINT-SIZE="9">terminal · claimant canceled</FONT>>];
+
+  start -> PENDING [label=<<B>submit claim</B><BR/><FONT POINT-SIZE="8">POST /claims · published + AVAILABLE item<BR/>not own report · declaration accepted<BR/>typed signature matches display name</FONT>>];
+
+  PENDING -> UNDER_REVIEW [label=<<B>reviewer: UNDER_REVIEW</B><BR/><FONT POINT-SIZE="8">no reason required</FONT>>];
+  PENDING -> ADDITIONAL_INFO_REQUESTED [label="reviewer: request info\n(reason required)"];
+  PENDING -> APPROVED [label=<<B>reviewer: APPROVE</B><BR/><FONT POINT-SIZE="8">reason required · report PUBLISHED<BR/>item AVAILABLE</FONT>>];
+  PENDING -> REJECTED [label="reviewer: REJECT\n(reason required)"];
+  PENDING -> CANCELLED [label="claimant cancels"];
+
+  UNDER_REVIEW -> ADDITIONAL_INFO_REQUESTED [label="reviewer: request info\n(reason required)"];
+  UNDER_REVIEW -> APPROVED [label=<<B>reviewer: APPROVE</B><BR/><FONT POINT-SIZE="8">reason required · item AVAILABLE</FONT>>];
+  UNDER_REVIEW -> REJECTED [label="reviewer: REJECT\n(reason required)"];
+
+  ADDITIONAL_INFO_REQUESTED -> PENDING [label=<<B>claimant replies</B><BR/><FONT POINT-SIZE="8">POST /claims/{id}/responses<BR/>response appended to history</FONT>>];
+  ADDITIONAL_INFO_REQUESTED -> UNDER_REVIEW [label="reviewer: UNDER_REVIEW"];
+  ADDITIONAL_INFO_REQUESTED -> APPROVED [label=<<B>reviewer: APPROVE</B><BR/><FONT POINT-SIZE="8">reason required · item AVAILABLE</FONT>>];
+  ADDITIONAL_INFO_REQUESTED -> REJECTED [label="reviewer: REJECT\n(reason required)"];
+  ADDITIONAL_INFO_REQUESTED -> CANCELLED [label="claimant cancels"];
+
+  APPROVED -> final [label="approved claim"];
+  REJECTED -> final [label="rejected"];
+  CANCELLED -> final [label="canceled"];
+}

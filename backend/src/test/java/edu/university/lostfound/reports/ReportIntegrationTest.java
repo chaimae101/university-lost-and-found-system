@@ -842,6 +842,65 @@ class ReportIntegrationTest {
     }
 
     @Test
+    void returnedFoundItemPhotosAreRemovedFromPublicViewAndImageRoute() throws Exception {
+        FoundReportRequest request = new FoundReportRequest(
+                "Returned blue wallet",
+                "Blue leather wallet that has now been collected by its owner.",
+                categoryOther,
+                campusLocationId,
+                "North Library reading room",
+                LocalDateTime.now(ZoneOffset.UTC).minusHours(1),
+                "FINDER_HELD",
+                null,
+                "PRIVATE RETURNED WALLET DETAIL");
+        HttpResponse<String> created = postJson(
+                reporter,
+                "/api/v1/reports/found",
+                fetchCsrf(reporter),
+                request,
+                null);
+        assertEquals(201, created.statusCode(), created.body());
+        long reportId = objectMapper.readTree(created.body()).path("reportId").asLong();
+
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=");
+        HttpResponse<String> uploaded = postMultipart(
+                reporter,
+                "/api/v1/reports/" + reportId + "/images",
+                fetchCsrf(reporter),
+                png,
+                "image/png",
+                "returned-wallet.png");
+        assertEquals(201, uploaded.statusCode(), uploaded.body());
+        long imageId = objectMapper.readTree(uploaded.body()).path("imageId").asLong();
+
+        runModeration(reportId, "PUBLISHED");
+        HttpResponse<String> published = get(newBrowser(), "/api/v1/items/" + reportId);
+        assertEquals(200, published.statusCode(), published.body());
+        assertEquals(1, objectMapper.readTree(published.body()).path("images").size());
+        assertEquals(200, get(
+                newBrowser(),
+                "/api/v1/items/" + reportId + "/images/" + imageId).statusCode());
+
+        jdbc.update(
+                "UPDATE found_report_details SET found_item_status = 'RETURNED' WHERE report_id = ?",
+                reportId);
+
+        HttpResponse<String> returnedPublic = get(newBrowser(), "/api/v1/items/" + reportId);
+        assertEquals(200, returnedPublic.statusCode(), returnedPublic.body());
+        JsonNode returnedNode = objectMapper.readTree(returnedPublic.body());
+        assertEquals(0, returnedNode.path("images").size());
+        assertEquals("DEFAULT", returnedNode.path("imageOrigin").asText());
+        assertEquals("wallet", returnedNode.path("defaultImageKey").asText());
+        assertEquals(404, get(
+                newBrowser(),
+                "/api/v1/items/" + reportId + "/images/" + imageId).statusCode());
+        assertEquals(200, get(
+                reporter,
+                "/api/v1/reports/" + reportId + "/images/" + imageId).statusCode());
+    }
+
+    @Test
     void concurrentPhotoUploadsCannotExceedTheFivePhotoLimit() throws Exception {
         FoundReportRequest request = new FoundReportRequest(
                 "Silver bicycle lock",

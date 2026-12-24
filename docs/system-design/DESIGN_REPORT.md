@@ -4,8 +4,8 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.1 |
-| Date | 2026-12-21 |
+| Version | 2.0 (final submission) |
+| Date | 25 December 2026 |
 | Related SRS | `docs/SRS/SRS.md` |
 | Data/DFD proposal | `docs/system-design/DATABASE_AND_DFD_PROPOSAL.md` |
 | API reference | `docs/api/API_REFERENCE.md` |

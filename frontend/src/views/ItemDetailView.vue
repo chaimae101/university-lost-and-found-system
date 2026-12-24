@@ -34,6 +34,9 @@ const showDefaultPhoto = computed(() => (item.value ? usesDefaultImage(item.valu
 const fallbackPhoto = computed(() =>
   showDefaultPhoto.value && item.value ? itemPhoto(item.value) : null,
 )
+const isReturnedFoundItem = computed(
+  () => item.value?.reportKind === 'FOUND' && item.value?.foundItemStatus === 'RETURNED',
+)
 
 const canClaim = computed(() => {
   if (!item.value || !auth.isAuthenticated) return false
@@ -190,8 +193,13 @@ onMounted(async () => {
               aria-hidden="true"
             />
             <figcaption class="photo-origin-note">
-              No photo was uploaded. This default illustration represents the item category and
-              is not the actual item.
+              <template v-if="isReturnedFoundItem">
+                This item has been returned. Its original photo is no longer shown publicly.
+              </template>
+              <template v-else>
+                No photo was uploaded. This default illustration represents the item category and
+                is not the actual item.
+              </template>
             </figcaption>
           </figure>
           <p class="eyebrow">{{ item.categoryName }}</p>

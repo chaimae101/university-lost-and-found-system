@@ -1,0 +1,31 @@
+digraph handover_state_machine {
+  graph [
+    rankdir=LR,
+    bgcolor="#FFFFFF",
+    fontname="Arial",
+    fontsize=18,
+    labelloc="t",
+    label=<<B>Handover Lifecycle — State Machine</B><BR/><FONT POINT-SIZE="10" COLOR="#5B6578">handover_records.outcome · verified from HandoverService.java, HandoverOutcome.java and schema.sql chk_handover_outcome</FONT><BR/><FONT POINT-SIZE="9" COLOR="#667085">A handover is an appointment for an approved claim. Rescheduling creates a new handover row; the old row stays CANCELLED.</FONT>>,
+    pad="0.35",
+    nodesep="0.45",
+    ranksep="0.90",
+    splines=spline
+  ];
+  node [fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=9, color="#475467", fontcolor="#344054", arrowsize=0.7];
+
+  start [shape=circle, style=filled, fillcolor="#1F2A44", color="#1F2A44", label="", width=0.16, fixedsize=true];
+  final [shape=doublecircle, style=filled, fillcolor="#FFFFFF", color="#1F2A44", label="", width=0.18, fixedsize=true];
+
+  SCHEDULED [shape=box, style="rounded,filled", fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.5, label=<<B>SCHEDULED</B><BR/><FONT POINT-SIZE="9">appointment pending</FONT>>];
+  CANCELLED [shape=box, style="rounded,filled", fillcolor="#F2F4F7", color="#475467", penwidth=1.4, label=<<B>CANCELLED</B><BR/><FONT POINT-SIZE="9">terminal row · reservation remains</FONT>>];
+  COMPLETED [shape=box, style="rounded,filled", fillcolor="#ECFDF3", color="#15803D", penwidth=1.5, label=<<B>COMPLETED</B><BR/><FONT POINT-SIZE="9">terminal · item RETURNED</FONT>>];
+
+  start -> SCHEDULED [label=<<B>schedule collection</B><BR/><FONT POINT-SIZE="8">POST /admin/handovers by STAFF/ADMIN<BR/>not claimant or report owner · claim APPROVED<BR/>report PUBLISHED · item RESERVED_FOR_COLLECTION<BR/>no scheduled/completed handover · future time<BR/>custody history exists</FONT>>];
+
+  SCHEDULED -> CANCELLED [label=<<B>cancel appointment</B><BR/><FONT POINT-SIZE="8">PATCH /admin/handovers/{id}/cancel<BR/>reason required · actor not claimant/report owner<BR/>claim stays APPROVED · item stays RESERVED</FONT>>];
+  SCHEDULED -> COMPLETED [label=<<B>confirm collection</B><BR/><FONT POINT-SIZE="8">PATCH /admin/handovers/{id}/complete<BR/>claim APPROVED · report PUBLISHED · item RESERVED<BR/>completedAt ≤ now, ≥ handover creation, ≥ latest custody event<BR/>atomic: item RETURNED + COLLECTED custody event + histories/audit/notification</FONT>>];
+
+  CANCELLED -> final [label="cancelled"];
+  COMPLETED -> final [label="completed"];
+}

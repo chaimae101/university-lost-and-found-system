@@ -4,17 +4,17 @@
 
 | Item | Value |
 |---|---|
-| Version | 1.7 (Phase 3 finalization: global API error-contract coverage, clean test-DB reset, report-edit prefill/withdraw UX, documentation corrections, fresh Docker Compose verification) |
-| Date | 2026-12-23 |
-| Environment | Latest full run (23 Dec): Docker Compose `maven:3.9.12-eclipse-temurin-21` + MySQL 8.4 on Linux containers, fresh isolated `lost_found_test` recreated by `test-db-init`, UTC DB connection; Node 24 / Vite 8 / Vitest 5.1.2; Python 3. Earlier 22 Dec post-audit run used host Maven 3.9.16 + JDK 26 + MySQL 9.6 (UTC) because Docker Desktop was unavailable then |
-| Backend suite | **127 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** on freshly recreated isolated `lost_found_test` (23 Dec Docker Compose run: 84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes; 6m54s) |
+| Version | 2.0 (final submission: final acceptance regression, public image-pipeline fix, clean-demo verification) |
+| Date | 24 December 2026 |
+| Environment | Final acceptance run (24 Dec 2026): Docker Compose `maven:3.9.12-eclipse-temurin-21` + MySQL 8.4 on Linux containers, fresh isolated `lost_found_test` recreated by `test-db-init`, UTC DB connection; Node 24 / Vite 8 / Vitest 5.1.2; Python 3. Earlier 22 Dec post-audit run used host Maven 3.9.16 + JDK 26 + MySQL 9.6 (UTC) when Docker Desktop was unavailable |
+| Backend suite | **128 passed, 0 failed, 0 errors, 0 skipped - BUILD SUCCESS** on freshly recreated isolated `lost_found_test` (24 Dec Docker Compose run: 85 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes; 8m54s) |
 | Migration/design checks | **24 passed** (`python -m unittest database.test_migrations`) |
 | Database structural verification | **33 application tables, 228 columns, 33 PK constraints, 59 FKs, 119 indexes, 21 unique constraints, 33 CHECK constraints**, all InnoDB/utf8mb4, 0 orphan rows, Flyway V1–V17 (fresh MySQL 8.4/9.6 verification, 22–23 Dec 2026) |
-| Frontend | **56 Vitest tests pass** across 12 test files; `npm run typecheck` passes; `npm run build` passes |
+| Frontend | **57 Vitest tests pass** across 12 test files (24 Dec 2026); `npm run typecheck` passes; `npm run build` (Vite 8.4.2) passes |
 | End-to-end (live API) | **72 passed, 0 failed** against a freshly created isolated `lost_found_e2e` database through the Vite dev proxy at `http://127.0.0.1:5173` (21 Dec 2026) |
 | Real-browser verification | Chromium (in-app browser), 21 Dec 2026: guest home, admin login/logout, notifications mark-all-read through the CSRF guard, analytics charts/data tables, admin match-review drawer accessibility, user desk pages |
 | Screenshots | 21 fresh viewport screenshots in `docs/testing/screenshots/final-2026-12-21/`; 9 older screenshots (Dec 2026, pre-V12) in `docs/testing/screenshots/` |
-| Public cloud deployment | **Last verified on Railway (public HTTPS)** — https://app-production-5fd7a090.up.railway.app, branch `final-submission`, commit `d25e245` (schema V16); **105/105 main + 14/14 after-restart** checks plus real-browser checks (22 Dec 2026); see §10.1 and [`evidence/railway-cloud-verification.md`](evidence/railway-cloud-verification.md). The local V17 changes are not yet cloud-verified on Railway |
+| Public cloud deployment | **Live on Railway (public HTTPS)** — https://app-production-5fd7a090.up.railway.app, branch `final-submission`. The 22 Dec 2026 cloud verification recorded **105/105 main + 14/14 after-restart** checks plus real-browser checks at commit `d25e245` (schema V16). The deployment was subsequently updated to `ca5d7b1` (V17) and live health/OpenAPI/V17 contract were verified on 23 Dec 2026; see §10.1, §19 and [`evidence/railway-cloud-verification.md`](evidence/railway-cloud-verification.md). Final image-pipeline regression is documented in §19 |
 
 ## 1. Scope and test strategy
 
@@ -826,3 +826,24 @@ the Phase 3 finalization pass documented in §18.
   Chromium screenshot/browser checks (21 Dec; new UI notices not re-captured), Railway deployment or
   cloud verification. Railway auto-deployment/verification must be confirmed separately after push,
   and the previous cloud evidence remains commit `d25e245` (schema V16).
+
+
+## 19. Final acceptance regression and image-pipeline fix (24 December 2026)
+
+The earlier public Railway database retained synthetic records from the cloud verification script (test accounts `founddesk.user1@example.com` and `founddesk.user2@example.com`, reports 4–10). Reports 4, 5, 7 and 8 contained 96 × 96 PNG test fixtures (gradient/white-circle files of 280–465 bytes) attached as `USER_UPLOAD` images. Those fixture pixels — not a CSS bug or URL mismatch — appeared as blue rectangles/white circles on public cards. Reports 4, 5, 7 and 9 were withdrawn through their owner API (`DELETE /api/v1/reports/{id}` → 204; synthetic test records only). Report 8 was already `RETURNED` with a completed handover, and report 10 has an active real user claim, so both remain.
+
+To fix the returned record without breaking terminal handover integrity, the public contract was tightened: once a found item reaches `RETURNED`, public responses omit its uploaded photos and the public image route returns 404 to non-owner/non-staff users; the card/detail displays the category default illustration with a returned-item caption. Owners/staff keep access. Regression coverage: `ReportIntegrationTest.returnedFoundItemPhotosAreRemovedFromPublicViewAndImageRoute` and `ItemDetailView.spec.ts` returned-item caption test.
+
+Final executed results (24 December 2026):
+
+| Check | Command / environment | Result |
+|---|---|---|
+| Backend suite | `docker compose --profile test run --rm backend-test`, fresh `lost_found_test`, MySQL 8.4 / Java 21 | **128/128 passed** (85 integration + 43 unit), 0 failures/errors/skipped, BUILD SUCCESS, 8m54s |
+| Database checks | `python -m unittest database.test_migrations` | **24/24 passed** — 33 tables, 59 FKs, 119 indexes, 21 unique, 33 CHECK, Flyway V1–V17 |
+| Frontend tests | `npm test -- --run` | **57/57 passed** in 12 files |
+| Typecheck / build | `npm run typecheck`; `npm run build` | Pass; 2070 modules, built in 2.81s |
+| API E2E | `docs/testing/e2e/live_e2e.py` (fresh seeded DB via Vite proxy) | **72/72 passed** (21 Dec 2026 baseline) |
+| Railway cloud | verification script main + after-restart | **105/105 main + 14/14 after restart** (22 Dec 2026, V16); deployment later updated to V17 and live health/OpenAPI checked 23 Dec 2026 |
+| Public image cleanup | Owner withdrawal API + public `/api/v1/items` recheck | 4 synthetic reports withdrawn (204); public list shows clean records/default illustrations after deployment |
+
+No unresolved P0/P1 code defects remain in the final local verification. See the packaged `Test_Report.pdf` for the complete 63-case functional matrix, bug log and this final addendum.

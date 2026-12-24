@@ -728,12 +728,17 @@ public class ReportRepository {
 
     private PublicItemResponse mapPublicItem(ResultSet resultSet) throws SQLException {
         long reportId = resultSet.getLong("report_id");
+        String kind = resultSet.getString("report_kind");
         String title = resultSet.getString("title");
         String categoryCode = resultSet.getString("category_code");
-        List<ReportImageResponse> images = imagesForReport(reportId);
+        String foundItemStatus = resultSet.getString("found_item_status");
+        // Once a found item has been handed over, its user-uploaded photo is no longer
+        // part of the public notice. Public responses fall back to the category illustration.
+        boolean returnedFoundItem = "FOUND".equals(kind) && "RETURNED".equals(foundItemStatus);
+        List<ReportImageResponse> images = returnedFoundItem ? List.of() : imagesForReport(reportId);
         return new PublicItemResponse(
                 reportId,
-                resultSet.getString("report_kind"),
+                kind,
                 categoryCode,
                 resultSet.getString("category_name"),
                 title,
@@ -741,7 +746,7 @@ public class ReportRepository {
                 nullableDateTime(resultSet, "occurred_at"),
                 resultSet.getString("event_location_description"),
                 resultSet.getString("publication_status"),
-                resultSet.getString("found_item_status"),
+                foundItemStatus,
                 resultSet.getString("recovery_status"),
                 resultSet.getBoolean("is_valuable"),
                 images,

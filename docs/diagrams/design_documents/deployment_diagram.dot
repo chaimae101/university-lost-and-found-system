@@ -1,0 +1,88 @@
+digraph deployment_diagram {
+  graph [
+    rankdir=TB,
+    compound=true,
+    splines=polyline,
+    bgcolor="#FFFFFF",
+    fontname="Arial",
+    fontsize=18,
+    labelloc="t",
+    label=<<B>Deployment Diagram — The Found Desk</B><BR/><FONT POINT-SIZE="10" COLOR="#5B6578">Verified from Dockerfile, docker-entrypoint.sh, compose.yaml, compose.prod.yaml, deploy/Caddyfile, frontend/vite.config.ts, backend/src/main/resources/application.yml and docs/DEPLOYMENT.md</FONT>>,
+    pad="0.35",
+    nodesep="0.35",
+    ranksep="0.80"
+  ];
+  node [fontname="Arial", fontsize=10, shape=box3d, style=filled, fillcolor="#FFFFFF", color="#475467", penwidth=1.2];
+  edge [fontname="Arial", fontsize=9, color="#475467", fontcolor="#344054", arrowsize=0.7];
+
+  browser [
+    fillcolor="#EEF4FF", color="#2F5FD0",
+    label=<<B>&lt;&lt;device&gt;&gt; Client Browser</B><BR/><FONT POINT-SIZE="9">Desktop / mobile browser · SPA UI<BR/>HTTPS + WSS · HttpOnly LF_ACCESS cookie + CSRF token</FONT>>
+  ];
+
+  subgraph cluster_prod {
+    label=<<B>Production deployment (single-origin image)</B><BR/><FONT POINT-SIZE="9" COLOR="#667085">Public instance on Railway (22 Dec 2026) or self-hosted Docker Compose</FONT>>;
+    fontname="Arial"; fontsize=13; color="#94A3B8"; style="rounded,dashed"; margin=16;
+
+    subgraph cluster_ingress {
+      label=<<B>TLS ingress (actual alternatives)</B>>;
+      fontname="Arial"; fontsize=11; color="#CBD5E1"; style="rounded,dashed"; margin=10;
+
+      railway [
+        fillcolor="#F3F0FF", color="#6D28D9",
+        label=<<B>&lt;&lt;external platform&gt;&gt; Railway Edge</B><BR/><FONT POINT-SIZE="9">public domain app-production-5fd7a090.up.railway.app<BR/>TLS termination · HTTPS / WSS :443<BR/>verified 22 Dec 2026 (105/105 + 14/14 checks)</FONT>>
+      ];
+
+      caddy [
+        fillcolor="#F3F0FF", color="#6D28D9",
+        label=<<B>&lt;&lt;container&gt;&gt; Caddy 2.10-alpine</B><BR/><FONT POINT-SIZE="9">compose.prod.yaml · profile "https" (optional)<BR/>ports 80 / 443 · automatic HTTPS<BR/>deploy/Caddyfile reverse_proxy app:8080<BR/>volumes: caddy_data, caddy_config</FONT>>
+      ];
+    }
+
+    app [
+      fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.6,
+      label=<<B>&lt;&lt;container / execution environment&gt;&gt; Found Desk App — single image</B><BR/><FONT POINT-SIZE="9">root Dockerfile build: node:24-alpine (Vue build) → maven:3.9.12-eclipse-temurin-21 (JAR) → eclipse-temurin:21-jre</FONT><BR/><FONT POINT-SIZE="9">serves: SPA /app/static (Vue 3.5 + Vite 8) · REST /api/v1/** · STOMP /api/v1/ws · /healthz · Swagger /swagger-ui/**</FONT><BR/><FONT POINT-SIZE="9">runtime: port 8080 (or $PORT) · non-root "app" user via docker-entrypoint.sh (setpriv) · Flyway V1–V17 bundled</FONT><BR/><FONT POINT-SIZE="9">environment injected (names only): DB_*, JWT_*, BOOTSTRAP_ADMIN_SECRET, COOKIE_*, FRONTEND_ORIGIN</FONT>>
+    ];
+
+    mysql [
+      fillcolor="#ECFDF3", color="#15803D",
+      label=<<B>&lt;&lt;database server&gt;&gt; MySQL</B><BR/><FONT POINT-SIZE="9">Compose: mysql:8.4 · docker healthcheck · internal TCP 3306<BR/>Railway: private MySQL 9.7 service (connectionTimeZone=UTC)<BR/>database lost_found · Flyway schema V1–V17<BR/>named volume mysql_data:/var/lib/mysql (Compose)<BR/>Railway private service (no public port shown)</FONT>>
+    ];
+
+    files [
+      shape=folder, fillcolor="#FFF7E6", color="#D97706", penwidth=1.3,
+      label=<<B>&lt;&lt;persistent storage&gt;&gt; File volumes</B><BR/><FONT POINT-SIZE="9">Railway volume /data or Compose named volumes:<BR/>report_images → /data/report-images<BR/>private_evidence → /data/private-evidence<BR/>MySQL metadata only; images/evidence bytes stored here</FONT>>
+    ];
+  }
+
+  subgraph cluster_dev {
+    label=<<B>Local development deployment</B><BR/><FONT POINT-SIZE="9" COLOR="#667085">compose.yaml + local Vite dev server</FONT>>;
+    fontname="Arial"; fontsize=13; color="#94A3B8"; style="rounded,dashed"; margin=16;
+
+    vite [
+      fillcolor="#EEF4FF", color="#2F5FD0",
+      label=<<B>&lt;&lt;process&gt;&gt; Vite dev server (Node 24)</B><BR/><FONT POINT-SIZE="9">frontend/src · Vue 3.5 + TypeScript 6<BR/>http://localhost:5173<BR/>proxy: /api → http://localhost:8080 (ws: true)</FONT>>
+    ];
+
+    dev_api [
+      fillcolor="#EEF4FF", color="#2F5FD0",
+      label=<<B>&lt;&lt;container&gt;&gt; Spring Boot API (dev)</B><BR/><FONT POINT-SIZE="9">compose.yaml service "backend" (profile app)<BR/>maven:3.9.12-eclipse-temurin-21 · spring-boot:run<BR/>host 127.0.0.1:${API_PORT:-8080} → container 8080<BR/>bind mounts: backend, database/migrations (ro),<BR/>private-evidence, report-images, maven_cache</FONT>>
+    ];
+
+    dev_mysql [
+      fillcolor="#ECFDF3", color="#15803D",
+      label=<<B>&lt;&lt;container&gt;&gt; MySQL 8.4 (dev / test)</B><BR/><FONT POINT-SIZE="9">compose.yaml service "mysql" · port ${MYSQL_PORT:-3306}:3306<BR/>volume lost_found_mysql_data:/var/lib/mysql<BR/>profiles: migration (Flyway CLI), test, demo-seed</FONT>>
+    ];
+  }
+
+  browser -> railway [label="HTTPS :443 / WSS :443\nREST /api/v1/** · STOMP /api/v1/ws", penwidth=1.4];
+  browser -> caddy [label="HTTPS :443\n(HTTP :80 redirect)", style=dashed];
+  railway -> app [label="HTTPS/WSS → container port 8080\n(public domain target port 8080)"];
+  caddy -> app [label="reverse_proxy app:8080\nHTTP + WebSocket upgrade"];
+  app -> mysql [dir=both, label="JDBC / TCP 3306\nHikariCP pool 8 · Flyway on startup", penwidth=1.4];
+  app -> files [label="filesystem read/write\n/data/report-images · /data/private-evidence"];
+
+  browser -> vite [label="HTTP :5173 (local dev)", style=dashed];
+  vite -> dev_api [label="proxy /api + WS\n→ localhost:8080"];
+  dev_api -> dev_mysql [label="JDBC mysql:3306\n(same Compose network)"];
+}

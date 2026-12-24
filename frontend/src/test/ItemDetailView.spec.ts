@@ -135,6 +135,35 @@ describe('ItemDetailView claim declaration', () => {
     wrapper.unmount()
   })
 
+  it('shows a clean returned-item caption instead of claiming no photo existed', async () => {
+    vi.spyOn(api, 'get').mockImplementation(((url: string) => {
+      if (url === '/api/v1/items/5') {
+        return Promise.resolve({
+          data: {
+            ...item,
+            foundItemStatus: 'RETURNED',
+            images: [],
+            imageOrigin: 'DEFAULT',
+            defaultImageKey: 'wallet',
+          },
+        })
+      }
+      return Promise.reject(new Error(`Unexpected GET ${url}`))
+    }) as never)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(ItemDetailView, {
+      global: {
+        plugins: [pinia],
+        stubs: { RouterLink: { template: '<a><slot /></a>' } },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('This item has been returned. Its original photo is no longer shown publicly.')
+    expect(wrapper.text()).not.toContain('No photo was uploaded.')
+    wrapper.unmount()
+  })
+
   it('shows an unknown location clearly on the public report', async () => {
     vi.spyOn(api, 'get').mockImplementation(((url: string) => {
       if (url === '/api/v1/items/5') {

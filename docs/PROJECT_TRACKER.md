@@ -27,7 +27,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Deployment (live) | **https://app-production-5fd7a090.up.railway.app** — Railway public HTTPS, branch `final-submission`, commit `d25e245` (schema V16), root `Dockerfile`: one `app` service (Vue SPA + Spring Boot API), separate private Railway MySQL 9.7, persistent volume at `/data`; bootstrap disabled after first admin. The local V17/audit changes are not yet deployed | `docs/testing/evidence/railway-cloud-verification.md`; `docs/testing/railway/` (105/105 main + 14/14 after restart); `docs/DEPLOYMENT.md` §2 |
 | Deployment bundle | Single Docker image (SPA + API, `docker-entrypoint.sh` prepares `/data` and drops to `app`), `compose.prod.yaml`, Caddy HTTPS profile, named volumes, `.env.production.example`, `/healthz`; locally verified incl. restart persistence | `Dockerfile`, `docker-entrypoint.sh`, `compose.prod.yaml`, `deploy/Caddyfile`, `SpaServingIntegrationTest` (3) |
 | Sample data | Opt-in idempotent `database/demo_seed.sql` (`demo` Compose profile), six `@demo.lostfound.test` accounts, never production | `DemoSeedIntegrationTest`, [`docs/DEMO_DATA.md`](DEMO_DATA.md) |
-| Documentation | SRS, design report, API reference, test report, reliability QA, demo data, photo credits + third-party notices, frontend redesign, contribution plan, 16-slide presentation outline, README | See §2 |
+| Documentation | SRS, design report, API reference, test report, reliability QA, demo data, photo credits + third-party notices, frontend redesign, team contributions by work area, 16-slide presentation outline, README | See §2 |
 
 ## 2. Completed deliverables and verification evidence
 
@@ -46,7 +46,7 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Sample data guide | `docs/DEMO_DATA.md`; `database/demo_seed.sql` | `DemoSeedIntegrationTest`; verified against seed/Compose |
 | Photo credits and third-party notices | `docs/PHOTO_CREDITS.md`; `docs/THIRD_PARTY_NOTICES.md` | Local photography sources/licences; software/library attributions |
 | Frontend redesign record | `docs/design/FRONTEND_REDESIGN.md` | Updated verification and known issues |
-| Contribution plan (mapping, authorship, finalization, rewrite status) | `docs/CONTRIBUTION_PLAN.md` | Matches `git shortlog` / `git log` (74 commits at the 21 Dec hand-off; 82 commits through `7002b1b`; V17/audit/Phase 3 finalization commits follow on local `main`) |
+| Team contributions by work area | `docs/CONTRIBUTION_PLAN.md` | Individual sections for Chaima Abouhas, Bouchra Ouakili, Ilyass Ougaaddi and Ghita Sadek with authored commits/files, shared-work notes and current authorship counts (49 / 13 / 12 / 11 across 85 commits) |
 | Presentation (16 slides, 16:9) and presenter outline | `docs/presentation/The_Found_Desk_Presentation.pptx`; `docs/presentation/PRESENTATION_OUTLINE.md` | Deck rebuilt to match the 16-slide outline; 10-minute timings and Q&A hints included |
 | README and setup guide | `README.md`, `.env.example`, `database/README.md` | Compose profiles (`migration`, `demo`, `test`, `app`) documented; `test-db-init` drops and recreates a clean `lost_found_test` for every test run |
 | Deployment bundle + guide + live deployment | `Dockerfile`, `docker-entrypoint.sh`, `compose.prod.yaml`, `deploy/Caddyfile`, `.env.production.example`, `docs/DEPLOYMENT.md`, `docs/testing/evidence/railway-cloud-verification.md` | Railway public HTTPS deployment verified on 22 Dec 2026 (105/105 main + 14/14 after restart, see `TEST_REPORT.md` §10.1); local production-bundle smoke 21 Dec 2026 (`TEST_REPORT.md` §10) |
@@ -129,17 +129,17 @@ live on Railway at **https://app-production-5fd7a090.up.railway.app** (verified 
 - **Team-phase history:** 56 commits after the approved 15 Dec 2026 author-metadata-only rewrite —
   Chaima Abouhas 20, Bouchra Ouakili 13, Ilyass Ougaaddi 12, Ghita Sadek 11. Trees, messages,
   ordering, author dates, and committer dates were preserved; only author name/email changed.
-- **Finalization:** 10 commits by Chaima Abouhas under the local `chaimae101 <chaimaabouhas@gmail.com>`
-  identity (`bb4447f` … `87882c2`), not part of the rewrite; plus the final documentation and
-  post-delivery commits through `7002b1b` (82 commits on `main`; `origin/final-submission` =
-  `7002b1b` before the V17/audit/Phase 3 commits). The pre-submission audit and Phase 3 finalization
-  changes are committed on local `main` on top of `7002b1b` (see §5).
+- **Later commits:** 29 finalization, post-delivery, audit and Phase 3 commits (`bb4447f` … `ca5d7b1`,
+  21–23 December 2026) authored under the local `chaimae101 <chaimaabouhas@gmail.com>` identity, not
+  part of the rewrite; local `main` = `origin/final-submission` = `ca5d7b1` (85 commits total, with
+  Chaima's combined 49 = 20 + 29).
 - **Remote:** `origin/main` = `9bf5ab9` (23 commits, old single-author history, up to 11 Dec 2026),
   untouched. The shared delivery branch is `origin/final-submission`; aligning `origin/main` requires
   explicit authorization.
 - **Backups:** `backup/pre-author-rewrite-20261215` and `refs/original/refs/heads/main` (both
   `4385e62`).
-- Full mapping, commit index, and finalization table: [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
+- Full work-area contribution breakdown, authored-commit counts, shared-work notes and history status:
+  [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 
 ## 7. Architecture and module summary
 
@@ -185,7 +185,7 @@ live on Railway at **https://app-production-5fd7a090.up.railway.app** (verified 
 - `docs/testing/RELIABILITY_QA.md` — reliability verification checklist and final counts.
 - `docs/testing/e2e/live_e2e.py|live_e2e_report.json|live_e2e_output.txt` — 72/72 current-tree E2E.
 - `docs/testing/screenshots/README.md` — old 9 + new `final-2026-12-21/` 21 screenshots.
-- `docs/CONTRIBUTION_PLAN.md` — responsibility mapping, authorship, rewrite, finalization, remote status.
+- `docs/CONTRIBUTION_PLAN.md` — individual contributions by work area, authored commits/files, shared team work, authorship, rewrite and remote status.
 - `docs/DEMO_DATA.md` — demo accounts, seeded content, reset, test-vs-demo databases.
 - `docs/PHOTO_CREDITS.md`, `docs/THIRD_PARTY_NOTICES.md` — asset and library attributions.
 - `docs/DEPLOYMENT.md` — production deployment guide (section 2: actual Railway procedure and live

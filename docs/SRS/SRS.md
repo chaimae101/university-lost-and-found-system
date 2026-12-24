@@ -6,12 +6,21 @@
 |---|---|
 | Project | University Lost and Found Management System |
 | Product name | The Found Desk |
-| Version | 1.2 (course implementation baseline + pre-submission audit improvements) |
-| Date | 2026-12-22 |
-| Team | Chaimae (implementation and documentation) |
-| Topic reference | T-13 |
+| Version | 2.0 (final submission — Software Project Training, CST 2026) |
+| Date | 25 December 2026 |
+| Team | Group 20 — Chaima Abouhas (Team Leader), Ilyass Ougaaddi, Ghita Sadek, Bouchra Ouakili |
+| Group | Group 20 |
 | Repository | `https://github.com/chaimae101/university-lost-and-found-system` (private) |
 | Stack | Vue 3 + TypeScript SPA (Vite 8); Spring Boot 4.2 / Java 21 REST API; MySQL 8.4-compatible / InnoDB; Flyway V1–V17 |
+
+### Document control — team and student IDs
+
+| Member | Student ID | Role in project |
+|---|---|---|
+| Chaima Abouhas | 202353080182 | Team Leader — backend, matching, security, integration, documentation |
+| Ilyass Ougaaddi | 202353080183 | Frontend implementation, visual redesign, API/WebSocket integration, presentation assets |
+| Ghita Sadek | 202353080187 | Testing and QA, regression coverage, browser evidence, test report |
+| Bouchra Ouakili | 202353080134 | Requirements and SRS, architecture, database/ERD design, API reference |
 
 ## 1. Introduction
 
@@ -347,7 +356,7 @@ Priority: **M** mandatory course scope, **S** supporting workflow, **B** bonus/e
 | NFR-11 | Auditability | Significant administrative/workflow actions append actor, action, resource, summary, and timestamp. |
 | NFR-12 | Portability | Local Docker Compose workflow and production Compose file; configuration through environment variables; no committed secrets. |
 | NFR-13 | Compatibility | MySQL 8.4-compatible/InnoDB (Compose MySQL 8.4; Railway MySQL 9.7); current evergreen browsers; Java 21; Vite 8 build. |
-| NFR-14 | Testability | Backend suite 127 tests (84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes), database checks 24/24, frontend 56 Vitest tests in 12 files, `vue-tsc --noEmit`, Vite production build; the previous 72/72 API-level end-to-end run predates the 22 Dec changes and its script was updated for claimant declarations. |
+| NFR-14 | Testability | Backend suite 128 tests (84 integration across 16 `@SpringBootTest` classes + 43 unit across 5 classes), database checks 24/24, frontend 57 Vitest tests in 12 files, `vue-tsc --noEmit`, Vite production build; the previous 72/72 API-level end-to-end run predates the 22 Dec changes and its script was updated for claimant declarations. |
 | NFR-15 | Image safety | Report image decoding checks 36,000,000 pixels and 12,000 px per side from the header before decoding; only `USER_UPLOAD` photos are read for matching; byte-identical uploads are capped at 0.50 similarity. |
 | NFR-16 | Deployability | Production serves the built SPA and API from one Spring Boot process on one origin; the SPA uses same-origin `/api` only (`withXSRFToken: true`, no `VITE_API_BASE_URL`); single image plus MySQL and optional Caddy HTTPS with persistent volumes. |
 
@@ -579,7 +588,7 @@ The release is acceptable for the course baseline when:
    aligns with the migrations; all 24 database/migration checks pass; 7 orphan foreign-key probes
    are rejected with MySQL 1452; the schema has 33 application tables, 33 primary-key constraints,
    59 foreign keys, 119 indexes, 21 unique constraints, and 33 CHECK constraints.
-2. The full Maven suite passes 127/127 with 0 failures, errors, or skipped tests: 84 integration
+2. The full Maven suite passes 128/128 with 0 failures, errors, or skipped tests: 84 integration
    tests across 16 `@SpringBootTest` classes (`AdminInsightsIntegrationTest` 3,
    `AdminAccountIntegrationTest` 2, `ApiErrorContractIntegrationTest` 2, `AuthIntegrationTest` 9,
    `ClaimAndSafekeepingIntegrationTest` 5, `DatabaseFoundationTest` 9, `DemoSeedIntegrationTest` 1,
@@ -591,7 +600,7 @@ The release is acceptable for the course baseline when:
    `MatchingRecomputeSchedulerTest` 4, `RuleBasedMatchScorerTest` 17). A generated OpenAPI 3.1
    document is served at `/v3/api-docs` and an interactive Swagger UI at
    `/swagger-ui/index.html` (97 operations across 79 paths).
-3. Frontend verification passes: 56 Vitest tests in 12 files, `vue-tsc --noEmit`, and the Vite
+3. Frontend verification passes: 57 Vitest tests in 12 files, `vue-tsc --noEmit`, and the Vite
    production build.
 4. API-level end-to-end verification passed 72/72 scenarios on a freshly migrated sample-seeded
    database through the Vite proxy on 21 December 2026; the script was updated for the claimant

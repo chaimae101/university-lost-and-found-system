@@ -151,6 +151,13 @@ public class ReportImageService {
         if (!published && !owner && !staffOrAdmin) {
             throw notFound();
         }
+        // Returned found-item photos are no longer exposed on public routes; owners and
+        // staff retain access for audit and handover records.
+        if (!owner && !staffOrAdmin
+                && "FOUND".equals(state.kind())
+                && "RETURNED".equals(state.foundItemStatus())) {
+            throw notFound();
+        }
         return new ImageDownload(
                 new FileSystemResource(storage.existingFile(image.objectKey())),
                 image.mediaType(),

@@ -1,0 +1,51 @@
+digraph report_publication_state_machine {
+  graph [
+    rankdir=LR,
+    bgcolor="#FFFFFF",
+    fontname="Arial",
+    fontsize=18,
+    labelloc="t",
+    label=<<B>Item Report Lifecycle — Publication Status</B><BR/><FONT POINT-SIZE="10" COLOR="#5B6578">item_reports.publication_status · verified from ReportService.java, ReportRepository.java, ReportExpiryService.java and schema.sql chk_reports_publication_status</FONT><BR/><FONT POINT-SIZE="9" COLOR="#667085">Separate fields on the same report: lost_report_details.recovery_status (OPEN → RECOVERED) and found_report_details.found_item_status (see companion availability diagram).</FONT>>,
+    pad="0.35",
+    nodesep="0.40",
+    ranksep="0.75",
+    splines=spline
+  ];
+  node [fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=9, color="#475467", fontcolor="#344054", arrowsize=0.7];
+
+  start [shape=circle, style=filled, fillcolor="#1F2A44", color="#1F2A44", label="", width=0.16, fixedsize=true];
+  final [shape=doublecircle, style=filled, fillcolor="#FFFFFF", color="#1F2A44", label="", width=0.18, fixedsize=true];
+
+  SUBMITTED [shape=box, style="rounded,filled", fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.5, label=<<B>SUBMITTED</B><BR/><FONT POINT-SIZE="9">new report / returned to queue</FONT>>];
+  IN_REVIEW [shape=box, style="rounded,filled", fillcolor="#EEF4FF", color="#2F5FD0", penwidth=1.5, label=<<B>IN_REVIEW</B><BR/><FONT POINT-SIZE="9">moderated / re-review</FONT>>];
+  PUBLISHED [shape=box, style="rounded,filled", fillcolor="#ECFDF3", color="#15803D", penwidth=1.6, label=<<B>PUBLISHED</B><BR/><FONT POINT-SIZE="9">public · expires_at set</FONT>>];
+  REJECTED [shape=box, style="rounded,filled", fillcolor="#FEF2F2", color="#B42318", penwidth=1.4, label=<<B>REJECTED</B><BR/><FONT POINT-SIZE="9">terminal</FONT>>];
+  WITHDRAWN [shape=box, style="rounded,filled", fillcolor="#F2F4F7", color="#667085", penwidth=1.4, label=<<B>WITHDRAWN</B><BR/><FONT POINT-SIZE="9">terminal · soft delete by owner</FONT>>];
+  EXPIRED [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D97706", penwidth=1.4, label=<<B>EXPIRED</B><BR/><FONT POINT-SIZE="9">terminal</FONT>>];
+  ARCHIVED [shape=box, style="rounded,filled", fillcolor="#F2F4F7", color="#475467", penwidth=1.4, label=<<B>ARCHIVED</B><BR/><FONT POINT-SIZE="9">terminal · manual or sweep</FONT>>];
+
+  start -> SUBMITTED [label=<<B>create report</B><BR/><FONT POINT-SIZE="8">POST /reports/lost or /reports/found<BR/>history: NULL → SUBMITTED</FONT>>];
+
+  SUBMITTED -> IN_REVIEW [label="staff/admin:\nset IN_REVIEW"];
+  SUBMITTED -> PUBLISHED [label=<<B>staff/admin: publish</B><BR/><FONT POINT-SIZE="8">publish validator allows</FONT>>];
+  SUBMITTED -> REJECTED [label="staff/admin: reject\n(reason required)"];
+  IN_REVIEW -> SUBMITTED [label="staff/admin:\nreturn to SUBMITTED"];
+  IN_REVIEW -> PUBLISHED [label=<<B>staff/admin: publish</B><BR/><FONT POINT-SIZE="8">publish validator allows</FONT>>];
+  IN_REVIEW -> REJECTED [label="staff/admin: reject\n(reason required)"];
+
+  SUBMITTED -> WITHDRAWN [label="owner withdraws"];
+  IN_REVIEW -> WITHDRAWN [label="owner withdraws"];
+  PUBLISHED -> WITHDRAWN [label=<<B>owner withdraws</B><BR/><FONT POINT-SIZE="8">unless lost RECOVERED, found<BR/>RESERVED/RETURNED or active claim</FONT>>];
+
+  PUBLISHED -> IN_REVIEW [label=<<B>owner edits public fields/photos</B><BR/><FONT POINT-SIZE="8">publicContentChanged = true<BR/>private-only edits keep PUBLISHED</FONT>>];
+
+  PUBLISHED -> EXPIRED [label=<<B>staff/admin: expire</B><BR/><FONT POINT-SIZE="8">found item not RESERVED/RETURNED<BR/>and no active claim</FONT>>];
+  PUBLISHED -> ARCHIVED [label=<<B>staff/admin: archive</B><BR/><FONT POINT-SIZE="8">same guards as expire</FONT>>];
+  PUBLISHED -> ARCHIVED [style=dashed, label=<<B>system expiry sweep</B><BR/><FONT POINT-SIZE="8">expires_at ≤ now · no active claim<BR/>no scheduled handover · found item not<BR/>AWAITING_STORAGE/RESERVED/RETURNED</FONT>>];
+
+  REJECTED -> final;
+  WITHDRAWN -> final;
+  EXPIRED -> final;
+  ARCHIVED -> final;
+}
