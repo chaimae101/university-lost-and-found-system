@@ -24,10 +24,10 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 | Security | BCrypt, 15-minute HttpOnly JWT cookie + bearer for API clients, revocation, JWT `ver`/`auth_version` + active-account check on every request (suspension/reactivation/role changes invalidate tokens immediately; stale 401 cookies cleared), CSRF double-submit guard (incl. Spring Security 7 exemption fix), RBAC, conflict-of-interest checks, upload limits, decode limits, env-only secrets | `AuthIntegrationTest` (9), `CookieCsrfGuardFilter`, security checks in `TEST_REPORT.md` §12 |
 | Live E2E | Previous run 72/72 checks on a freshly created isolated `lost_found_e2e` database (V1–V12 + sample seed) through the Vite proxy, 21 Dec 2026; script updated for declaration fields, not re-run against live dev DB | `docs/testing/e2e/live_e2e.py`, `live_e2e_report.json`, `live_e2e_output.txt` |
 | Browser | Chromium checks 21 Dec 2026: guest home, admin login/logout, notifications mark-all-read (CSRF), analytics charts + data tables, match drawer accessibility, user desk pages | 21 screenshots in `docs/testing/screenshots/final-2026-12-21/` |
-| Deployment (live) | **https://app-production-5fd7a090.up.railway.app** ? Railway public HTTPS, branch `final-submission`, commit `50d27b1` (schema V17; final returned-image privacy fix), root `Dockerfile`: one `app` service (Vue SPA + Spring Boot API), separate private Railway MySQL, persistent volume at `/data`; bootstrap disabled after first admin. Final deployment live-checked 24 Dec 2026 (the 105-check cloud script was last run on 22 Dec at `d25e245`/V16, not re-run after `50d27b1`) | `docs/testing/evidence/railway-cloud-verification.md`; `docs/testing/railway/`; `docs/DEPLOYMENT.md` ?2; submission `Deployment_Information.txt` |
+| Deployment (live) | **https://app-production-5fd7a090.up.railway.app** — Railway public HTTPS, branch `final-submission`, commit `50d27b1` (schema V17; final returned-image privacy fix), root `Dockerfile`: one `app` service (Vue SPA + Spring Boot API), separate private Railway MySQL, persistent volume at `/data`; bootstrap disabled after first admin. Final deployment live-checked 24 Dec 2026 (the 105-check cloud script was last run on 22 Dec at `d25e245`/V16, not re-run after `50d27b1`) | `docs/testing/evidence/railway-cloud-verification.md`; `docs/testing/railway/`; `docs/DEPLOYMENT.md` §2; submission `Deployment_Information.txt` |
 | Deployment bundle | Single Docker image (SPA + API, `docker-entrypoint.sh` prepares `/data` and drops to `app`), `compose.prod.yaml`, Caddy HTTPS profile, named volumes, `.env.production.example`, `/healthz`; locally verified incl. restart persistence | `Dockerfile`, `docker-entrypoint.sh`, `compose.prod.yaml`, `deploy/Caddyfile`, `SpaServingIntegrationTest` (3) |
 | Sample data | Opt-in idempotent `database/demo_seed.sql` (`demo` Compose profile), six `@demo.lostfound.test` accounts, never production | `DemoSeedIntegrationTest`, [`docs/DEMO_DATA.md`](DEMO_DATA.md) |
-| Documentation | SRS, design report, API reference, test report, reliability QA, demo data, photo credits + third-party notices, frontend redesign, team contributions by work area, final 20-slide presentation + presenter outline, README | See ?2 |
+| Documentation | SRS, design report, API reference, test report, reliability QA, demo data, photo credits + third-party notices, frontend redesign, team contributions by work area, final 20-slide presentation + presenter outline, README | See §2 |
 
 ## 2. Completed deliverables and verification evidence
 
@@ -78,11 +78,11 @@ and [`docs/CONTRIBUTION_PLAN.md`](CONTRIBUTION_PLAN.md).
 
 ### Branch, history and package record
 
-1. **Git branches and history** ? the default/delivery branch is `final-submission`. The old
+1. **Git branches and history** — the default/delivery branch is `final-submission`. The old
    23-commit single-author `origin/main` history at `9bf5ab9` is preserved untouched; no force-push
    has been performed. Backup refs exist: `backup/pre-author-rewrite-20261215` and
    `refs/original/refs/heads/main` at `4385e62`.
-2. **Final ZIP submission package** ? the final archive is `Group20.zip`, built from the final committed tree
+2. **Final ZIP submission package** — the final archive is `Group20.zip`, built from the final committed tree
    for Group 20's official four-member team: Chaima Abouhas (202353080182, Team Leader), Bouchra Ouakili
    (202353080134), Ilyass Ougaaddi (202353080183) and Ghita Sadek (202353080187).
 
@@ -123,8 +123,8 @@ live on Railway at **https://app-production-5fd7a090.up.railway.app** (verified 
 - **Team-phase history:** 56 commits after the approved 15 Dec 2026 author-metadata-only rewrite —
   Chaima Abouhas 20, Bouchra Ouakili 13, Ilyass Ougaaddi 12, Ghita Sadek 11. Trees, messages,
   ordering, author dates, and committer dates were preserved; only author name/email changed.
-- **Later commits:** 29 finalization, post-delivery, audit and Phase 3 commits (`bb4447f` ? `ca5d7b1`,
-  21?23 December 2026) plus the final returned-image privacy fix at `50d27b1` and the final
+- **Later commits:** 29 finalization, post-delivery, audit and Phase 3 commits (`bb4447f` — `ca5d7b1`,
+  21–23 December 2026) plus the final returned-image privacy fix at `50d27b1` and the final
   documentation/public-visibility commit (24 December 2026), all authored under the local
   `chaimae101 <chaimaabouhas@gmail.com>` identity and not part of the rewrite.
 - **Remote:** `origin/main` = `9bf5ab9` (23 commits, old single-author history, up to 11 Dec 2026),
